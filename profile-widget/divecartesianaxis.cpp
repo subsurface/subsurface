@@ -87,13 +87,15 @@ void DiveCartesianAxis::setFractionalDigits(int digits)
 
 // AI-generated (Claude)
 // Move a vertical axis to the other side of its rectangle. The labels are
-// recreated, with the matching alignment, by the next updateTicks().
+// recreated, with the matching alignment, by the next updateTicks(), and
+// the unit text right away.
 void DiveCartesianAxis::setSide(Position side)
 {
 	if (side == position)
 		return;
 	position = side;
 	labels.clear();
+	createUnitLabel();
 }
 
 // Show or hide the grid lines. The labels are recreated by the next updateTicks().
@@ -103,6 +105,53 @@ void DiveCartesianAxis::setLinesVisible(bool visible)
 		return;
 	lineVisibility = visible;
 	labels.clear();
+}
+
+// AI-generated (Claude)
+// Name the unit of a vertical axis. It is shown in small text inside the top
+// corner of the axis rectangle, on the side of the labels. Empty for none.
+void DiveCartesianAxis::setUnit(const QString &unitIn)
+{
+	if (unitIn == unit)
+		return;
+	unit = unitIn;
+	createUnitLabel();
+}
+
+// (Re)create the unit text, for a new unit or side. It is a separate item in
+// the scene, above the graphs, so lines don't cover it. The scene owns the
+// item, so the axis never deletes it on destruction.
+void DiveCartesianAxis::createUnitLabel()
+{
+	delete unitLabel; // also removes it from the scene
+	unitLabel = nullptr;
+	if (unit.isEmpty() || position == Position::Bottom)
+		return;
+	int alignFlags = (position == Position::Left ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignTop;
+	unitLabel = new DiveTextItem(dpr, labelScale, alignFlags, nullptr);
+	unitLabel->set(unit, textColor);
+	unitLabel->setZValue(2.0);
+	scene.addItem(unitLabel); // the scene owns it
+	placeUnitLabel();
+}
+
+// Move the unit text into the top corner of the axis rectangle. It is hidden
+// with the axis, and when the graph is too short to fit it next to the labels.
+void DiveCartesianAxis::placeUnitLabel()
+{
+	if (!unitLabel)
+		return;
+	bool left = position == Position::Left;
+	unitLabel->setPos(left ? rect.left() + labelSpaceHorizontal * dpr : rect.right() - labelSpaceHorizontal * dpr, rect.top());
+	unitLabel->setVisible(isVisible() && rect.height() >= 2.0 * labelHeight);
+}
+
+// Show or hide the unit text together with the axis.
+QVariant DiveCartesianAxis::itemChange(GraphicsItemChange change, const QVariant &value)
+{
+	if (change == ItemVisibleHasChanged)
+		placeUnitLabel();
+	return QGraphicsLineItem::itemChange(change, value);
 }
 
 // The number of intervals spanned by a vertical axis, as chosen by the last
@@ -442,6 +491,7 @@ void DiveCartesianAxis::anim(double fraction)
 	}
 }
 
+// Place the axis along the side of the given rectangle, which its grid lines span.
 void DiveCartesianAxis::setPosition(const QRectF &rectIn)
 {
 	rect = rectIn;
@@ -457,6 +507,7 @@ void DiveCartesianAxis::setPosition(const QRectF &rectIn)
 			setLine(QLineF(rect.bottomLeft(), rect.bottomRight()));
 			break;
 	}
+	placeUnitLabel();
 }
 
 double DiveCartesianAxis::Transform::to(double x) const

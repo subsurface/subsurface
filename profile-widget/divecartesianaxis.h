@@ -43,6 +43,7 @@ public:
 	void updateTicks(int animSpeed, double intervals = 0.0);
 	void setSide(Position side); // only for vertical axes
 	double numIntervals() const; // only for vertical axes
+	void setUnit(const QString &unit); // only for vertical axes; empty for none
 	double width() const; // only for vertical axes
 	double height() const; // only for horizontal axes
 	double horizontalOverhang() const; // space needed for labels of horizontal axes
@@ -87,6 +88,11 @@ private:
 	double dpr;
 	double labelWidth, labelHeight; // maximum expected sizes of label width and height
 	double tickIntervals = 0.0; // intervals spanned by the axis, chosen by updateTicks()
+	QString unit; // shown in the top corner on the side of the labels
+	DiveTextItem *unitLabel = nullptr; // owned by the scene
+	void createUnitLabel();
+	void placeUnitLabel();
+	QVariant itemChange(GraphicsItemChange change, const QVariant &value) override;
 
 	// To format the labels and choose the label positions, the
 	// axis has to be aware of the displayed values. Thankfully,
