@@ -12,6 +12,13 @@ struct dive;
 struct dive_trip;
 struct event;
 
+// AI-generated (Claude)
+// All cylinders logged for a dive as one line of text, see formatCylinderSummary().
+struct CylinderSummary {
+	QString text;	// for example "2×AL80, 7.0L"
+	int count = 0;	// number of physical cylinders, so "2×AL80" counts as two
+};
+
 // Functions that format dive data
 QString formatSac(const dive *d);
 QString formatNotes(const dive *d);
@@ -23,6 +30,7 @@ QStringList formatFirstGas(const dive *d);
 QString formatGas(const dive *d);
 QStringList formatFullCylinderList();
 QStringList formatCylinders(const dive *d);
+CylinderSummary formatCylinderSummary(const dive *d);
 QString formatSumWeight(const dive *d);
 QString formatWeightList(const dive *d);
 QStringList formatWeights(const dive *d);

@@ -66,6 +66,7 @@ static QVariant dive_table_alignment(int column)
 	case DiveTripModelBase::LOCATION:
 	case DiveTripModelBase::NOTES:
 	case DiveTripModelBase::DIVEMODE:
+	case DiveTripModelBase::CYLINDERS:
 		return int(Qt::AlignLeft | Qt::AlignVCenter);
 	}
 	return QVariant();
@@ -279,6 +280,8 @@ QString DiveTripModelBase::getDescription(int column)
 		return tr("Surface interval before this dive");
 	case SURFACE_GF:
 		return tr("Surface GF at the end of the dive");
+	case CYLINDERS:
+		return tr("All cylinders logged for this dive");
 	default:
 		return QString();
 	}
@@ -433,6 +436,8 @@ QVariant DiveTripModelBase::diveData(const struct dive *d, int column, int role)
 			return QString::fromStdString(d->suit);
 		case CYLINDER:
 			return !d->cylinders.empty() ? QString::fromStdString(d->cylinders[0].type.description) : QString();
+		case CYLINDERS:
+			return formatCylinderSummary(d).text;
 		case SAC:
 			return displaySac(d, prefs.units.show_units_table);
 		case OTU:
@@ -576,6 +581,8 @@ QVariant DiveTripModelBase::headerData(int section, Qt::Orientation orientation,
 			return tr("Surface interval");
 		case SURFACE_GF:
 			return tr("Surface GF");
+		case CYLINDERS:
+			return tr("Cylinders");
 		}
 		break;
 	case Qt::ToolTipRole:
@@ -1953,6 +1960,19 @@ static int strCmp(const std::string &s1, const std::string &s2)
 	return QString::localeAwareCompare(QString::fromStdString(s1), QString::fromStdString(s2)); // TODO: avoid copy
 }
 
+// AI-generated (Claude)
+// Sort order of the "Cylinders" column: by the number of cylinders first,
+// then alphabetically by the displayed text, so that dives with the same
+// setup end up next to each other.
+static int compareCylinderSummaries(const dive *d1, const dive *d2)
+{
+	CylinderSummary c1 = formatCylinderSummary(d1);
+	CylinderSummary c2 = formatCylinderSummary(d2);
+	if (c1.count != c2.count)
+		return c1.count - c2.count;
+	return QString::localeAwareCompare(c1.text, c2.text);
+}
+
 bool DiveTripModelList::lessThan(const QModelIndex &i1, const QModelIndex &i2) const
 {
 	// We assume that i1.column() == i2.column().
@@ -1985,6 +2005,8 @@ bool DiveTripModelList::lessThan(const QModelIndex &i1, const QModelIndex &i2) c
 		if (!d1->cylinders.empty() && !d2->cylinders.empty())
 			return lessThanHelper(strCmp(d1->cylinders[0].type.description, d2->cylinders[0].type.description), row_diff);
 		return d1->cylinders.size() < d2->cylinders.size();
+	case CYLINDERS:
+		return lessThanHelper(compareCylinderSummaries(d1, d2), row_diff);
 	case GAS:
 		return lessThanHelper(nitrox_sort_value(d1) - nitrox_sort_value(d2), row_diff);
 	case SAC:

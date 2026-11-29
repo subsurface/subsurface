@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-2.0
+// AI-generated (Claude)
+#ifndef TESTCYLINDERSCOLUMN_H
+#define TESTCYLINDERSCOLUMN_H
+#include "testbase.h"
+
+class TestCylindersColumn : public TestBase {
+	Q_OBJECT
+private slots:
+	void init();
+	void cleanup();
+	void testEmpty();
+	void testFallbackLabels();
+	void testCollapseSameTypeAndMix();
+	void testOrderByOxygenThenSize();
+	void testUnusedCylinderIncluded();
+	void testColumnPosition();
+	void testDisplayAndSort();
+};
+#endif

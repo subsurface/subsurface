@@ -141,6 +141,8 @@ void DiveListView::resetModel()
 	m->resetModel(currentLayout);
 }
 
+// AI-generated (Claude)
+// Default width of a column: wide enough for its header and typical content.
 void DiveListView::calculateInitialColumnWidth(int col)
 {
 	const QFontMetrics metrics(defaultModelFont());
@@ -178,6 +180,9 @@ void DiveListView::calculateInitialColumnWidth(int col)
 		break;
 	case DiveTripModelBase::PHOTOS:
 		sw = 5*em;
+		break;
+	case DiveTripModelBase::CYLINDERS:
+		sw = 12*em;
 		break;
 	case DiveTripModelBase::BUDDIES:
 		sw = 50*em;
