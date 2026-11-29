@@ -77,31 +77,6 @@ static int get_cylinder_sensor_id(const divecomputer *dc, int cylinder_index)
 	return NO_SENSOR;
 }
 
-static QString get_cylinder_string(const cylinder_t *cyl)
-{
-	QString unit;
-	int decimals;
-	unsigned int ml = cyl->type.size.mliter;
-	pressure_t wp = cyl->type.workingpressure;
-	double value;
-
-	// We cannot use "get_volume_units()", because even when
-	// using imperial units we may need to show the size in
-	// liters: if we don't have a working pressure, we cannot
-	// convert the cylinder size to cuft.
-	if (wp.mbar && prefs.units.volume == units::CUFT) {
-		value = ml_to_cuft(ml) * bar_to_atm(wp.mbar / 1000.0);
-		decimals = (value > 20.0) ? 0 : (value > 2.0) ? 1 : 2;
-		unit = CylindersModel::tr("cuft");
-	} else {
-		value = ml / 1000.0;
-		decimals = 1;
-		unit = CylindersModel::tr("L");
-	}
-
-	return QString("%L1").arg(value, 0, 'f', decimals) + unit;
-}
-
 static QString gas_volume_string(volume_t volume, const char *tail)
 {
 	double vol;
@@ -265,7 +240,7 @@ QVariant CylindersModel::data(const QModelIndex &index, int role) const
 			return QString::fromStdString(cyl->type.description);
 		case SIZE:
 			if (cyl->type.size.mliter)
-				return get_cylinder_string(cyl);
+				return get_cylinder_size_string(*cyl);
 			break;
 		case WORKINGPRESS:
 			if (cyl->type.workingpressure.mbar)
