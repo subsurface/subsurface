@@ -354,6 +354,73 @@ void DiveHeartrateItem::paint(QPainter *painter, const QStyleOptionGraphicsItem*
 	painter->restore();
 }
 
+// AI-generated (Claude)
+// The SAC line, drawn with the SAC_PLOT colour.
+DiveSacItem::DiveSacItem(const plot_info &pInfo, const DiveCartesianAxis &hAxis,
+			 const DiveCartesianAxis &vAxis, DataAccessor accessor, double dpr) :
+	AbstractProfilePolygonItem(pInfo, hAxis, vAxis, accessor, dpr)
+{
+	QPen pen;
+	pen.setBrush(QBrush(getColor(::SAC_PLOT)));
+	pen.setCosmetic(true);
+	pen.setWidth(2);
+	setPen(pen);
+}
+
+// Build the line from the SAC values in the range (from, to). Entries
+// without a SAC value break the line; values above the axis are drawn at
+// its top and get a tick mark. The first and last entries are clipped to
+// the visible range by interpolating with their neighbour, so they are
+// only used when that neighbour has a SAC value too.
+void DiveSacItem::replot(const dive *, int fromIn, int toIn, bool)
+{
+	from = fromIn;
+	to = toIn;
+
+	line = QPainterPath();
+	marks = QPainterPath();
+	QPolygonF poly; // only used for the bounding rectangle
+	double top = vAxis.maximum();
+	double markLength = 3.0 * dpr;
+	bool drawing = false;
+	auto hasSac = [this](int i) { return accessor(pInfo.entry[i]) > 0.0; };
+	for (int i = from; i < to; i++) {
+		bool valid = hasSac(i) &&
+			     !(i == from && i < to - 1 && !hasSac(i + 1)) &&
+			     !(i == to - 1 && i > from && !hasSac(i - 1));
+		auto [sec, sac] = getPoint(i);
+		if (!valid || sac <= 0.0) {
+			drawing = false;
+			continue;
+		}
+		QPointF point(hAxis.posAtValue(sec), vAxis.posAtValue(std::min(sac, top)));
+		if (drawing)
+			line.lineTo(point);
+		else
+			line.moveTo(point);
+		drawing = true;
+		poly.append(point);
+		if (sac > top) {
+			marks.moveTo(point);
+			marks.lineTo(point + QPointF(0.0, markLength));
+			poly.append(point + QPointF(0.0, markLength));
+		}
+	}
+	setPolygon(poly);
+}
+
+// Draw the line and the tick marks with the item's pen.
+void DiveSacItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
+{
+	if (line.isEmpty() && marks.isEmpty())
+		return;
+	painter->save();
+	painter->setPen(pen());
+	painter->drawPath(line);
+	painter->drawPath(marks);
+	painter->restore();
+}
+
 DiveTemperatureItem::DiveTemperatureItem(const plot_info &pInfo, const DiveCartesianAxis &hAxis,
 					 const DiveCartesianAxis &vAxis, DataAccessor accessor, double dpr) :
 	AbstractProfilePolygonItem(pInfo, hAxis, vAxis, accessor, dpr)

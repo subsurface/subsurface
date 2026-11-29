@@ -26,6 +26,7 @@ public:
 	~DiveCartesianAxis();
 	void setBounds(double min, double max);
 	void setTransform(double a, double b = 0.0);
+	void setFractionalDigits(int digits);
 	double minimum() const;
 	double maximum() const;
 	std::pair<double, double> screenMinMax() const;

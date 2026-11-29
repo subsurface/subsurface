@@ -77,6 +77,14 @@ void DiveCartesianAxis::setTransform(double a, double b)
 	transform.b = b;
 }
 
+// AI-generated (Claude)
+// Set the number of decimals of the labels, for axes whose display unit
+// can change. The label width reserved in the constructor is not updated.
+void DiveCartesianAxis::setFractionalDigits(int digits)
+{
+	fractionalDigits = digits;
+}
+
 double DiveCartesianAxis::width() const
 {
 	return labelWidth + labelSpaceHorizontal * dpr;
