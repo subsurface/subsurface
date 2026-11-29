@@ -77,6 +77,14 @@ void DiveCartesianAxis::setTransform(double a, double b)
 	transform.b = b;
 }
 
+// AI-generated (Claude)
+// Set the number of decimals of the labels, for axes whose display unit
+// can change. The label width reserved in the constructor is not updated.
+void DiveCartesianAxis::setFractionalDigits(int digits)
+{
+	fractionalDigits = digits;
+}
+
 double DiveCartesianAxis::width() const
 {
 	return labelWidth + labelSpaceHorizontal * dpr;
@@ -193,9 +201,14 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 		firstValue = transform.from(firstDisplay);
 	} else {
 		firstDisplay = floor(minDisplay / intervalDisplay * (1.0 + 1e-5)) * intervalDisplay;
-		lastDisplay = ceil(maxDisplay / intervalDisplay * (1.0 - 1e-5)) * intervalDisplay;
 		min = transform.from(firstDisplay);
-		max = transform.from(lastDisplay);
+		if (roundMaximum) {
+			lastDisplay = ceil(maxDisplay / intervalDisplay * (1.0 - 1e-5)) * intervalDisplay;
+			max = transform.from(lastDisplay);
+		} else {
+			lastDisplay = floor(maxDisplay / intervalDisplay * (1.0 + 1e-5)) * intervalDisplay;
+			max = dataMax;
+		}
 		firstValue = min;
 	}
 	numTicks = lrint((lastDisplay - firstDisplay) / intervalDisplay) + 1;
@@ -207,7 +220,7 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 	double internalToScreen = size / (max - min);
 	stepValue = position == Position::Bottom ?
 		intervalDisplay / transform.a :		// special case for time axis.
-		numTicks > 1 ? (max - min) / (numTicks - 1) : 0;
+		numTicks > 1 ? (transform.from(lastDisplay) - min) / (numTicks - 1) : 0;
 	double stepScreen = stepValue * internalToScreen;
 
 	// The ticks of the time axis don't necessarily start at the beginning.
@@ -503,6 +516,15 @@ double DiveCartesianAxis::minimum() const
 void DiveCartesianAxis::setGridIsMultipleOfThree(bool arg1)
 {
 	gridIsMultipleOfThree = arg1;
+}
+
+// AI-generated (Claude)
+// Choose whether updateTicks() rounds the maximum of a vertical axis up to
+// the next tick (the default), or keeps it, for example because it is a cap
+// above which values are clipped. The ticks then end at the last one below it.
+void DiveCartesianAxis::setRoundMaximum(bool round)
+{
+	roundMaximum = round;
 }
 
 std::pair<double, double> DiveCartesianAxis::screenMinMax() const

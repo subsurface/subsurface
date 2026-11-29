@@ -144,7 +144,8 @@ enum color_index_t {
 	CALC_CEILING_SHALLOW,
 	CALC_CEILING_DEEP,
 	TISSUE_PERCENTAGE,
-	DURATION_LINE
+	DURATION_LINE,
+	SAC_PLOT
 };
 
 QColor getColor(const color_index_t i, bool isGrayscale = false);

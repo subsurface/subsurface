@@ -26,6 +26,7 @@ public:
 	~DiveCartesianAxis();
 	void setBounds(double min, double max);
 	void setTransform(double a, double b = 0.0);
+	void setFractionalDigits(int digits);
 	double minimum() const;
 	double maximum() const;
 	std::pair<double, double> screenMinMax() const;
@@ -38,6 +39,7 @@ public:
 	void setTextVisible(bool arg1);
 	void setLinesVisible(bool arg1);
 	void setGridIsMultipleOfThree(bool arg1);
+	void setRoundMaximum(bool round); // only for vertical axes
 	void updateTicks(int animSpeed);
 	double width() const; // only for vertical axes
 	double height() const; // only for horizontal axes
@@ -78,6 +80,7 @@ private:
 	bool textVisibility;
 	bool lineVisibility;
 	bool gridIsMultipleOfThree;
+	bool roundMaximum = true; // round the maximum of a vertical axis up to a tick
 	double labelScale;
 	double dpr;
 	double labelWidth, labelHeight; // maximum expected sizes of label width and height

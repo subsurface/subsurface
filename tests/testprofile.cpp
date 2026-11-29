@@ -110,4 +110,36 @@ void TestProfile::testEquivalentAirDepth()
 	}
 }
 
+// AI-generated (Claude)
+// The top of the SAC graph's scale is the mean plus two standard deviations
+// of the SAC values, or their maximum if that is lower. Entries without a
+// SAC value are ignored.
+void TestProfile::testSacScaleTop()
+{
+	plot_info pi;
+	QCOMPARE(get_sac_scale_top(pi), 0.0);
+	pi.entry.resize(3);
+	QCOMPARE(get_sac_scale_top(pi), 0.0);
+
+	// A constant SAC rate is its own top.
+	for (plot_data &entry: pi.entry)
+		entry.sac = 15000;
+	QCOMPARE(get_sac_scale_top(pi), 15000.0);
+
+	// A single peak in a long dive is above the top, so the graph clips it:
+	// 99 values of 20 L/min and one of 40 L/min give about 24.2 L/min.
+	pi.entry.assign(100, plot_data());
+	for (plot_data &entry: pi.entry)
+		entry.sac = 20000;
+	pi.entry[50].sac = 40000;
+	QVERIFY(fabs(get_sac_scale_top(pi) - 24179.9) < 0.1);
+
+	// With few values, the maximum is lower than the mean plus two standard
+	// deviations. The entry without a SAC value is ignored.
+	pi.entry.assign(3, plot_data());
+	pi.entry[0].sac = 20000;
+	pi.entry[2].sac = 40000;
+	QCOMPARE(get_sac_scale_top(pi), 40000.0);
+}
+
 QTEST_GUILESS_MAIN(TestProfile)

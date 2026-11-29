@@ -86,6 +86,7 @@ void ProfileScene::addTissueItems(double dpr)
 	}
 }
 
+// Create the axes and chart items of the profile and add them to the scene.
 ProfileScene::ProfileScene(double dpr, bool printMode, bool isGrayscale) :
 	d(nullptr),
 	dc(-1),
@@ -109,6 +110,8 @@ ProfileScene::ProfileScene(double dpr, bool printMode, bool isGrayscale) :
 					    dpr, 0.7, printMode, isGrayscale, *this)),
 	percentageAxis(new DiveCartesianAxis(DiveCartesianAxis::Position::Right, false, 2, 0, TIME_GRID, Qt::black, false, false,
 					     dpr, 0.7, printMode, isGrayscale, *this)),
+	sacAxis(new DiveCartesianAxis(DiveCartesianAxis::Position::Left, false, 2, 1, TIME_GRID, Qt::black, true, true,
+				      dpr, 0.7, printMode, isGrayscale, *this)),
 	diveProfileItem(createItem<DiveProfileItem>(*profileYAxis,
 						    [](const plot_data &item) { return (double)item.depth.mm; },
 						    0, dpr)),
@@ -148,6 +151,9 @@ ProfileScene::ProfileScene(double dpr, bool printMode, bool isGrayscale) :
 	heartBeatItem(createItem<DiveHeartrateItem>(*heartBeatAxis,
 						    [](const plot_data &item) { return (double)item.heartbeat; },
 						    1, dpr)),
+	sacItem(createItem<DiveSacItem>(*sacAxis,
+					[](const plot_data &item) { return (double)item.sac; },
+					1, dpr)),
 	percentageItem(new DivePercentageItem(*timeAxis, *percentageAxis)),
 	tankItem(new TankItem(*timeAxis, dpr)),
 	pixmaps(getDivePixmaps(dpr))
@@ -167,6 +173,7 @@ ProfileScene::ProfileScene(double dpr, bool printMode, bool isGrayscale) :
 
 	percentageItem->setZValue(1.0);
 	profileYAxis->setGridIsMultipleOfThree( qPrefDisplay::three_m_based_grid() );
+	sacAxis->setRoundMaximum(false); // the SAC graph is clipped at the top of its scale
 
 	// Add items to scene
 	addItem(diveComputerText);
@@ -179,6 +186,7 @@ ProfileScene::ProfileScene(double dpr, bool printMode, bool isGrayscale) :
 	addItem(cylinderPressureAxis);
 	addItem(percentageAxis);
 	addItem(heartBeatAxis);
+	addItem(sacAxis);
 	addItem(percentageItem);
 
 	for (AbstractProfilePolygonItem *item: profileItems)
@@ -210,7 +218,7 @@ static bool ppGraphsEnabled(const struct divecomputer *dc, bool simplified)
 }
 
 // Update visibility of non-interactive chart features according to preferences
-void ProfileScene::updateVisibility(bool diveHasHeartBeat, bool simplified)
+void ProfileScene::updateVisibility(bool diveHasHeartBeat, bool diveHasSac, bool simplified)
 {
 	if (!d)
 		return;
@@ -237,6 +245,7 @@ void ProfileScene::updateVisibility(bool diveHasHeartBeat, bool simplified)
 		ocpo2GasItem->setVisible((currentdc->divemode == PSCR) && prefs.show_scr_ocpo2);
 		// No point to show the gradient factor if we're not showing the calculated ceiling that is derived from it
 		decoModelParameters->setVisible(prefs.calcceiling);
+		sacItem->setVisible(false);
 	} else {
 		pn2GasItem->setVisible(prefs.pp_graphs.pn2);
 		po2GasItem->setVisible(prefs.pp_graphs.po2);
@@ -251,6 +260,7 @@ void ProfileScene::updateVisibility(bool diveHasHeartBeat, bool simplified)
 		ocpo2GasItem->setVisible(currentdc->divemode == PSCR && prefs.show_scr_ocpo2);
 
 		heartBeatItem->setVisible(prefs.hrgraph && diveHasHeartBeat);
+		sacItem->setVisible(prefs.show_sac && diveHasSac);
 
 		decoModelParameters->setVisible(prefs.decoinfo);
 
@@ -290,16 +300,19 @@ struct VerticalAxisLayout {
 
 // Lay out the profile and the secondary graphs stacked below it, according
 // to the preferences and the size of the scene.
-void ProfileScene::updateAxes(bool diveHasHeartBeat, bool simplified)
+void ProfileScene::updateAxes(bool diveHasHeartBeat, bool diveHasSac, bool simplified)
 {
 	if (!d)
 		return;
 	const struct divecomputer *currentdc = d->get_dc(dc);
+	bool showSac = prefs.show_sac && diveHasSac && !simplified;
 
 	// Calculate left and right border needed for the axes and other chart items.
 	double leftBorder = profileYAxis->width();
 	if (prefs.hrgraph)
 		leftBorder = std::max(leftBorder, heartBeatAxis->width());
+	if (showSac)
+		leftBorder = std::max(leftBorder, sacAxis->width());
 
 	double rightWidth = timeAxis->horizontalOverhang();
 	if (prefs.show_average_depth)
@@ -346,6 +359,7 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool simplified)
 	const double minProfileFraction = 0.1;		// changed this to 0.1, to allow for much larger gasplot_frac!
 	const double heartBeatFraction = 0.125;		// these fraction were determined by their earlier pixel-
 	const double percentagegraphFraction = 0.083;	//  height dived by 600. looks much like before.
+	const double sacFraction = 0.125;
 	double temperatureFraction = 0.14;	//  0.14 looks like before
 
 	bool showGas = ppGraphsEnabled(currentdc, simplified);
@@ -368,6 +382,7 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool simplified)
 	double budgeted = (showTemperature ? temperatureFraction : 0.0) +
 			  (showHeartBeat ? heartBeatFraction : 0.0) +
 			  (showPercentage ? percentagegraphFraction : 0.0) +
+			  (showSac ? sacFraction : 0.0) +
 			  (showGas && !gasFromPref ? _used_gasplot_frac : 0.0);
 	double budgetScale = budgeted > secondaryBudget ? secondaryBudget / budgeted : 1.0;
 
@@ -385,6 +400,7 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool simplified)
 		// those about the diver, then temperature next to the profile.
 		{ percentageAxis, percentagegraphFraction * budgetScale * height, 0.0, showPercentage },
 		{ gasYAxis, _used_gasplot_frac * (gasFromPref ? 1.0 : budgetScale) * height, 0.0, showGas },
+		{ sacAxis, sacFraction * budgetScale * height, 0.0, showSac },
 		{ heartBeatAxis, heartBeatFraction * budgetScale * height, 0.0, showHeartBeat },
 		{ temperatureAxis, temperatureFraction * budgetScale * height, 2.0, showTemperature },
 	};
@@ -412,6 +428,9 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool simplified)
 		temperatureAxis->setTransform(slope(mkelvin_to_C), intercept(mkelvin_to_C));
 	else
 		temperatureAxis->setTransform(slope(mkelvin_to_F), intercept(mkelvin_to_F));
+	bool liters = prefs.units.volume == units::LITER;
+	sacAxis->setTransform(liters ? 0.001 : slope(ml_to_cuft));
+	sacAxis->setFractionalDigits(liters ? 0 : 2);
 }
 
 bool ProfileScene::pointOnProfile(const QPointF &point) const
@@ -429,6 +448,8 @@ static double max_gas(const plot_info &pi, double gas_pressures::*gas)
 	return ret;
 }
 
+// Calculate the plot data of a dive computer of a dive, lay out the graphs
+// and update all axes and chart items to show it.
 void ProfileScene::plotDive(const struct dive *dIn, int dcIn, DivePlannerPointsModel *plannerModel,
 			   bool inPlanner, bool instant, bool keepPlotInfo, bool calcMax, double zoom, double zoomedPosition)
 {
@@ -489,8 +510,13 @@ void ProfileScene::plotDive(const struct dive *dIn, int dcIn, DivePlannerPointsM
 #else
 	bool simplified = false;
 #endif
-	updateVisibility(hasHeartBeat, simplified);
-	updateAxes(hasHeartBeat, simplified);
+	// AI-generated (Claude)
+	// The SAC graph only displays values that are calculated anyway, so
+	// only look at them when it is shown. Without values, it is hidden.
+	double sacTop = prefs.show_sac && !simplified ? get_sac_scale_top(plotInfo) : 0.0;
+	bool hasSac = sacTop > 0.0;
+	updateVisibility(hasHeartBeat, hasSac, simplified);
+	updateAxes(hasHeartBeat, hasSac, simplified);
 
 	int newMaxtime = get_maxtime(plotInfo);
 	if (calcMax || newMaxtime > maxtime)
@@ -521,6 +547,12 @@ void ProfileScene::plotDive(const struct dive *dIn, int dcIn, DivePlannerPointsM
 		heartBeatAxis->setBounds(plotInfo.minhr, plotInfo.maxhr);
 		heartBeatAxis->updateTicks(animSpeed);
 		animatedAxes.push_back(heartBeatAxis);
+	}
+
+	if (hasSac) {
+		sacAxis->setBounds(0.0, sacTop);
+		sacAxis->updateTicks(animSpeed);
+		animatedAxes.push_back(sacAxis);
 	}
 
 	percentageAxis->setBounds(0, 100);

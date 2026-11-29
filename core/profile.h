@@ -126,6 +126,9 @@ extern int get_maxtime(const struct plot_info &pi);
 /* get the maximum depth to which we want to plot */
 extern int get_maxdepth(const struct plot_info &pi);
 
+/* get the top of the SAC graph's scale, in ml/min; 0 if there are no SAC values */
+extern double get_sac_scale_top(const struct plot_info &pi);
+
 static inline int get_plot_pressure_data(const struct plot_info &pi, int idx, enum plot_pressure sensor, int cylinder)
 {
 	return pi.pressures[cylinder + idx * pi.nr_cylinders].data[sensor];
