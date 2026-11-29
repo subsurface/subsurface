@@ -755,7 +755,10 @@ sample_cb(dc_sample_type_t type, const dc_sample_value_t *pvalue, void *userdata
 		handle_event(dc, sample, value);
 		break;
 	case DC_SAMPLE_RBT:
-		sample.rbt.seconds = (!strncasecmp(dc->model.c_str(), "suunto", 6)) ? value.rbt : value.rbt * 60;
+		// AI-generated (Claude)
+		// libdivecomputer reports the remaining bottom time in minutes for
+		// every dive computer, the Suunto EON Steel family included
+		sample.rbt.seconds = value.rbt * 60;
 		break;
 #ifdef DC_SAMPLE_TTS
 	case DC_SAMPLE_TTS:
