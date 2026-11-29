@@ -288,6 +288,8 @@ struct VerticalAxisLayout {
 	bool visible;
 };
 
+// Lay out the profile and the secondary graphs stacked below it, according
+// to the preferences and the size of the scene.
 void ProfileScene::updateAxes(bool diveHasHeartBeat, bool simplified)
 {
 	if (!d)
@@ -346,38 +348,43 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool simplified)
 	const double percentagegraphFraction = 0.083;	//  height dived by 600. looks much like before.
 	double temperatureFraction = 0.14;	//  0.14 looks like before
 
-	// first we sum up the fixed fractions of all displayed axes
-	double _sumOfFractions = 0;
-	if (!(ppGraphsEnabled(currentdc, simplified) && simplified) )  // dont add temperature in 'simplified' with ppGraphs
-		_sumOfFractions += temperatureFraction;
-	if (prefs.hrgraph && diveHasHeartBeat)
-		_sumOfFractions += heartBeatFraction;
-	if (prefs.percentagegraph)
-		_sumOfFractions += percentagegraphFraction;
+	bool showGas = ppGraphsEnabled(currentdc, simplified);
+	bool showTemperature = !(showGas && simplified);  // dont show temperature in 'simplified' with ppGraphs
+	bool showHeartBeat = prefs.hrgraph && diveHasHeartBeat;
+	bool showPercentage = prefs.percentagegraph;
+
+	// With "Scale graph" on, the gas plot takes its height from prefs.gasplot_frac.
+	// simplified-mobile uses a larger fixed value, until that is configurable.
+	bool gasFromPref = prefs.zoomed_plot && !simplified;
+	double _used_gasplot_frac = simplified ? 0.2 : gasFromPref ? prefs.gasplot_frac : 0.1;
+	if (gasFromPref && showGas)
+		temperatureFraction = 0.083;  // with gasplot-zoom slightly reduce temp-plot
+
+	// AI-generated (Claude)
+	// All secondary graphs together get at most secondaryBudget of the height;
+	// if they would need more, they shrink in proportion. A gas plot sized by
+	// prefs.gasplot_frac is not counted, so that setting keeps its meaning.
+	const double secondaryBudget = 0.4;
+	double budgeted = (showTemperature ? temperatureFraction : 0.0) +
+			  (showHeartBeat ? heartBeatFraction : 0.0) +
+			  (showPercentage ? percentagegraphFraction : 0.0) +
+			  (showGas && !gasFromPref ? _used_gasplot_frac : 0.0);
+	double budgetScale = budgeted > secondaryBudget ? secondaryBudget / budgeted : 1.0;
 
 	// lower gasplot_frac until minProfileFraction is reached
 	// the max value of 0.7 as set through tec-settings may be too much in some circumstances
-	double _used_gasplot_frac = prefs.gasplot_frac;
-	if (prefs.zoomed_plot) {
-		while ( (1 - (_sumOfFractions + _used_gasplot_frac)) < minProfileFraction )
+	if (gasFromPref) {
+		while ((1 - (budgeted * budgetScale + _used_gasplot_frac)) < minProfileFraction)
 			_used_gasplot_frac -= 0.05;
-
-		if (ppGraphsEnabled(currentdc, simplified))
-			temperatureFraction = 0.083;  // with gasplot-zoom slightly reduce temp-plot
-	} else {
-		_used_gasplot_frac = 0.1;
 	}
-
-	if (simplified)  // simplified-mobile (make them a bit larger)
-		_used_gasplot_frac = 0.2;		// until configurable we'll use a larger fixed value
 
 	VerticalAxisLayout secondaryAxes[] = {
 		// Note: axes are listed from bottom to top, since they are added that way.
 		// using absolute numbers here causes troubles with small windows! all changed to fractions of height
-		{ heartBeatAxis, heartBeatFraction * height, 0.0, prefs.hrgraph && diveHasHeartBeat },
-		{ percentageAxis, percentagegraphFraction * height, 0.0, prefs.percentagegraph },
-		{ gasYAxis, _used_gasplot_frac * height, 0.0, ppGraphsEnabled(currentdc, simplified) },
-		{ temperatureAxis, temperatureFraction * height, 2.0, !(ppGraphsEnabled(currentdc, simplified) && simplified) }, //set temp invisible for simplified with ppGraphs
+		{ heartBeatAxis, heartBeatFraction * budgetScale * height, 0.0, showHeartBeat },
+		{ percentageAxis, percentagegraphFraction * budgetScale * height, 0.0, showPercentage },
+		{ gasYAxis, _used_gasplot_frac * (gasFromPref ? 1.0 : budgetScale) * height, 0.0, showGas },
+		{ temperatureAxis, temperatureFraction * budgetScale * height, 2.0, showTemperature },
 	};
 
 	for (const VerticalAxisLayout &l: secondaryAxes) {
