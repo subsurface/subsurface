@@ -438,6 +438,32 @@ QString get_volume_unit()
 	return get_volume_unit(prefs.units.volume == units::LITER);
 }
 
+// Size of a cylinder as shown in the equipment tab: the gas capacity at the
+// working pressure in cuft for imperial users, or the water capacity in liters.
+// We cannot use get_volume_units(), because even when using imperial units we
+// may need to show the size in liters: without a working pressure, we cannot
+// convert the cylinder size to cuft.
+QString get_cylinder_size_string(const cylinder_t &cyl)
+{
+	QString unit;
+	int decimals;
+	unsigned int ml = cyl.type.size.mliter;
+	pressure_t wp = cyl.type.workingpressure;
+	double value;
+
+	if (wp.mbar && prefs.units.volume == units::CUFT) {
+		value = ml_to_cuft(ml) * bar_to_atm(wp.mbar / 1000.0);
+		decimals = (value > 20.0) ? 0 : (value > 2.0) ? 1 : 2;
+		unit = gettextFromC::tr("cuft");
+	} else {
+		value = ml / 1000.0;
+		decimals = 1;
+		unit = gettextFromC::tr("L");
+	}
+
+	return QString("%L1").arg(value, 0, 'f', decimals) + unit;
+}
+
 QString get_pressure_string(pressure_t pressure, bool showunit)
 {
 	if (prefs.units.pressure == units::BAR) {
