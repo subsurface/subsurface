@@ -153,7 +153,8 @@ void TestSurfaceIntervalColumn::testColumnPosition()
 	QCOMPARE(int(DiveTripModelBase::DIVEMODE), 20);
 	QCOMPARE(int(DiveTripModelBase::SURFACE_INTERVAL), 21);
 	QCOMPARE(int(DiveTripModelBase::SURFACE_GF), 22);
-	QCOMPARE(int(DiveTripModelBase::COLUMNS), 23);
+	QCOMPARE(int(DiveTripModelBase::CYLINDERS), 23);
+	QCOMPARE(int(DiveTripModelBase::COLUMNS), 24);
 
 	DiveTripModelList listModel;
 	DiveTripModelBase &model = listModel;
