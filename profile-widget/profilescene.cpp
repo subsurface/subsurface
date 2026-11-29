@@ -381,9 +381,11 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool simplified)
 	VerticalAxisLayout secondaryAxes[] = {
 		// Note: axes are listed from bottom to top, since they are added that way.
 		// using absolute numbers here causes troubles with small windows! all changed to fractions of height
-		{ heartBeatAxis, heartBeatFraction * budgetScale * height, 0.0, showHeartBeat },
+		// They are grouped by subject: the gas graphs next to the tank bar, then
+		// those about the diver, then temperature next to the profile.
 		{ percentageAxis, percentagegraphFraction * budgetScale * height, 0.0, showPercentage },
 		{ gasYAxis, _used_gasplot_frac * (gasFromPref ? 1.0 : budgetScale) * height, 0.0, showGas },
+		{ heartBeatAxis, heartBeatFraction * budgetScale * height, 0.0, showHeartBeat },
 		{ temperatureAxis, temperatureFraction * budgetScale * height, 2.0, showTemperature },
 	};
 
