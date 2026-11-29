@@ -67,6 +67,7 @@ private:
 	bool printMode;
 	bool isGrayscale;
 	bool empty; // The profile currently shows nothing.
+	bool sacHeartBeatShared = false; // SAC and heart rate are shown in one graph.
 	int maxtime;
 	int maxdepth;
 

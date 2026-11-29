@@ -85,6 +85,33 @@ void DiveCartesianAxis::setFractionalDigits(int digits)
 	fractionalDigits = digits;
 }
 
+// AI-generated (Claude)
+// Move a vertical axis to the other side of its rectangle. The labels are
+// recreated, with the matching alignment, by the next updateTicks().
+void DiveCartesianAxis::setSide(Position side)
+{
+	if (side == position)
+		return;
+	position = side;
+	labels.clear();
+}
+
+// Show or hide the grid lines. The labels are recreated by the next updateTicks().
+void DiveCartesianAxis::setLinesVisible(bool visible)
+{
+	if (visible == lineVisibility)
+		return;
+	lineVisibility = visible;
+	labels.clear();
+}
+
+// The number of intervals spanned by a vertical axis, as chosen by the last
+// updateTicks(). It is not whole if the maximum is not on a tick.
+double DiveCartesianAxis::numIntervals() const
+{
+	return tickIntervals;
+}
+
 double DiveCartesianAxis::width() const
 {
 	return labelWidth + labelSpaceHorizontal * dpr;
@@ -160,7 +187,12 @@ static double sensibleInterval(double inc, int decimals, bool is_time_axis, bool
 	return inc;
 }
 
-void DiveCartesianAxis::updateTicks(int animSpeed)
+// Choose the ticks (labels and grid lines) for the current bounds and size.
+// If intervals is positive, a vertical axis spans exactly that many intervals,
+// with the smallest sensible step that covers the data, so that its labels
+// can share the grid lines of another axis spanning the same number of
+// intervals. That number need not be whole: see setRoundMaximum().
+void DiveCartesianAxis::updateTicks(int animSpeed, double intervals)
 {
 	if (dataMax - dataMin < 1e-5)
 		return;
@@ -181,7 +213,8 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 	int numTicks = lrint(size / spaceNeeded);
 
 	numTicks = std::clamp(numTicks, 2, 50);
-	double stepValue = (dataMax - dataMin) / numTicks;
+	bool fixedIntervals = intervals > 0.0 && position != Position::Bottom;
+	double stepValue = (dataMax - dataMin) / (fixedIntervals ? intervals : numTicks);
 
 	// Round the interval to a sensible size in display units
 	double intervalDisplay = stepValue * transform.a;
@@ -190,6 +223,13 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 	// Choose full multiples of the interval as minumum and maximum values
 	double minDisplay = transform.to(dataMin);
 	double maxDisplay = transform.to(dataMax);
+
+	// AI-generated (Claude)
+	// With a fixed number of intervals, rounding the minimum down may leave
+	// the maximum uncovered: then take the next sensible step.
+	while (fixedIntervals &&
+	       (floor(minDisplay / intervalDisplay * (1.0 + 1e-5)) + intervals) * intervalDisplay < maxDisplay * (1.0 - 1e-5))
+		intervalDisplay = sensibleInterval(intervalDisplay * 1.01, fractionalDigits, false, gridIsMultipleOfThree);
 
 	// The time axis is special: use the full width in that case.
 	// Other axes round to the next "nice" number
@@ -200,16 +240,24 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 		lastDisplay = floor(maxDisplay / intervalDisplay * (1.0 + 1e-5)) * intervalDisplay;
 		firstValue = transform.from(firstDisplay);
 	} else {
+		// AI-generated (Claude)
+		// lastDisplay is the last tick and endDisplay the end of the axis.
+		// They differ if the maximum is not on a tick.
+		double endDisplay;
 		firstDisplay = floor(minDisplay / intervalDisplay * (1.0 + 1e-5)) * intervalDisplay;
-		min = transform.from(firstDisplay);
-		if (roundMaximum) {
-			lastDisplay = ceil(maxDisplay / intervalDisplay * (1.0 - 1e-5)) * intervalDisplay;
-			max = transform.from(lastDisplay);
+		if (fixedIntervals) {
+			endDisplay = firstDisplay + intervals * intervalDisplay;
+			lastDisplay = firstDisplay + floor(intervals * (1.0 + 1e-5)) * intervalDisplay;
+		} else if (roundMaximum) {
+			lastDisplay = endDisplay = ceil(maxDisplay / intervalDisplay * (1.0 - 1e-5)) * intervalDisplay;
 		} else {
 			lastDisplay = floor(maxDisplay / intervalDisplay * (1.0 + 1e-5)) * intervalDisplay;
-			max = dataMax;
+			endDisplay = maxDisplay;
 		}
+		min = transform.from(firstDisplay);
+		max = transform.from(endDisplay);
 		firstValue = min;
+		tickIntervals = (endDisplay - firstDisplay) / intervalDisplay;
 	}
 	numTicks = lrint((lastDisplay - firstDisplay) / intervalDisplay) + 1;
 	numTicks = std::max(numTicks, 0);
