@@ -305,10 +305,22 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool diveHasSac, bool simpl
 		return;
 	const struct divecomputer *currentdc = d->get_dc(dc);
 	bool showSac = prefs.show_sac && diveHasSac && !simplified;
+	bool showHeartBeat = prefs.hrgraph && diveHasHeartBeat;
+
+	// AI-generated (Claude)
+	// SAC and heart rate share one graph. SAC's scale stays on the left and
+	// owns the grid lines; heart rate's scale moves to the right and labels
+	// the same lines, and its line is dashed to tell the two apart in print.
+	sacHeartBeatShared = showSac && showHeartBeat;
+	heartBeatAxis->setSide(sacHeartBeatShared ? DiveCartesianAxis::Position::Right : DiveCartesianAxis::Position::Left);
+	heartBeatAxis->setLinesVisible(!sacHeartBeatShared);
+	QPen heartBeatPen = heartBeatItem->pen();
+	heartBeatPen.setStyle(sacHeartBeatShared ? Qt::DashLine : Qt::SolidLine);
+	heartBeatItem->setPen(heartBeatPen);
 
 	// Calculate left and right border needed for the axes and other chart items.
 	double leftBorder = profileYAxis->width();
-	if (prefs.hrgraph)
+	if (prefs.hrgraph && !sacHeartBeatShared)
 		leftBorder = std::max(leftBorder, heartBeatAxis->width());
 	if (showSac)
 		leftBorder = std::max(leftBorder, sacAxis->width());
@@ -318,6 +330,8 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool diveHasSac, bool simpl
 		rightWidth = std::max(rightWidth, meanDepthItem->labelWidth);
 	if (ppGraphsEnabled(currentdc, simplified))
 		rightWidth = std::max(rightWidth, gasYAxis->width());
+	if (sacHeartBeatShared)
+		rightWidth = std::max(rightWidth, heartBeatAxis->width());
 	double rightBorder = sceneRect().width() - rightWidth;
 	double width = rightBorder - leftBorder;
 
@@ -359,12 +373,14 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool diveHasSac, bool simpl
 	const double heartBeatFraction = 0.125;		// these fraction were determined by their earlier pixel-
 	const double percentagegraphFraction = 0.083;	//  height dived by 600. looks much like before.
 	const double sacFraction = 0.125;
+	const double sacHeartBeatFraction = 0.15;	// SAC and heart rate in one graph
 	double temperatureFraction = 0.14;	//  0.14 looks like before
 
 	bool showGas = ppGraphsEnabled(currentdc, simplified);
 	bool showTemperature = !(showGas && simplified);  // dont show temperature in 'simplified' with ppGraphs
-	bool showHeartBeat = prefs.hrgraph && diveHasHeartBeat;
 	bool showPercentage = prefs.percentagegraph;
+	bool ownHeartBeatGraph = showHeartBeat && !sacHeartBeatShared;
+	double usedSacFraction = sacHeartBeatShared ? sacHeartBeatFraction : sacFraction;
 
 	// With "Scale graph" on, the gas plot takes its height from prefs.gasplot_frac.
 	// simplified-mobile uses a larger fixed value, until that is configurable.
@@ -379,9 +395,9 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool diveHasSac, bool simpl
 	// prefs.gasplot_frac is not counted, so that setting keeps its meaning.
 	const double secondaryBudget = 0.4;
 	double budgeted = (showTemperature ? temperatureFraction : 0.0) +
-			  (showHeartBeat ? heartBeatFraction : 0.0) +
+			  (ownHeartBeatGraph ? heartBeatFraction : 0.0) +
 			  (showPercentage ? percentagegraphFraction : 0.0) +
-			  (showSac ? sacFraction : 0.0) +
+			  (showSac ? usedSacFraction : 0.0) +
 			  (showGas && !gasFromPref ? _used_gasplot_frac : 0.0);
 	double budgetScale = budgeted > secondaryBudget ? secondaryBudget / budgeted : 1.0;
 
@@ -392,6 +408,7 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool diveHasSac, bool simpl
 			_used_gasplot_frac -= 0.05;
 	}
 
+	double sacHeight = usedSacFraction * budgetScale * height;
 	VerticalAxisLayout secondaryAxes[] = {
 		// Note: axes are listed from bottom to top, since they are added that way.
 		// using absolute numbers here causes troubles with small windows! all changed to fractions of height
@@ -399,8 +416,9 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool diveHasSac, bool simpl
 		// those about the diver, then temperature next to the profile.
 		{ percentageAxis, percentagegraphFraction * budgetScale * height, 0.0, showPercentage },
 		{ gasYAxis, _used_gasplot_frac * (gasFromPref ? 1.0 : budgetScale) * height, 0.0, showGas },
-		{ sacAxis, sacFraction * budgetScale * height, 0.0, showSac },
-		{ heartBeatAxis, heartBeatFraction * budgetScale * height, 0.0, showHeartBeat },
+		// A shared graph has labels on the right, so keep them clear of those of the graph below.
+		{ sacAxis, sacHeight, sacHeartBeatShared ? std::min(heartBeatAxis->height(), sacHeight / 2.0) : 0.0, showSac },
+		{ heartBeatAxis, heartBeatFraction * budgetScale * height, 0.0, ownHeartBeatGraph },
 		{ temperatureAxis, temperatureFraction * budgetScale * height, 2.0, showTemperature },
 	};
 
@@ -410,6 +428,12 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool diveHasSac, bool simpl
 			continue;
 		bottomBorder -= l.height;
 		l.axis->setPosition(QRectF(leftBorder, bottomBorder, width, (l.height - l.bottom_border)));
+	}
+
+	if (sacHeartBeatShared) {
+		auto [top, bottom] = sacAxis->screenMinMax();
+		heartBeatAxis->setVisible(true);
+		heartBeatAxis->setPosition(QRectF(leftBorder, top, width, bottom - top));
 	}
 
 	height = bottomBorder - topBorder;
@@ -563,16 +587,17 @@ void ProfileScene::plotDive(const struct dive *dIn, int dcIn, DivePlannerPointsM
 	temperatureAxis->setBounds(plotInfo.mintemp,
 				   plotInfo.maxtemp - plotInfo.mintemp > 2000 ? plotInfo.maxtemp : plotInfo.mintemp + 2000);
 
-	if (hasHeartBeat) {
-		heartBeatAxis->setBounds(plotInfo.minhr, plotInfo.maxhr);
-		heartBeatAxis->updateTicks(animSpeed);
-		animatedAxes.push_back(heartBeatAxis);
-	}
-
 	if (hasSac) {
 		sacAxis->setBounds(0.0, sacTop);
 		sacAxis->updateTicks(animSpeed);
 		animatedAxes.push_back(sacAxis);
+	}
+
+	if (hasHeartBeat) {
+		heartBeatAxis->setBounds(plotInfo.minhr, plotInfo.maxhr);
+		// In a graph shared with SAC, label SAC's grid lines with round values.
+		heartBeatAxis->updateTicks(animSpeed, sacHeartBeatShared ? sacAxis->numIntervals() : 0);
+		animatedAxes.push_back(heartBeatAxis);
 	}
 
 	percentageAxis->setBounds(0, 100);

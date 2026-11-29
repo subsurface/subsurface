@@ -85,6 +85,32 @@ void DiveCartesianAxis::setFractionalDigits(int digits)
 	fractionalDigits = digits;
 }
 
+// AI-generated (Claude)
+// Move a vertical axis to the other side of its rectangle. The labels are
+// recreated, with the matching alignment, by the next updateTicks().
+void DiveCartesianAxis::setSide(Position side)
+{
+	if (side == position)
+		return;
+	position = side;
+	labels.clear();
+}
+
+// Show or hide the grid lines. The labels are recreated by the next updateTicks().
+void DiveCartesianAxis::setLinesVisible(bool visible)
+{
+	if (visible == lineVisibility)
+		return;
+	lineVisibility = visible;
+	labels.clear();
+}
+
+// The number of intervals between the ticks chosen by the last updateTicks().
+int DiveCartesianAxis::numIntervals() const
+{
+	return tickIntervals;
+}
+
 double DiveCartesianAxis::width() const
 {
 	return labelWidth + labelSpaceHorizontal * dpr;
@@ -160,7 +186,11 @@ static double sensibleInterval(double inc, int decimals, bool is_time_axis, bool
 	return inc;
 }
 
-void DiveCartesianAxis::updateTicks(int animSpeed)
+// Choose the ticks (labels and grid lines) for the current bounds and size.
+// If intervals is positive, a vertical axis gets exactly that many intervals,
+// with the smallest sensible step that covers the data, so that its labels
+// can share the grid lines of another axis with the same number of intervals.
+void DiveCartesianAxis::updateTicks(int animSpeed, int intervals)
 {
 	if (dataMax - dataMin < 1e-5)
 		return;
@@ -181,6 +211,9 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 	int numTicks = lrint(size / spaceNeeded);
 
 	numTicks = std::clamp(numTicks, 2, 50);
+	bool fixedIntervals = intervals > 0 && position != Position::Bottom;
+	if (fixedIntervals)
+		numTicks = intervals;
 	double stepValue = (dataMax - dataMin) / numTicks;
 
 	// Round the interval to a sensible size in display units
@@ -190,6 +223,13 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 	// Choose full multiples of the interval as minumum and maximum values
 	double minDisplay = transform.to(dataMin);
 	double maxDisplay = transform.to(dataMax);
+
+	// AI-generated (Claude)
+	// With a fixed number of intervals, rounding the minimum down may leave
+	// the maximum uncovered: then take the next sensible step.
+	while (fixedIntervals &&
+	       (floor(minDisplay / intervalDisplay * (1.0 + 1e-5)) + intervals) * intervalDisplay < maxDisplay * (1.0 - 1e-5))
+		intervalDisplay = sensibleInterval(intervalDisplay * 1.01, fractionalDigits, false, gridIsMultipleOfThree);
 
 	// The time axis is special: use the full width in that case.
 	// Other axes round to the next "nice" number
@@ -201,13 +241,15 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 		firstValue = transform.from(firstDisplay);
 	} else {
 		firstDisplay = floor(minDisplay / intervalDisplay * (1.0 + 1e-5)) * intervalDisplay;
-		lastDisplay = ceil(maxDisplay / intervalDisplay * (1.0 - 1e-5)) * intervalDisplay;
+		lastDisplay = fixedIntervals ? firstDisplay + intervals * intervalDisplay
+					     : ceil(maxDisplay / intervalDisplay * (1.0 - 1e-5)) * intervalDisplay;
 		min = transform.from(firstDisplay);
 		max = transform.from(lastDisplay);
 		firstValue = min;
 	}
 	numTicks = lrint((lastDisplay - firstDisplay) / intervalDisplay) + 1;
 	numTicks = std::max(numTicks, 0);
+	tickIntervals = std::max(numTicks - 1, 0);
 
 	if (numTicks == 0)
 		return;
