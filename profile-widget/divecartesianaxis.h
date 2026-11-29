@@ -40,7 +40,9 @@ public:
 	void setLinesVisible(bool arg1);
 	void setGridIsMultipleOfThree(bool arg1);
 	void setRoundMaximum(bool round); // only for vertical axes
-	void updateTicks(int animSpeed);
+	void updateTicks(int animSpeed, double intervals = 0.0);
+	void setSide(Position side); // only for vertical axes
+	double numIntervals() const; // only for vertical axes
 	double width() const; // only for vertical axes
 	double height() const; // only for horizontal axes
 	double horizontalOverhang() const; // space needed for labels of horizontal axes
@@ -84,6 +86,7 @@ private:
 	double labelScale;
 	double dpr;
 	double labelWidth, labelHeight; // maximum expected sizes of label width and height
+	double tickIntervals = 0.0; // intervals spanned by the axis, chosen by updateTicks()
 
 	// To format the labels and choose the label positions, the
 	// axis has to be aware of the displayed values. Thankfully,
