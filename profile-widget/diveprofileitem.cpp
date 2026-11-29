@@ -354,6 +354,85 @@ void DiveHeartrateItem::paint(QPainter *painter, const QStyleOptionGraphicsItem*
 	painter->restore();
 }
 
+// AI-generated (Claude)
+// The SAC line, drawn with the SAC_PLOT colour.
+DiveSacItem::DiveSacItem(const plot_info &pInfo, const DiveCartesianAxis &hAxis,
+			 const DiveCartesianAxis &vAxis, DataAccessor accessor, double dpr) :
+	AbstractProfilePolygonItem(pInfo, hAxis, vAxis, accessor, dpr)
+{
+	QPen pen;
+	pen.setBrush(QBrush(getColor(::SAC_PLOT)));
+	pen.setCosmetic(true);
+	pen.setWidth(2);
+	setPen(pen);
+}
+
+// Build the line from the SAC values in the range (from, to). Entries
+// without a SAC value break the line; values above the axis are drawn at
+// its top and get a tick mark. The range includes the entries just outside
+// the visible time, which are drawn where they are and cut off at its
+// edges in paint(), so no entry is dropped and the line doesn't change
+// when the visible range moves. Nothing is built while the graph is
+// hidden.
+void DiveSacItem::replot(const dive *, int fromIn, int toIn, bool)
+{
+	from = fromIn;
+	to = toIn;
+
+	line = QPainterPath();
+	marks = QPainterPath();
+	QPolygonF poly; // only used for the bounding rectangle
+	if (!isVisible()) {
+		setPolygon(poly);
+		return;
+	}
+	double top = vAxis.maximum();
+	double markLength = 3.0 * dpr;
+	bool drawing = false;
+	const std::vector<plot_data> &data = pInfo.entry;
+	for (int i = from; i < to; i++) {
+		double sac = accessor(data[i]);
+		if (sac <= 0.0) {
+			drawing = false;
+			continue;
+		}
+		QPointF point(hAxis.posAtValue(data[i].sec), vAxis.posAtValue(std::min(sac, top)));
+		if (drawing)
+			line.lineTo(point);
+		else
+			line.moveTo(point);
+		drawing = true;
+		poly.append(point);
+		if (sac > top) {
+			marks.moveTo(point);
+			marks.lineTo(point + QPointF(0.0, markLength));
+			poly.append(point + QPointF(0.0, markLength));
+		}
+	}
+	setPolygon(poly);
+	// setPolygon() doesn't repaint if the points are unchanged, but the
+	// line can be broken differently between the same points.
+	update();
+}
+
+// Draw the line and the tick marks with the item's pen, cut off at the
+// edges of the visible time.
+void DiveSacItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
+{
+	if (line.isEmpty() && marks.isEmpty())
+		return;
+	double left = hAxis.posAtValue(hAxis.minimum());
+	double right = hAxis.posAtValue(hAxis.maximum());
+	QRectF bounds = boundingRect();
+	painter->save();
+	painter->setClipRect(QRectF(QPointF(std::min(left, right), bounds.top()),
+				    QPointF(std::max(left, right), bounds.bottom())));
+	painter->setPen(pen());
+	painter->drawPath(line);
+	painter->drawPath(marks);
+	painter->restore();
+}
+
 DiveTemperatureItem::DiveTemperatureItem(const plot_info &pInfo, const DiveCartesianAxis &hAxis,
 					 const DiveCartesianAxis &vAxis, DataAccessor accessor, double dpr) :
 	AbstractProfilePolygonItem(pInfo, hAxis, vAxis, accessor, dpr)
