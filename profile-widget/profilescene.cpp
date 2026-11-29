@@ -11,6 +11,7 @@
 #include "core/device.h"
 #include "core/divecomputer.h"
 #include "core/event.h"
+#include "core/gettext.h"
 #include "core/pref.h"
 #include "core/profile.h"
 #include "core/range.h"
@@ -454,6 +455,15 @@ void ProfileScene::updateAxes(bool diveHasHeartBeat, bool diveHasSac, bool simpl
 	bool liters = prefs.units.volume == units::LITER;
 	sacAxis->setTransform(liters ? 0.001 : slope(ml_to_cuft));
 	sacAxis->setFractionalDigits(liters ? 0 : 1);
+
+	// AI-generated (Claude)
+	// Name the units of the scales whose numbers aren't clear from the context.
+	// Partial pressures are shown in bar whatever the pressure unit.
+	const char *volumeUnit;
+	get_volume_units(0, nullptr, &volumeUnit);
+	sacAxis->setUnit(QString(volumeUnit) + "/min");
+	heartBeatAxis->setUnit(tr("bpm"));
+	gasYAxis->setUnit(translate("gettextFromC", "bar"));
 }
 
 bool ProfileScene::pointOnProfile(const QPointF &point) const

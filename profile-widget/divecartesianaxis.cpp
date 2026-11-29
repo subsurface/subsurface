@@ -94,6 +94,8 @@ void DiveCartesianAxis::setSide(Position side)
 		return;
 	position = side;
 	labels.clear();
+	if (!unit.isEmpty())
+		placeUnitLabel();
 }
 
 // Show or hide the grid lines. The labels are recreated by the next updateTicks().
@@ -103,6 +105,44 @@ void DiveCartesianAxis::setLinesVisible(bool visible)
 		return;
 	lineVisibility = visible;
 	labels.clear();
+}
+
+// AI-generated (Claude)
+// Name the unit of a vertical axis. It is shown in small text inside the top
+// corner of the axis rectangle, on the side of the labels. Empty for none.
+void DiveCartesianAxis::setUnit(const QString &unitIn)
+{
+	if (unitIn == unit)
+		return;
+	unit = unitIn;
+	placeUnitLabel();
+}
+
+// (Re)create the unit text for the current side and rectangle. It is a
+// separate item in the scene, above the graphs, so lines don't cover it.
+// It is left out when the graph is too short to fit it next to the labels.
+// The scene owns the item, so the axis never deletes it on destruction.
+void DiveCartesianAxis::placeUnitLabel()
+{
+	delete unitLabel; // also removes it from the scene
+	unitLabel = nullptr;
+	if (unit.isEmpty() || position == Position::Bottom || rect.height() < 2.0 * labelHeight)
+		return;
+	bool left = position == Position::Left;
+	unitLabel = new DiveTextItem(dpr, labelScale, (left ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignTop, nullptr);
+	unitLabel->set(unit, textColor);
+	unitLabel->setPos(left ? rect.left() + labelSpaceHorizontal * dpr : rect.right() - labelSpaceHorizontal * dpr, rect.top());
+	unitLabel->setZValue(2.0);
+	unitLabel->setVisible(isVisible());
+	scene.addItem(unitLabel); // the scene owns it
+}
+
+// Show or hide the unit text together with the axis.
+QVariant DiveCartesianAxis::itemChange(GraphicsItemChange change, const QVariant &value)
+{
+	if (change == ItemVisibleHasChanged && unitLabel)
+		unitLabel->setVisible(value.toBool());
+	return QGraphicsLineItem::itemChange(change, value);
 }
 
 // The number of intervals between the ticks chosen by the last updateTicks().
@@ -431,6 +471,7 @@ void DiveCartesianAxis::anim(double fraction)
 	}
 }
 
+// Place the axis along the side of the given rectangle, which its grid lines span.
 void DiveCartesianAxis::setPosition(const QRectF &rectIn)
 {
 	rect = rectIn;
@@ -446,6 +487,8 @@ void DiveCartesianAxis::setPosition(const QRectF &rectIn)
 			setLine(QLineF(rect.bottomLeft(), rect.bottomRight()));
 			break;
 	}
+	if (!unit.isEmpty())
+		placeUnitLabel();
 }
 
 double DiveCartesianAxis::Transform::to(double x) const
