@@ -8,7 +8,11 @@
 # dash and BASH_SOURCE is not set, so locate it through $0
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)" || exit 1
 
-if [ -f "$SCRIPT_DIR"/../latest-subsurface-buildnumber ] ; then
+# AI-generated (Claude)
+# Prefer the version already computed for the binary when the caller supplies it.
+if [ -n "$CANONICALVERSION" ] ; then
+	VERSION=$CANONICALVERSION
+elif [ -f "$SCRIPT_DIR"/../latest-subsurface-buildnumber ] ; then
 	VERSION=$("$SCRIPT_DIR"/get-version.sh) || exit $?
 else
 	sha=$(git log -1 --format="%H" 2>/dev/null)
