@@ -1128,7 +1128,10 @@ bool is_git_repository(const char *filename, struct git_info *info)
 	 *
 	 * This is used to create more user friendly error message and warnings.
 	 */
-	info->is_subsurface_cloud = contains(info->url, prefs.cloud_base_url);
+	// The server in cloud_base_url can change at runtime (we pick the fastest one), so
+	// URLs that name any of the cloud hosts, e.g. from the recent file list, count as well.
+	info->is_subsurface_cloud = contains(info->url, prefs.cloud_base_url) ||
+				    QRegularExpression(CLOUD_HOST_PATTERN).match(QString::fromStdString(info->url)).hasMatch();
 
 	return true;
 }
