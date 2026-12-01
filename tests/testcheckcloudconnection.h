@@ -19,6 +19,8 @@ private slots:
 	void finishedResponses();
 	void delayedSuccess();
 	void stalledRequestsTimeout();
+	void raceSelectsReachableServer();
+	void raceWithoutReachableServerReturnsPromptly();
 private:
 	QTcpServer *server = nullptr;
 	QNetworkProxy originalProxy;

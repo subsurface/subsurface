@@ -54,6 +54,8 @@ set(SUBSURFACE_CORE_LIB_SRCS
 	bluetoothaddress.h
 	checkcloudconnection.cpp
 	checkcloudconnection.h
+	cloudserverrace.cpp
+	cloudserverrace.h
 	cloudstorage.cpp
 	cloudstorage.h
 	cochran.cpp
