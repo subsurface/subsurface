@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 #include "testcheckcloudconnection.h"
 #include "core/checkcloudconnection.h"
+#include "core/cloudserverrace.h"
 #include "core/git-access.h"
 #include "core/pref.h"
 
@@ -140,6 +141,32 @@ void TestCheckCloudConnection::stalledRequestsTimeout()
 	QVERIFY(elapsed.elapsed() < 7000);
 	QCOMPARE(requestHosts.first(), QString(CLOUD_HOST_EU));
 	QTRY_COMPARE(liveConnections, 0);
+}
+
+// AI-generated (Claude)
+/** Pick a loopback port that nothing is listening on. */
+static quint16 closedPort()
+{
+	QTcpServer tmp;
+	tmp.listen(QHostAddress::LocalHost);
+	return tmp.serverPort();
+}
+
+/** Verify the race returns the one candidate that completes a handshake. */
+void TestCheckCloudConnection::raceSelectsReachableServer()
+{
+	QList<CloudServerCandidate> candidates { { "127.0.0.1", closedPort() }, { "localhost", server->serverPort() } };
+	QCOMPARE(raceCloudServers(candidates, 3000), QString("localhost"));
+}
+
+/** Verify refused connections and failed lookups end the race without waiting for the timeout. */
+void TestCheckCloudConnection::raceWithoutReachableServerReturnsPromptly()
+{
+	QList<CloudServerCandidate> candidates { { "127.0.0.1", closedPort() }, { "no-such-host.invalid", 443 } };
+	QElapsedTimer elapsed;
+	elapsed.start();
+	QVERIFY(raceCloudServers(candidates, 5000).isEmpty());
+	QVERIFY2(elapsed.elapsed() < 4000, qPrintable(QString("Race took %1 ms").arg(elapsed.elapsed())));
 }
 
 QTEST_GUILESS_MAIN(TestCheckCloudConnection)
