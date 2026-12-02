@@ -24,6 +24,7 @@
 #include <git2.h>
 #include <QString>
 #include <QRegularExpression>
+#include <QUrl>
 #include <QNetworkProxy>
 
 #include "subsurface-string.h"
@@ -128,6 +129,17 @@ static int push_transfer_progress_cb(unsigned int current, unsigned int total, s
 {
 	std::string buf = casprintf_loc(translate("gettextFromC", "Transfer to storage (%d/%d)"), current, total);
 	return git_storage_update_progress(buf.c_str());
+}
+
+// AI-generated (Claude)
+// compare the host of the URL (not any part of its path) with our cloud servers
+static bool is_cloud_server_url(const std::string &url)
+{
+	QString host = QUrl(QString::fromStdString(url)).host();
+	for (const char *server: { CLOUD_HOST_US, CLOUD_HOST_U2, CLOUD_HOST_EU, CLOUD_HOST_E2 })
+		if (host == QString(server))
+			return true;
+	return false;
 }
 
 std::string normalize_cloud_name(const std::string &remote_in)
@@ -1129,9 +1141,8 @@ bool is_git_repository(const char *filename, struct git_info *info)
 	 * This is used to create more user friendly error message and warnings.
 	 */
 	// The server in cloud_base_url can change at runtime (we pick the fastest one), so
-	// URLs that name any of the cloud hosts, e.g. from the recent file list, count as well.
-	info->is_subsurface_cloud = contains(info->url, prefs.cloud_base_url) ||
-				    QRegularExpression(CLOUD_HOST_PATTERN).match(QString::fromStdString(info->url)).hasMatch();
+	// URLs whose host is any of the cloud servers, e.g. from the recent file list, count as well.
+	info->is_subsurface_cloud = contains(info->url, prefs.cloud_base_url) || is_cloud_server_url(info->url);
 
 	return true;
 }
