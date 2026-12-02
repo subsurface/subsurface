@@ -27,12 +27,13 @@ CheckCloudConnection::CheckCloudConnection(QObject *parent) :
 }
 
 // the servers are fully replicated, so any of them will do; we pick the one that
-// completes a TCP handshake first (see raceServers() below)
+// completes a TCP handshake first (see raceCloudServers())
 static const char *const cloudServers[] = { CLOUD_HOST_EU, CLOUD_HOST_US, CLOUD_HOST_E2, CLOUD_HOST_U2 };
 #define CLOUD_PORT 443
 #define RACE_TIMEOUT_MS 3000
 
-// the server picked for this session; we keep using it until it fails or Subsurface restarts
+// the server picked by the race for this session; we keep using it (without racing again)
+// until it fails the connection check or Subsurface restarts
 static std::string sessionHost;
 
 // our own madeup API to make sure we are talking to a Subsurface cloud server
@@ -41,6 +42,18 @@ static std::string sessionHost;
 #define MILK "Linus does not like non-fat milk"
 /**
  * Check cloud reachability, trying the available fallback servers on failure.
+ *
+ * Which server we talk to:
+ * - When cloud_base_url names one of our cloud servers and no proxy applies to any of
+ *   them, the servers race (TCP connect, see raceCloudServers()) on the first check of a
+ *   session and the winner is cached and used without racing again. If the cached or
+ *   winning server fails the check, it is excluded and the others race again.
+ * - With a custom server, or if a proxy applies to any cloud server (our raw race
+ *   sockets would bypass it), there is no race and nothing is cached: the configured
+ *   server is tried first, followed by the others in fixed order.
+ * - If a race has no winner, the untried servers are tried in fixed order as well.
+ * Servers that failed the check during this call are never tried again.
+ *
  * @return true for the expected HTTP 418 response and body; otherwise false,
  *         enabling git_local_only when server selection is exhausted.
  */
@@ -123,19 +136,23 @@ void CheckCloudConnection::sslErrors(const QList<QSslError> &errorList)
 }
 
 // AI-generated (Claude)
-// the race only makes sense if we talk directly to one of our own servers; a custom
-// server or a proxy (which our raw sockets would bypass) means we use the configured host
+// the race only makes sense if we talk directly to one of our own servers; a custom server
+// means we use the configured host. The race probes every cloud server with a raw socket
+// that bypasses proxies, so a proxy for any of them rules out racing for all of them.
 bool CheckCloudConnection::raceUsable() const
 {
-	QUrl url(QString::fromStdString(prefs.cloud_base_url));
 	bool known = false;
+	QString configured = QUrl(QString::fromStdString(prefs.cloud_base_url)).host();
 	for (const char *server: cloudServers)
-		known |= url.host() == QString(server);
+		known |= configured == QString(server);
 	if (!known)
 		return false;
-	for (const QNetworkProxy &proxy: QNetworkProxyFactory::proxyForQuery(QNetworkProxyQuery(url)))
-		if (proxy.type() != QNetworkProxy::NoProxy)
-			return false;
+	for (const char *server: cloudServers) {
+		QUrl url(QString("https://") + server + "/");
+		for (const QNetworkProxy &proxy: QNetworkProxyFactory::proxyForQuery(QNetworkProxyQuery(url)))
+			if (proxy.type() != QNetworkProxy::NoProxy)
+				return false;
+	}
 	return true;
 }
 
@@ -164,38 +181,22 @@ bool CheckCloudConnection::raceServer()
 
 bool CheckCloudConnection::nextServer()
 {
+	// this server failed; never use it again during this check
+	triedHosts.insert(QUrl(QString::fromStdString(prefs.cloud_base_url)).host().toStdString());
+	sessionHost.clear();
 	if (racing) {
-		// this server failed; race the others
-		triedHosts.insert(QUrl(QString::fromStdString(prefs.cloud_base_url)).host().toStdString());
-		sessionHost.clear();
 		if (raceServer()) {
 			git_storage_update_progress(qPrintable(tr("Trying different cloud server...")));
 			return true;
 		}
-		report_info("failed to connect to any of the Subsurface cloud servers, giving up");
-		return false;
+		// nobody won this race, but that doesn't mean the others are down (the race gives up
+		// sooner than the connection check does), so try them in fixed order
+		racing = false;
 	}
-	// no race possible (custom server, proxy or no handshake completed): fixed order
-	struct serverTried {
-		const char *server;
-		bool tried;
-	};
-	static struct serverTried fixedServers[] = {
-		{ CLOUD_HOST_EU, false },
-		{ CLOUD_HOST_US, false },
-		{ CLOUD_HOST_E2, false },
-		{ CLOUD_HOST_U2, false }
-	};
-	const char *server = nullptr;
-	for (serverTried &item: fixedServers) {
-		if (contains(prefs.cloud_base_url, item.server))
-			item.tried = true;
-		else if (item.tried == false)
-			server = item.server;
-	}
-	if (server) {
-		using namespace std::string_literals;
-		std::string base_url = "https://"s + server + "/"s;
+	for (const char *server: cloudServers) {
+		if (triedHosts.find(server) != triedHosts.end())
+			continue;
+		std::string base_url = std::string("https://") + server + "/";
 		report_info("failed to connect to %s next server to try: %s", prefs.cloud_base_url.c_str(), base_url.c_str());
 		prefs.cloud_base_url = std::move(base_url);
 		git_storage_update_progress(qPrintable(tr("Trying different cloud server...")));
