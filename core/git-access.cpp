@@ -1142,7 +1142,10 @@ bool is_git_repository(const char *filename, struct git_info *info)
 	 */
 	// The server in cloud_base_url can change at runtime (we pick the fastest one), so
 	// URLs whose host is any of the cloud servers, e.g. from the recent file list, count as well.
-	info->is_subsurface_cloud = contains(info->url, prefs.cloud_base_url) || is_cloud_server_url(info->url);
+	// A configured server without a host (not a URL) never matches, and neither does a URL without one.
+	QString url_host = QUrl(QString::fromStdString(info->url)).host();
+	QString base_host = QUrl(QString::fromStdString(prefs.cloud_base_url)).host();
+	info->is_subsurface_cloud = (!base_host.isEmpty() && url_host == base_host) || is_cloud_server_url(info->url);
 
 	return true;
 }
