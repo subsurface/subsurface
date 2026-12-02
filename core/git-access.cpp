@@ -724,12 +724,27 @@ int sync_with_remote(struct git_info *info)
 
 	// we know that we already checked for the cloud server, but to give a decent warning message
 	// here in case none of them are reachable, let's check one more time
+	std::string url_before_check = info->url;
 	if (info->is_subsurface_cloud && !canReachCloudServer(info)) {
 		// this is not an error, just a warning message, so return 0
 		report_info("git storage: cannot connect to remote server");
 		report_error("Cannot connect to cloud server, working with local copy");
 		git_storage_update_progress(translate("gettextFromC", "Can't reach cloud server, working with local data"));
 		return 0;
+	}
+	if (info->url != url_before_check) {
+		// the check switched us to a different cloud server (and updated info->url), but the
+		// origin we looked up above still points at the old one: update it and look it up again
+		if (verbose)
+			report_info("git storage: cloud server changed, updating origin to %s", info->url.c_str());
+		git_remote_free(origin);
+		origin = nullptr;
+		if (git_remote_set_url(info->repo, "origin", info->url.c_str()) ||
+		    git_remote_lookup(&origin, info->repo, "origin")) {
+			report_info("git storage: failed to switch origin to '%s' (%s)", info->url.c_str(),
+				    giterr_last() ? giterr_last()->message : "(unspecified)");
+			return 0;
+		}
 	}
 
 	if (verbose)
