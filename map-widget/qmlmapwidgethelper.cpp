@@ -21,9 +21,13 @@
 
 #define SMALL_CIRCLE_RADIUS_PX            26.0
 
+// Sets up the models behind the map: the user's dive sites, and the dive
+// sites from OpenStreetMap, which start loading at once.
 MapWidgetHelper::MapWidgetHelper(QObject *parent) : QObject(parent)
 {
 	m_mapLocationModel = new MapLocationModel(this);
+	m_osmDiveSiteModel = new OsmDiveSiteModel(this);
+	m_osmDiveSiteModel->refresh();
 	m_smallCircleRadius = SMALL_CIRCLE_RADIUS_PX;
 	m_map = nullptr;
 	m_editMode = false;
