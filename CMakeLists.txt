@@ -1482,7 +1482,21 @@ elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	# a failing get-version must not end up as an empty release version in
 	# the metainfo on GitHub Actions (see version.cmake)
 	install(CODE "
-		execute_process(COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/add-version-to-metainfo.sh
+		# AI-generated (Claude)
+		# version.cmake writes this header for the binary during the build.
+		# Reuse its version unless the caller has already supplied one.
+		set(ADD_VERSION_COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/add-version-to-metainfo.sh)
+		if(NOT DEFINED ENV{CANONICALVERSION} AND EXISTS \"${CMAKE_BINARY_DIR}/ssrf-version.h\")
+			file(STRINGS \"${CMAKE_BINARY_DIR}/ssrf-version.h\" SSRF_VERSION_LINE
+				REGEX \"^#define CANONICAL_VERSION_STRING \")
+			string(REGEX MATCH \"^#define CANONICAL_VERSION_STRING \\\"([^\\\"]*)\\\"$\"
+				SSRF_VERSION_MATCH \"\${SSRF_VERSION_LINE}\")
+			if(NOT \"\${CMAKE_MATCH_1}\" STREQUAL \"\")
+				set(ADD_VERSION_COMMAND \${CMAKE_COMMAND} -E env
+					\"CANONICALVERSION=\${CMAKE_MATCH_1}\" sh ${CMAKE_SOURCE_DIR}/scripts/add-version-to-metainfo.sh)
+			endif()
+		endif()
+		execute_process(COMMAND \${ADD_VERSION_COMMAND}
 			WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 			RESULT_VARIABLE ADD_VERSION_RESULT)
 		if(NOT \"\${ADD_VERSION_RESULT}\" STREQUAL \"0\" AND \"\$ENV{GITHUB_ACTIONS}\" STREQUAL \"true\")
