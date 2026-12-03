@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: GPL-2.0
+// AI-generated (Claude)
+//
+// Tests for the optional "Cylinders" column of the dive list, which lists
+// every cylinder logged for a dive.
+#include "testcylinderscolumn.h"
+#include "core/divefilter.h"
+#include "core/divelog.h"
+#include "core/equipment.h"
+#include "core/gas.h"
+#include "core/pref.h"
+#include "core/string-format.h"
+#include "qt-models/divetripmodel.h"
+#include "commands/command.h"
+#if defined(MAP_SUPPORT)
+#include "desktop-widgets/mainwindow.h"
+#include "desktop-widgets/mapwidget.h"
+#endif
+
+// Append a cylinder with the given description, size and O2 content to a dive.
+static cylinder_t *addCylinder(dive &d, const char *description, volume_t size, fraction_t o2)
+{
+	cylinder_t *cyl = d.get_or_create_cylinder(static_cast<int>(d.cylinders.size()));
+	cyl->type.description = description;
+	cyl->type.size = size;
+	cyl->gasmix.o2 = o2;
+	return cyl;
+}
+
+// Register a dive with the given number in the global dive log.
+static dive *registerDive(int number, std::unique_ptr<dive> d)
+{
+	d->number = number;
+	d->when = 1000000000 + number * 10000;
+	return divelog.dives.register_dive(std::move(d));
+}
+
+// Find the "Cylinders" cell of a dive in a dive list model.
+static QModelIndex cell(const DiveTripModelBase &model, const dive *d)
+{
+	for (int row = 0; row < model.rowCount(); ++row) {
+		QModelIndex idx = model.index(row, DiveTripModelBase::CYLINDERS);
+		if (idx.data(DiveTripModelBase::DIVE_ROLE).value<dive *>() == d)
+			return idx;
+	}
+	return {};
+}
+
+void TestCylindersColumn::init()
+{
+	prefs = default_prefs;
+	divelog.clear();
+	DiveFilter::instance()->reset();
+}
+
+void TestCylindersColumn::cleanup()
+{
+	divelog.clear();
+	DiveFilter::instance()->reset();
+}
+
+// No cylinders, or only cylinders without any information, give an empty cell.
+void TestCylindersColumn::testEmpty()
+{
+	dive d;
+	CylinderSummary summary = formatCylinderSummary(&d);
+	QCOMPARE(summary.text, QString());
+	QCOMPARE(summary.count, 0);
+
+	d.get_or_create_cylinder(1);
+	summary = formatCylinderSummary(&d);
+	QCOMPARE(summary.text, QString());
+	QCOMPARE(summary.count, 0);
+}
+
+// Without a description, the size is shown. Without a size either, the
+// cylinder is still listed if it has pressures or a gas other than air.
+void TestCylindersColumn::testFallbackLabels()
+{
+	dive d;
+	addCylinder(d, "", 11100_ml, 0_percent);
+	cylinder_t *cyl = addCylinder(d, "  ", 0_l, 0_percent);
+	cyl->start = 200_bar;
+	CylinderSummary summary = formatCylinderSummary(&d);
+	QCOMPARE(summary.text, QString("11.1L, unknown"));
+	QCOMPARE(summary.count, 2);
+
+	dive gasOnly;
+	addCylinder(gasOnly, "", 0_l, 32_percent);
+	addCylinder(gasOnly, "", 0_l, 21_percent);
+	summary = formatCylinderSummary(&gasOnly);
+	QCOMPARE(summary.text, QString("unknown"));
+	QCOMPARE(summary.count, 1);
+}
+
+// Identical cylinders on the same mix are collapsed, the same type on
+// different mixes is not.
+void TestCylindersColumn::testCollapseSameTypeAndMix()
+{
+	dive twinset;
+	addCylinder(twinset, "", 15_l, 0_percent);
+	addCylinder(twinset, "", 15_l, 0_percent);
+	CylinderSummary summary = formatCylinderSummary(&twinset);
+	QCOMPARE(summary.text, QString("2×15.0L"));
+	QCOMPARE(summary.count, 2);
+
+	dive stages;
+	addCylinder(stages, "AL80", 11100_ml, 50_percent);
+	addCylinder(stages, "D20", 20_l, 0_percent);
+	addCylinder(stages, "AL80", 11100_ml, 100_percent);
+	summary = formatCylinderSummary(&stages);
+	QCOMPARE(summary.text, QString("D20, AL80, AL80"));
+	QCOMPARE(summary.count, 3);
+
+	dive trimix;
+	addCylinder(trimix, "AL80", 11100_ml, 21_percent)->gasmix.he = 35_percent;
+	addCylinder(trimix, "AL80", 11100_ml, 21_percent);
+	summary = formatCylinderSummary(&trimix);
+	QCOMPARE(summary.text, QString("AL80, AL80"));
+}
+
+// Cylinders are ordered by O2 content, lowest first, and by size, largest
+// first, so the same setup gives the same text whatever the entry order.
+void TestCylindersColumn::testOrderByOxygenThenSize()
+{
+	dive d1;
+	addCylinder(d1, "AL40", 5700_ml, 50_percent);
+	addCylinder(d1, "Pony", 3_l, 32_percent);
+	addCylinder(d1, "D12", 24_l, 32_percent);
+	addCylinder(d1, "AL40", 5700_ml, 100_percent);
+	dive d2;
+	addCylinder(d2, "AL40", 5700_ml, 100_percent);
+	addCylinder(d2, "D12", 24_l, 32_percent);
+	addCylinder(d2, "AL40", 5700_ml, 50_percent);
+	addCylinder(d2, "Pony", 3_l, 32_percent);
+	QCOMPARE(formatCylinderSummary(&d1).text, QString("D12, Pony, AL40, AL40"));
+	QCOMPARE(formatCylinderSummary(&d2).text, formatCylinderSummary(&d1).text);
+}
+
+// A cylinder that was carried but not breathed from is still listed.
+void TestCylindersColumn::testUnusedCylinderIncluded()
+{
+	dive d;
+	addCylinder(d, "AL80", 11100_ml, 0_percent);
+	addCylinder(d, "AL13", 1900_ml, 0_percent)->cylinder_use = NOT_USED;
+	CylinderSummary summary = formatCylinderSummary(&d);
+	QCOMPARE(summary.text, QString("AL80, AL13"));
+	QCOMPARE(summary.count, 2);
+}
+
+// Column visibility, width and order are saved by logical column index.
+// Therefore, the new column must be appended after all existing ones.
+void TestCylindersColumn::testColumnPosition()
+{
+	QCOMPARE(int(DiveTripModelBase::SURFACE_GF), 22);
+	QCOMPARE(int(DiveTripModelBase::CYLINDERS), 23);
+	QCOMPARE(int(DiveTripModelBase::COLUMNS), 24);
+
+	DiveTripModelList listModel;
+	DiveTripModelBase &model = listModel;
+	QCOMPARE(model.columnCount(QModelIndex()), int(DiveTripModelBase::COLUMNS));
+	QCOMPARE(model.headerData(DiveTripModelBase::CYLINDERS, Qt::Horizontal, Qt::DisplayRole).toString(),
+		 QString("Cylinders"));
+	QCOMPARE(model.headerData(DiveTripModelBase::CYLINDERS, Qt::Horizontal, Qt::ToolTipRole).toString(),
+		 QString("All cylinders logged for this dive"));
+	QCOMPARE(model.headerData(DiveTripModelBase::CYLINDERS, Qt::Horizontal, Qt::TextAlignmentRole).toInt(),
+		 int(Qt::AlignLeft | Qt::AlignVCenter));
+}
+
+// The cells show the summary. Sorting is by the number of cylinders first,
+// then by the displayed text.
+void TestCylindersColumn::testDisplayAndSort()
+{
+	auto twinset = std::make_unique<dive>();
+	addCylinder(*twinset, "D12", 24_l, 0_percent);
+	addCylinder(*twinset, "D12", 24_l, 0_percent);
+	auto single = std::make_unique<dive>();
+	addCylinder(*single, "HP100", 12900_ml, 32_percent);
+	auto stage = std::make_unique<dive>();
+	addCylinder(*stage, "AL80", 11100_ml, 50_percent);
+	addCylinder(*stage, "Al80", 11100_ml, 0_percent);
+	auto none = std::make_unique<dive>();
+	dive *dTwinset = registerDive(1, std::move(twinset));
+	dive *dSingle = registerDive(2, std::move(single));
+	dive *dStage = registerDive(3, std::move(stage));
+	dive *dNone = registerDive(4, std::move(none));
+
+	DiveTripModelList list;
+	DiveTripModelBase &base = list;
+	QModelIndex cTwinset = cell(base, dTwinset);
+	QModelIndex cSingle = cell(base, dSingle);
+	QModelIndex cStage = cell(base, dStage);
+	QModelIndex cNone = cell(base, dNone);
+	QCOMPARE(cTwinset.data().toString(), QString("2×D12"));
+	QCOMPARE(cSingle.data().toString(), QString("HP100"));
+	QCOMPARE(cStage.data().toString(), QString("Al80, AL80"));
+	QCOMPARE(cNone.data().toString(), QString());
+
+	QVERIFY(base.lessThan(cNone, cSingle));
+	QVERIFY(base.lessThan(cSingle, cTwinset));
+	QVERIFY(base.lessThan(cSingle, cStage));
+	QVERIFY(!base.lessThan(cTwinset, cSingle));
+	// Both have two cylinders: the alphabetical order of the text decides
+	bool twinsetFirst = QString::localeAwareCompare(QString("2×D12"), QString("Al80, AL80")) < 0;
+	QCOMPARE(base.lessThan(cTwinset, cStage), twinsetFirst);
+	QCOMPARE(base.lessThan(cStage, cTwinset), !twinsetFirst);
+}
+
+// The desktop models archive also references these unrelated commands and widgets.
+// None is exercised by the dive-list model tests.
+namespace Command {
+void addDive(std::unique_ptr<dive>, bool, bool) {}
+bool importDives(struct divelog *, int, const QString &) { return false; }
+void replanDive(dive *) {}
+int editCylinder(int, cylinder_t, EditCylinderType, bool) { return 0; }
+void editSensors(int, int, int) {}
+void editDiveSiteName(dive_site *, const QString &) {}
+void editDiveSiteDescription(dive_site *, const QString &) {}
+void removePictures(const std::vector<PictureListForDeletion> &) {}
+int editWeight(int, weightsystem_t, bool) { return 0; }
+void renameCylinderType(const std::string &, const std::string &) {}
+} // namespace Command
+
+#if defined(MAP_SUPPORT)
+MapWidget *MapWidget::m_instance = nullptr;
+MapWidget *MapWidget::instance() { return m_instance; }
+bool MapWidget::editMode() const { return false; }
+void MapWidget::reload() {}
+void MapWidget::setSelected(std::vector<dive_site *>) {}
+MainWindow *MainWindow::instance() { return nullptr; }
+#endif
+
+QTEST_GUILESS_MAIN(TestCylindersColumn)
