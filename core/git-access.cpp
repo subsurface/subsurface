@@ -612,7 +612,8 @@ static int check_remote_status(struct git_info *info, git_remote *origin)
 	return error;
 }
 
-static std::string getProxyString()
+// The proxy from the preferences, as a URL for libgit2, or empty for none.
+std::string getProxyString()
 {
 	if (prefs.proxy_type == QNetworkProxy::HttpProxy) {
 		if (prefs.proxy_auth)

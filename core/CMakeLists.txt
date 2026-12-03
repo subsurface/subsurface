@@ -153,6 +153,8 @@ set(SUBSURFACE_CORE_LIB_SRCS
 	metadata.h
 	metrics.cpp
 	metrics.h
+	osmdivedata.cpp
+	osmdivedata.h
 	ostctools.cpp
 	parse-gpx.cpp
 	parse-xml.cpp
