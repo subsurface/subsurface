@@ -91,3 +91,25 @@ QVERIFY2(boolean, "error message on fail")
 If expecting a test case to fail, use
 
 QEXPECT_FAIL("", "This test case fails, as it is not yet fully implemented", Continue);
+
+### Desktop File → Open: local paths with non-ASCII characters
+
+1. In a temporary directory with an ASCII path, copy `dives/test42.xml` to
+   `Logbooks/ascii.xml` and `Logbücher/unicode.xml`. Use the same XML bytes in
+   both copies.
+2. Start desktop Subsurface with an unused settings profile
+   (`--user=local-path-test`). Use **File → Open** to select `ascii.xml` and
+   then `unicode.xml`. Each open should show exactly one dive,
+   **Lake Coleridge**, and the title should show the selected filename.
+3. After each open, use **File → Save As** to check that the dialog starts in
+   the corresponding directory with the selected filename. Cancel without
+   saving. This checks the current path, not just the filename in the title.
+4. Close and restart Subsurface with the same profile. Both files should
+   appear in the recent entries in the **File** menu. Open each from there and
+   repeat the dive, title and **Save As** checks to verify that the stored
+   recent paths point to the original files.
+
+For a Windows before/after comparison, use a non-UTF-8 ANSI code page (for
+example, 1252). Record the Windows build, `GetACP()` result (not the console
+`chcp` value), and the Subsurface package/build variant and Qt version. Use
+separate fresh settings profiles for the unpatched and patched builds.
