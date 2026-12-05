@@ -1414,14 +1414,18 @@ void MainWindow::loadFiles(const std::vector<std::string> &fileNames)
 		refreshDisplay();
 		return;
 	}
-	QByteArray fileNamePtr;
-
 	showProgressBar();
 	for (const std::string &fn: fileNames) {
-		fileNamePtr = QFile::encodeName(QString::fromStdString(fn));
-		if (!parse_file(fileNamePtr.data(), &divelog)) {
-			setCurrentFile(fileNamePtr.toStdString());
-			addRecentFile(fileNamePtr, false);
+		// Keep the caller's UTF-8 on Windows: the core expects UTF-8, not
+		// the ANSI code page used by Qt 6's QFile::encodeName().
+#ifdef Q_OS_WIN
+		const std::string &path = fn;
+#else
+		const std::string path = encodeFileName(fn);
+#endif
+		if (!parse_file(path.c_str(), &divelog)) {
+			setCurrentFile(path);
+			addRecentFile(QString::fromStdString(path), false);
 		}
 	}
 	hideProgressBar();
