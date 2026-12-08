@@ -597,7 +597,7 @@
   <sample time='94:50 min' depth='6.5 m' />
   <sample time='95:00 min' depth='6.4 m' />
   <sample time='95:10 min' depth='6.3 m' />
-  <sample time='95:20 min' depth='6.5 m' ndl='99:00 min' tts='1:00 min' in_deco='0' stopdepth='0.0 m' />
+  <sample time='95:20 min' depth='6.5 m' ndl='99:00 min' tts='1:00 min' in_deco='0' stoptime='0:00 min' stopdepth='0.0 m' />
   <sample time='95:30 min' depth='6.2 m' />
   <sample time='95:40 min' depth='6.7 m' />
   <sample time='95:50 min' depth='6.5 m' />

@@ -820,6 +820,10 @@ sample_cb(dc_sample_type_t type, const dc_sample_value_t *pvalue, void *userdata
 			sample.ndl.seconds = ndl = value.deco.time;
 			sample.stopdepth.mm = stopdepth = lrint(value.deco.depth * 1000.0);
 			sample.in_deco = in_deco = false;
+			// AI-generated (Claude)
+			// a valid NDL means there is no stop, so don't carry the
+			// duration of the last deco stop into the following samples
+			sample.stoptime.seconds = stoptime = 0;
 		} else if (value.deco.type == DC_DECO_DECOSTOP ||
 			   value.deco.type == DC_DECO_DEEPSTOP) {
 			sample.stopdepth.mm = stopdepth = lrint(value.deco.depth * 1000.0);
