@@ -432,7 +432,7 @@
   <sample time='65:20 min' depth='3.5 m' />
   <sample time='65:30 min' depth='3.6 m' pressure0='84.392 bar' />
   <sample time='65:40 min' depth='3.6 m' />
-  <sample time='65:50 min' depth='3.7 m' ndl='99:00 min' tts='1:00 min' in_deco='0' stopdepth='0.0 m' />
+  <sample time='65:50 min' depth='3.7 m' ndl='99:00 min' tts='1:00 min' in_deco='0' stoptime='0:00 min' stopdepth='0.0 m' />
   <sample time='66:00 min' depth='3.6 m' pressure0='84.53 bar' />
   <sample time='66:10 min' depth='3.8 m' />
   <sample time='66:20 min' depth='3.3 m' pressure0='84.392 bar' />
@@ -829,7 +829,7 @@
   <sample time='56:40 min' depth='2.9 m' pressure3='122.589 bar' />
   <sample time='56:50 min' depth='3.0 m' pressure2='161.613 bar' pressure3='122.313 bar' />
   <sample time='57:00 min' depth='3.0 m' pressure2='161.475 bar' pressure3='122.175 bar' />
-  <sample time='57:10 min' depth='3.0 m' pressure2='161.613 bar' pressure3='121.899 bar' ndl='99:00 min' tts='1:00 min' in_deco='0' stopdepth='0.0 m' cns='35%' />
+  <sample time='57:10 min' depth='3.0 m' pressure2='161.613 bar' pressure3='121.899 bar' ndl='99:00 min' tts='1:00 min' in_deco='0' stoptime='0:00 min' stopdepth='0.0 m' cns='35%' />
   <sample time='57:20 min' depth='2.4 m' pressure2='161.751 bar' pressure3='121.624 bar' />
   <sample time='57:30 min' depth='2.1 m' pressure2='161.613 bar' pressure3='121.348 bar' />
   <sample time='57:40 min' depth='2.0 m' pressure2='161.475 bar' pressure3='121.072 bar' />
@@ -1257,7 +1257,7 @@
   <sample time='61:40 min' depth='4.8 m' pressure3='51.435 bar' />
   <sample time='61:50 min' depth='5.3 m' pressure3='51.159 bar' />
   <sample time='62:00 min' depth='5.3 m' pressure1='61.363 bar' pressure3='50.745 bar' />
-  <sample time='62:10 min' depth='5.5 m' pressure1='61.501 bar' pressure3='50.608 bar' ndl='99:00 min' tts='1:00 min' in_deco='0' stopdepth='0.0 m' />
+  <sample time='62:10 min' depth='5.5 m' pressure1='61.501 bar' pressure3='50.608 bar' ndl='99:00 min' tts='1:00 min' in_deco='0' stoptime='0:00 min' stopdepth='0.0 m' />
   <sample time='62:20 min' depth='5.2 m' pressure2='151.547 bar' pressure3='50.194 bar' />
   <sample time='62:30 min' depth='3.8 m' pressure0='46.471 bar' pressure2='151.409 bar' pressure3='49.918 bar' cns='48%' />
   <sample time='62:40 min' depth='3.5 m' pressure1='61.363 bar' pressure3='49.642 bar' />
@@ -1722,7 +1722,7 @@
   <sample time='66:30 min' depth='3.5 m' pressure3='135.965 bar' />
   <sample time='66:40 min' depth='3.2 m' pressure0='76.808 bar' pressure3='135.689 bar' />
   <sample time='66:50 min' depth='3.4 m' pressure3='135.551 bar' />
-  <sample time='67:00 min' depth='3.7 m' pressure3='135.413 bar' ndl='99:00 min' tts='1:00 min' in_deco='0' stopdepth='0.0 m' />
+  <sample time='67:00 min' depth='3.7 m' pressure3='135.413 bar' ndl='99:00 min' tts='1:00 min' in_deco='0' stoptime='0:00 min' stopdepth='0.0 m' />
   <sample time='67:10 min' depth='3.6 m' pressure3='135.137 bar' cns='39%' />
   <sample time='67:20 min' depth='3.6 m' pressure3='134.999 bar' />
   <sample time='67:30 min' depth='2.8 m' pressure2='170.852 bar' pressure3='134.861 bar' />
