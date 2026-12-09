@@ -79,7 +79,8 @@ void StarWidget::setCurrentStars(int value)
 
 static QImage grayImage(const QImage &coloredImg)
 {
-	QImage img = coloredImg;
+	// AI-generated (Claude): unpremultiplied, so qRgba() below can keep the edge alpha
+	QImage img = coloredImg.convertToFormat(QImage::Format_ARGB32);
 	for (int i = 0; i < img.width(); ++i) {
 		for (int j = 0; j < img.height(); ++j) {
 			QRgb rgb = img.pixel(i, j);
@@ -87,7 +88,7 @@ static QImage grayImage(const QImage &coloredImg)
 				continue;
 
 			int gray = qGray(rgb) * 2 / 5 + 40;
-			img.setPixel(i, j, qRgb(gray, gray, gray));
+			img.setPixel(i, j, qRgba(gray, gray, gray, qAlpha(rgb)));
 		}
 	}
 
