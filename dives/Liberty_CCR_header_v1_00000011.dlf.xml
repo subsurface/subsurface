@@ -86,8 +86,8 @@
   <sample time='1:59 min' depth='3.81 m' />
   <sample time='2:00 min' depth='3.86 m' tts='0:00 min' sensor1='0.517 bar' sensor2='0.506 bar' sensor3='0.511 bar' sensor4='0.5 bar' />
   <sample time='2:01 min' depth='3.95 m' tts='1:00 min' dc_supplied_ppo2='0.51 bar' po2='0.47 bar' />
-  <sample time='2:02 min' depth='3.96 m' tts='0:00 min' />
-  <sample time='2:03 min' depth='3.97 m' temp='16.4 C' tts='1:00 min' dc_supplied_ppo2='0.509 bar' />
+  <sample time='2:02 min' depth='3.96 m' />
+  <sample time='2:03 min' depth='3.97 m' temp='16.4 C' dc_supplied_ppo2='0.509 bar' />
   <sample time='2:04 min' depth='4.0 m' pressure5='122.0 bar' tts='0:00 min' />
   <sample time='2:05 min' depth='4.05 m' tts='1:00 min' dc_supplied_ppo2='0.507 bar' />
   <sample time='2:06 min' depth='4.15 m' tts='0:00 min' dc_supplied_ppo2='0.508 bar' />
@@ -128,8 +128,8 @@
   <sample time='3:10 min' depth='5.29 m' dc_supplied_ppo2='0.54 bar' />
   <sample time='3:12 min' depth='5.29 m' dc_supplied_ppo2='0.574 bar' />
   <sample time='3:13 min' depth='5.28 m' temp='14.8 C' tts='1:00 min' dc_supplied_ppo2='0.584 bar' />
-  <sample time='3:14 min' depth='5.27 m' tts='0:00 min' />
-  <sample time='3:15 min' depth='5.26 m' tts='1:00 min' dc_supplied_ppo2='0.611 bar' />
+  <sample time='3:14 min' depth='5.27 m' />
+  <sample time='3:15 min' depth='5.26 m' dc_supplied_ppo2='0.611 bar' />
   <sample time='3:17 min' depth='5.27 m' temp='14.7 C' dc_supplied_ppo2='0.635 bar' />
   <sample time='3:18 min' depth='5.28 m' tts='0:00 min' dc_supplied_ppo2='0.647 bar' />
   <sample time='3:22 min' depth='5.3 m' dc_supplied_ppo2='0.669 bar' />
@@ -154,9 +154,9 @@
   <sample time='3:58 min' depth='5.22 m' tts='0:00 min' dc_supplied_ppo2='0.725 bar' />
   <sample time='4:00 min' depth='5.14 m' sensor1='0.722 bar' sensor2='0.777 bar' sensor3='0.728 bar' sensor4='0.764 bar' />
   <sample time='4:01 min' depth='5.1 m' temp='14.2 C' tts='1:00 min' dc_supplied_ppo2='0.756 bar' />
-  <sample time='4:02 min' depth='5.09 m' tts='0:00 min' />
+  <sample time='4:02 min' depth='5.09 m' />
   <sample time='4:03 min' depth='5.08 m' />
-  <sample time='4:04 min' depth='5.07 m' pressure4='84.0 bar' pressure5='118.0 bar' dc_supplied_ppo2='0.781 bar' />
+  <sample time='4:04 min' depth='5.07 m' pressure4='84.0 bar' pressure5='118.0 bar' tts='0:00 min' dc_supplied_ppo2='0.781 bar' />
   <sample time='4:14 min' depth='5.14 m' dc_supplied_ppo2='0.714 bar' />
   <sample time='4:16 min' depth='5.18 m' dc_supplied_ppo2='0.707 bar' />
   <sample time='4:17 min' depth='5.14 m' tts='1:00 min' dc_supplied_ppo2='0.702 bar' />
@@ -197,14 +197,14 @@
   <sample time='6:42 min' depth='5.48 m' dc_supplied_ppo2='0.548 bar' />
   <sample time='6:52 min' depth='5.535 m' po2='0.7 bar' />
   <sample time='6:53 min' depth='5.54 m' tts='1:00 min' dc_supplied_ppo2='0.542 bar' />
-  <sample time='6:54 min' depth='5.577 m' tts='0:00 min' />
+  <sample time='6:54 min' depth='5.577 m' />
   <sample time='6:55 min' depth='5.614 m' />
-  <sample time='6:56 min' depth='5.65 m' dc_supplied_ppo2='0.566 bar' />
+  <sample time='6:56 min' depth='5.65 m' tts='0:00 min' dc_supplied_ppo2='0.566 bar' />
   <sample time='6:57 min' depth='5.67 m' tts='1:00 min' dc_supplied_ppo2='0.571 bar' />
-  <sample time='6:58 min' depth='5.675 m' tts='0:00 min' />
+  <sample time='6:58 min' depth='5.675 m' />
   <sample time='6:59 min' depth='5.68 m' />
   <sample time='7:00 min' depth='5.685 m' sensor1='0.584 bar' sensor2='0.635 bar' sensor3='0.576 bar' sensor4='0.616 bar' />
-  <sample time='7:01 min' depth='5.69 m' tts='1:00 min' dc_supplied_ppo2='0.607 bar' po2='0.5 bar' />
+  <sample time='7:01 min' depth='5.69 m' dc_supplied_ppo2='0.607 bar' po2='0.5 bar' />
   <sample time='7:02 min' depth='5.72 m' tts='0:00 min' dc_supplied_ppo2='0.622 bar' />
   <sample time='7:03 min' depth='5.73 m' tts='1:00 min' dc_supplied_ppo2='0.628 bar' />
   <sample time='7:04 min' depth='5.76 m' tts='0:00 min' dc_supplied_ppo2='0.638 bar' />
@@ -224,29 +224,29 @@
   <sample time='7:48 min' depth='5.61 m' dc_supplied_ppo2='0.629 bar' />
   <sample time='7:55 min' depth='5.46 m' tts='1:00 min' dc_supplied_ppo2='0.624 bar' />
   <sample time='7:57 min' depth='5.46 m' dc_supplied_ppo2='0.622 bar' />
-  <sample time='8:00 min' depth='5.448 m' tts='0:00 min' sensor1='0.627 bar' sensor2='0.621 bar' sensor3='0.619 bar' sensor4='0.614 bar' />
+  <sample time='8:00 min' depth='5.448 m' sensor1='0.627 bar' sensor2='0.621 bar' sensor3='0.619 bar' sensor4='0.614 bar' />
   <sample time='8:02 min' depth='5.44 m' />
   <sample time='8:03 min' depth='5.436 m' />
   <sample time='8:04 min' depth='5.432 m' />
-  <sample time='8:10 min' depth='5.41 m' dc_supplied_ppo2='0.601 bar' />
+  <sample time='8:10 min' depth='5.41 m' tts='0:00 min' dc_supplied_ppo2='0.601 bar' />
   <sample time='8:24 min' depth='5.73 m' dc_supplied_ppo2='0.594 bar' />
   <sample time='8:34 min' depth='5.61 m' dc_supplied_ppo2='0.582 bar' />
   <sample time='8:40 min' depth='5.69 m' dc_supplied_ppo2='0.632 bar' />
   <sample time='8:48 min' depth='5.7 m' dc_supplied_ppo2='0.626 bar' />
   <sample time='8:54 min' depth='5.62 m' dc_supplied_ppo2='0.596 bar' />
   <sample time='8:57 min' depth='5.62 m' tts='1:00 min' dc_supplied_ppo2='0.591 bar' />
-  <sample time='9:00 min' depth='5.611 m' tts='0:00 min' sensor1='0.599 bar' sensor2='0.588 bar' sensor3='0.59 bar' sensor4='0.581 bar' />
+  <sample time='9:00 min' depth='5.611 m' sensor1='0.599 bar' sensor2='0.588 bar' sensor3='0.59 bar' sensor4='0.581 bar' />
   <sample time='9:02 min' depth='5.605 m' />
   <sample time='9:03 min' depth='5.602 m' />
   <sample time='9:04 min' depth='5.599 m' />
-  <sample time='9:20 min' depth='5.55 m' dc_supplied_ppo2='0.588 bar' />
+  <sample time='9:20 min' depth='5.55 m' tts='0:00 min' dc_supplied_ppo2='0.588 bar' />
   <sample time='9:44 min' depth='5.65 m' dc_supplied_ppo2='0.571 bar' />
   <sample time='9:50 min' depth='5.63 m' dc_supplied_ppo2='0.57 bar' />
   <sample time='9:57 min' depth='5.57 m' temp='13.6 C' tts='1:00 min' dc_supplied_ppo2='0.568 bar' />
-  <sample time='10:00 min' depth='5.604 m' tts='0:00 min' sensor1='0.574 bar' sensor2='0.571 bar' sensor3='0.567 bar' sensor4='0.564 bar' />
+  <sample time='10:00 min' depth='5.604 m' sensor1='0.574 bar' sensor2='0.571 bar' sensor3='0.567 bar' sensor4='0.564 bar' />
   <sample time='10:02 min' depth='5.627 m' />
   <sample time='10:03 min' depth='5.638 m' />
-  <sample time='10:04 min' depth='5.65 m' dc_supplied_ppo2='0.57 bar' />
+  <sample time='10:04 min' depth='5.65 m' tts='0:00 min' dc_supplied_ppo2='0.57 bar' />
   <sample time='10:09 min' depth='5.83 m' tts='1:00 min' dc_supplied_ppo2='0.574 bar' />
   <sample time='10:10 min' depth='5.79 m' tts='0:00 min' dc_supplied_ppo2='0.575 bar' />
   <sample time='10:20 min' depth='5.59 m' dc_supplied_ppo2='0.521 bar' />
@@ -283,8 +283,8 @@
   <sample time='11:43 min' depth='5.836 m' />
   <sample time='11:44 min' depth='5.85 m' dc_supplied_ppo2='0.453 bar' />
   <sample time='11:45 min' depth='5.86 m' temp='13.5 C' tts='1:00 min' dc_supplied_ppo2='0.45 bar' />
-  <sample time='11:48 min' depth='5.935 m' tts='0:00 min' />
-  <sample time='11:49 min' depth='5.96 m' tts='1:00 min' dc_supplied_ppo2='0.436 bar' />
+  <sample time='11:48 min' depth='5.935 m' />
+  <sample time='11:49 min' depth='5.96 m' dc_supplied_ppo2='0.436 bar' />
   <sample time='11:50 min' depth='6.0 m' tts='0:00 min' dc_supplied_ppo2='0.438 bar' />
   <sample time='11:54 min' depth='6.01 m' dc_supplied_ppo2='0.461 bar' />
   <sample time='11:58 min' depth='5.98 m' dc_supplied_ppo2='0.496 bar' />
@@ -323,18 +323,18 @@
   <sample time='12:51 min' depth='6.63 m' />
   <sample time='12:52 min' depth='6.6 m' dc_supplied_ppo2='0.46 bar' />
   <sample time='12:59 min' depth='6.35 m' temp='13.1 C' tts='1:00 min' dc_supplied_ppo2='0.485 bar' />
-  <sample time='13:00 min' depth='6.365 m' tts='0:00 min' sensor1='0.477 bar' sensor2='0.507 bar' sensor3='0.48 bar' sensor4='0.487 bar' />
+  <sample time='13:00 min' depth='6.365 m' sensor1='0.477 bar' sensor2='0.507 bar' sensor3='0.48 bar' sensor4='0.487 bar' />
   <sample time='13:02 min' depth='6.394 m' />
   <sample time='13:03 min' depth='6.408 m' />
   <sample time='13:04 min' depth='6.423 m' pressure5='114.0 bar' />
-  <sample time='13:10 min' depth='6.51 m' dc_supplied_ppo2='0.499 bar' />
+  <sample time='13:10 min' depth='6.51 m' tts='0:00 min' dc_supplied_ppo2='0.499 bar' />
   <sample time='13:15 min' depth='6.69 m' tts='1:00 min' dc_supplied_ppo2='0.483 bar' />
   <sample time='13:18 min' depth='6.75 m' tts='0:00 min' dc_supplied_ppo2='0.472 bar' />
   <sample time='13:19 min' depth='6.8 m' tts='1:00 min' dc_supplied_ppo2='0.47 bar' />
   <sample time='13:20 min' depth='6.91 m' tts='0:00 min' dc_supplied_ppo2='0.469 bar' />
   <sample time='13:21 min' depth='6.94 m' tts='1:00 min' />
-  <sample time='13:22 min' depth='7.01 m' tts='0:00 min' />
-  <sample time='13:23 min' depth='7.08 m' temp='13.0 C' tts='1:00 min' dc_supplied_ppo2='0.465 bar' />
+  <sample time='13:22 min' depth='7.01 m' />
+  <sample time='13:23 min' depth='7.08 m' temp='13.0 C' dc_supplied_ppo2='0.465 bar' />
   <sample time='13:24 min' depth='7.18 m' tts='0:00 min' />
   <sample time='13:25 min' depth='7.22 m' tts='1:00 min' dc_supplied_ppo2='0.466 bar' />
   <sample time='13:26 min' depth='7.24 m' tts='0:00 min' dc_supplied_ppo2='0.465 bar' />
@@ -366,9 +366,9 @@
   <sample time='14:00 min' depth='8.53 m' sensor1='0.498 bar' sensor2='0.474 bar' sensor3='0.489 bar' sensor4='0.467 bar' dc_supplied_ppo2='0.482 bar' />
   <sample time='14:02 min' depth='8.41 m' dc_supplied_ppo2='0.478 bar' />
   <sample time='14:03 min' depth='8.4 m' temp='12.3 C' tts='1:00 min' dc_supplied_ppo2='0.475 bar' />
-  <sample time='14:04 min' depth='8.363 m' tts='0:00 min' />
+  <sample time='14:04 min' depth='8.363 m' />
   <sample time='14:05 min' depth='8.326 m' />
-  <sample time='14:06 min' depth='8.29 m' dc_supplied_ppo2='0.472 bar' />
+  <sample time='14:06 min' depth='8.29 m' tts='0:00 min' dc_supplied_ppo2='0.472 bar' />
   <sample time='14:08 min' depth='8.23 m' dc_supplied_ppo2='0.47 bar' />
   <sample time='14:10 min' depth='8.17 m' dc_supplied_ppo2='0.467 bar' />
   <sample time='14:11 min' depth='8.06 m' temp='12.2 C' tts='1:00 min' dc_supplied_ppo2='0.466 bar' />
@@ -454,8 +454,8 @@
   <sample time='15:59 min' depth='17.39 m' temp='9.8 C' tts='2:00 min' dc_supplied_ppo2='0.743 bar' />
   <sample time='16:00 min' depth='17.51 m' tts='0:00 min' sensor1='0.754 bar' sensor2='0.747 bar' sensor3='0.745 bar' sensor4='0.737 bar' dc_supplied_ppo2='0.746 bar' />
   <sample time='16:01 min' depth='17.54 m' temp='9.7 C' tts='2:00 min' dc_supplied_ppo2='0.749 bar' />
-  <sample time='16:02 min' depth='17.545 m' tts='0:00 min' />
-  <sample time='16:03 min' depth='17.55 m' ndl='67:00 min' tts='2:00 min' />
+  <sample time='16:02 min' depth='17.545 m' />
+  <sample time='16:03 min' depth='17.55 m' ndl='67:00 min' />
   <sample time='16:04 min' depth='17.63 m' pressure4='80.0 bar' pressure5='106.0 bar' tts='0:00 min' dc_supplied_ppo2='0.748 bar' />
   <sample time='16:05 min' depth='17.71 m' temp='9.6 C' tts='2:00 min' dc_supplied_ppo2='0.749 bar' />
   <sample time='16:06 min' depth='17.73 m' tts='0:00 min' />
@@ -501,27 +501,27 @@
   <sample time='17:17 min' depth='19.06 m' temp='8.0 C' tts='2:00 min' dc_supplied_ppo2='0.701 bar' />
   <sample time='17:18 min' depth='19.12 m' tts='0:00 min' dc_supplied_ppo2='0.699 bar' />
   <sample time='17:19 min' depth='19.17 m' ndl='45:00 min' tts='2:00 min' />
-  <sample time='17:24 min' depth='19.127 m' tts='0:00 min' />
+  <sample time='17:24 min' depth='19.127 m' />
   <sample time='17:30 min' depth='19.075 m' />
   <sample time='17:36 min' depth='19.022 m' />
-  <sample time='17:42 min' depth='18.97 m' dc_supplied_ppo2='0.682 bar' />
+  <sample time='17:42 min' depth='18.97 m' tts='0:00 min' dc_supplied_ppo2='0.682 bar' />
   <sample time='17:45 min' depth='18.87 m' temp='7.7 C' tts='2:00 min' dc_supplied_ppo2='0.676 bar' />
-  <sample time='17:48 min' depth='18.783 m' tts='0:00 min' />
-  <sample time='17:54 min' depth='18.61 m' dc_supplied_ppo2='0.663 bar' />
+  <sample time='17:48 min' depth='18.783 m' />
+  <sample time='17:54 min' depth='18.61 m' tts='0:00 min' dc_supplied_ppo2='0.663 bar' />
   <sample time='17:55 min' depth='18.583 m' />
   <sample time='17:57 min' depth='18.53 m' temp='7.6 C' tts='2:00 min' dc_supplied_ppo2='0.659 bar' />
-  <sample time='18:00 min' depth='18.53 m' tts='0:00 min' sensor1='0.664 bar' sensor2='0.653 bar' sensor3='0.65 bar' sensor4='0.649 bar' />
+  <sample time='18:00 min' depth='18.53 m' sensor1='0.664 bar' sensor2='0.653 bar' sensor3='0.65 bar' sensor4='0.649 bar' />
   <sample time='18:01 min' depth='18.53 m' />
   <sample time='18:02 min' depth='18.53 m' />
   <sample time='18:03 min' depth='18.53 m' />
-  <sample time='18:04 min' depth='18.53 m' pressure4='78.0 bar' dc_supplied_ppo2='0.655 bar' />
+  <sample time='18:04 min' depth='18.53 m' pressure4='78.0 bar' tts='0:00 min' dc_supplied_ppo2='0.655 bar' />
   <sample time='18:07 min' depth='18.552 m' />
   <sample time='18:12 min' depth='18.59 m' dc_supplied_ppo2='0.709 bar' />
   <sample time='18:13 min' depth='18.6 m' temp='7.5 C' ndl='46:00 min' tts='2:00 min' dc_supplied_ppo2='0.719 bar' />
   <sample time='18:32 min' depth='18.8 m' tts='0:00 min' dc_supplied_ppo2='0.671 bar' />
   <sample time='18:33 min' depth='18.8 m' ndl='44:00 min' tts='2:00 min' dc_supplied_ppo2='0.668 bar' />
-  <sample time='18:34 min' depth='18.804 m' tts='0:00 min' />
-  <sample time='18:40 min' depth='18.83 m' dc_supplied_ppo2='0.659 bar' />
+  <sample time='18:34 min' depth='18.804 m' />
+  <sample time='18:40 min' depth='18.83 m' tts='0:00 min' dc_supplied_ppo2='0.659 bar' />
   <sample time='18:46 min' depth='18.82 m' dc_supplied_ppo2='0.673 bar' />
   <sample time='18:54 min' depth='18.68 m' dc_supplied_ppo2='0.717 bar' />
   <sample time='19:00 min' depth='18.638 m' sensor1='0.709 bar' sensor2='0.676 bar' sensor3='0.693 bar' sensor4='0.668 bar' />
@@ -540,19 +540,19 @@
   <sample time='19:40 min' depth='18.14 m' dc_supplied_ppo2='0.694 bar' />
   <sample time='19:43 min' depth='18.07 m' ndl='52:00 min' tts='2:00 min' dc_supplied_ppo2='0.674 bar' />
   <sample time='19:45 min' depth='18.07 m' dc_supplied_ppo2='0.667 bar' />
-  <sample time='19:49 min' depth='18.008 m' tts='0:00 min' />
+  <sample time='19:49 min' depth='18.008 m' />
   <sample time='19:50 min' depth='17.993 m' />
   <sample time='19:55 min' depth='17.916 m' />
-  <sample time='19:56 min' depth='17.9 m' dc_supplied_ppo2='0.646 bar' />
+  <sample time='19:56 min' depth='17.9 m' tts='0:00 min' dc_supplied_ppo2='0.646 bar' />
   <sample time='19:58 min' depth='17.92 m' dc_supplied_ppo2='0.644 bar' />
   <sample time='20:00 min' depth='17.83 m' sensor1='0.652 bar' sensor2='0.647 bar' sensor3='0.642 bar' sensor4='0.636 bar' dc_supplied_ppo2='0.645 bar' />
   <sample time='20:02 min' depth='17.71 m' dc_supplied_ppo2='0.654 bar' />
   <sample time='20:03 min' depth='17.69 m' ndl='50:00 min' tts='2:00 min' dc_supplied_ppo2='0.659 bar' />
-  <sample time='20:04 min' depth='17.703 m' tts='0:00 min' />
-  <sample time='20:06 min' depth='17.73 m' dc_supplied_ppo2='0.698 bar' />
+  <sample time='20:04 min' depth='17.703 m' />
+  <sample time='20:06 min' depth='17.73 m' tts='0:00 min' dc_supplied_ppo2='0.698 bar' />
   <sample time='20:07 min' depth='17.7 m' tts='2:00 min' dc_supplied_ppo2='0.709 bar' />
-  <sample time='20:10 min' depth='17.811 m' tts='0:00 min' />
-  <sample time='20:14 min' depth='17.96 m' dc_supplied_ppo2='0.728 bar' />
+  <sample time='20:10 min' depth='17.811 m' />
+  <sample time='20:14 min' depth='17.96 m' tts='0:00 min' dc_supplied_ppo2='0.728 bar' />
   <sample time='20:15 min' depth='18.01 m' tts='2:00 min' />
   <sample time='20:16 min' depth='18.02 m' tts='0:00 min' />
   <sample time='20:18 min' depth='18.04 m' dc_supplied_ppo2='0.722 bar' />
@@ -560,9 +560,9 @@
   <sample time='20:22 min' depth='18.15 m' dc_supplied_ppo2='0.705 bar' />
   <sample time='20:28 min' depth='18.28 m' dc_supplied_ppo2='0.676 bar' />
   <sample time='20:29 min' depth='18.31 m' ndl='53:00 min' tts='2:00 min' dc_supplied_ppo2='0.674 bar' />
-  <sample time='20:32 min' depth='18.304 m' tts='0:00 min' />
+  <sample time='20:32 min' depth='18.304 m' />
   <sample time='20:33 min' depth='18.302 m' />
-  <sample time='20:34 min' depth='18.3 m' dc_supplied_ppo2='0.665 bar' />
+  <sample time='20:34 min' depth='18.3 m' tts='0:00 min' dc_supplied_ppo2='0.665 bar' />
   <sample time='20:36 min' depth='18.28 m' dc_supplied_ppo2='0.662 bar' />
   <sample time='20:38 min' depth='18.32 m' />
   <sample time='20:39 min' depth='18.325 m' />
@@ -588,9 +588,9 @@
   <sample time='21:26 min' depth='18.71 m' tts='0:00 min' dc_supplied_ppo2='0.719 bar' />
   <sample time='21:32 min' depth='18.85 m' dc_supplied_ppo2='0.705 bar' />
   <sample time='21:37 min' depth='18.94 m' tts='2:00 min' dc_supplied_ppo2='0.684 bar' />
-  <sample time='21:42 min' depth='18.784 m' tts='0:00 min' />
+  <sample time='21:42 min' depth='18.784 m' />
   <sample time='21:43 min' depth='18.753 m' />
-  <sample time='21:46 min' depth='18.66 m' dc_supplied_ppo2='0.656 bar' />
+  <sample time='21:46 min' depth='18.66 m' tts='0:00 min' dc_supplied_ppo2='0.656 bar' />
   <sample time='21:48 min' depth='18.6 m' />
   <sample time='21:49 min' depth='18.57 m' ndl='41:00 min' tts='2:00 min' dc_supplied_ppo2='0.654 bar' />
   <sample time='21:50 min' depth='18.56 m' tts='0:00 min' dc_supplied_ppo2='0.655 bar' />
@@ -607,14 +607,14 @@
   <sample time='22:12 min' depth='18.4 m' dc_supplied_ppo2='0.673 bar' />
   <sample time='22:16 min' depth='18.29 m' dc_supplied_ppo2='0.658 bar' />
   <sample time='22:17 min' depth='18.26 m' temp='7.1 C' ndl='47:00 min' tts='2:00 min' dc_supplied_ppo2='0.656 bar' />
-  <sample time='22:19 min' depth='18.22 m' tts='0:00 min' />
+  <sample time='22:19 min' depth='18.22 m' />
   <sample time='22:20 min' depth='18.2 m' />
   <sample time='22:25 min' depth='18.1 m' />
   <sample time='22:26 min' depth='18.08 m' />
-  <sample time='22:28 min' depth='18.04 m' dc_supplied_ppo2='0.637 bar' />
+  <sample time='22:28 min' depth='18.04 m' tts='0:00 min' dc_supplied_ppo2='0.637 bar' />
   <sample time='22:31 min' depth='17.94 m' ndl='44:00 min' tts='2:00 min' dc_supplied_ppo2='0.636 bar' />
-  <sample time='22:32 min' depth='17.922 m' tts='0:00 min' />
-  <sample time='22:35 min' depth='17.87 m' temp='7.2 C' ndl='45:00 min' tts='2:00 min' dc_supplied_ppo2='0.666 bar' />
+  <sample time='22:32 min' depth='17.922 m' />
+  <sample time='22:35 min' depth='17.87 m' temp='7.2 C' ndl='45:00 min' dc_supplied_ppo2='0.666 bar' />
   <sample time='22:37 min' depth='17.86 m' dc_supplied_ppo2='0.693 bar' />
   <sample time='22:38 min' depth='17.85 m' tts='0:00 min' dc_supplied_ppo2='0.702 bar' />
   <sample time='22:41 min' depth='17.82 m' tts='2:00 min' dc_supplied_ppo2='0.73 bar' />
@@ -643,9 +643,9 @@
   <sample time='24:07 min' depth='17.62 m' dc_supplied_ppo2='0.665 bar' />
   <sample time='24:09 min' depth='17.613 m' />
   <sample time='24:10 min' depth='17.61 m' temp='7.3 C' ndl='48:00 min' tts='2:00 min' dc_supplied_ppo2='0.661 bar' />
-  <sample time='24:15 min' depth='17.743 m' tts='0:00 min' />
+  <sample time='24:15 min' depth='17.743 m' />
   <sample time='24:16 min' depth='17.77 m' />
-  <sample time='24:22 min' depth='17.93 m' ndl='45:00 min' tts='2:00 min' dc_supplied_ppo2='0.659 bar' />
+  <sample time='24:22 min' depth='17.93 m' ndl='45:00 min' dc_supplied_ppo2='0.659 bar' />
   <sample time='24:23 min' depth='17.94 m' tts='0:00 min' dc_supplied_ppo2='0.664 bar' />
   <sample time='24:26 min' depth='18.04 m' tts='2:00 min' dc_supplied_ppo2='0.694 bar' />
   <sample time='24:28 min' depth='18.22 m' dc_supplied_ppo2='0.71 bar' />
@@ -768,14 +768,14 @@
   <sample time='29:21 min' depth='18.59 m' tts='0:00 min' dc_supplied_ppo2='0.88 bar' />
   <sample time='29:22 min' depth='18.61 m' ndl='60:00 min' tts='2:00 min' dc_supplied_ppo2='0.869 bar' />
   <sample time='29:24 min' depth='18.7 m' dc_supplied_ppo2='0.853 bar' />
-  <sample time='29:25 min' depth='18.71 m' tts='0:00 min' po2='1.3 bar' />
+  <sample time='29:25 min' depth='18.71 m' po2='1.3 bar' />
   <sample time='29:26 min' depth='18.72 m' />
-  <sample time='29:27 min' depth='18.73 m' dc_supplied_ppo2='0.822 bar' />
+  <sample time='29:27 min' depth='18.73 m' tts='0:00 min' dc_supplied_ppo2='0.822 bar' />
   <sample time='29:28 min' depth='18.81 m' tts='2:00 min' dc_supplied_ppo2='0.817 bar' po2='1.29 bar' />
-  <sample time='29:29 min' depth='18.811 m' tts='0:00 min' />
+  <sample time='29:29 min' depth='18.811 m' />
   <sample time='29:32 min' depth='18.815 m' />
   <sample time='29:35 min' depth='18.819 m' />
-  <sample time='29:36 min' depth='18.82 m' ndl='45:00 min' tts='2:00 min' dc_supplied_ppo2='0.887 bar' />
+  <sample time='29:36 min' depth='18.82 m' ndl='45:00 min' dc_supplied_ppo2='0.887 bar' />
   <sample time='29:37 min' depth='18.81 m' tts='0:00 min' dc_supplied_ppo2='0.917 bar' />
   <sample time='29:38 min' depth='18.82 m' tts='2:00 min' dc_supplied_ppo2='0.941 bar' />
   <sample time='29:41 min' depth='18.87 m' tts='0:00 min' dc_supplied_ppo2='0.991 bar' />
@@ -823,17 +823,17 @@
   <sample time='30:59 min' depth='19.03 m' tts='0:00 min' dc_supplied_ppo2='1.336 bar' />
   <sample time='31:00 min' depth='18.993 m' sensor1='1.303 bar' sensor2='1.408 bar' sensor3='1.3 bar' sensor4='1.397 bar' />
   <sample time='31:02 min' depth='18.92 m' tts='2:00 min' dc_supplied_ppo2='1.374 bar' />
-  <sample time='31:03 min' depth='18.923 m' tts='0:00 min' />
+  <sample time='31:03 min' depth='18.923 m' />
   <sample time='31:04 min' depth='18.926 m' pressure4='72.0 bar' />
-  <sample time='31:08 min' depth='18.94 m' ndl='404:00 min' tts='2:00 min' dc_supplied_ppo2='1.325 bar' />
+  <sample time='31:08 min' depth='18.94 m' ndl='404:00 min' dc_supplied_ppo2='1.325 bar' />
   <sample time='31:10 min' depth='19.05 m' dc_supplied_ppo2='1.3 bar' />
   <sample time='31:11 min' depth='19.02 m' tts='0:00 min' dc_supplied_ppo2='1.283 bar' />
   <sample time='31:12 min' depth='19.05 m' />
   <sample time='31:13 min' depth='19.08 m' />
   <sample time='31:14 min' depth='19.11 m' tts='2:00 min' dc_supplied_ppo2='1.256 bar' />
   <sample time='31:16 min' depth='19.12 m' dc_supplied_ppo2='1.248 bar' />
-  <sample time='31:18 min' depth='19.193 m' tts='0:00 min' />
-  <sample time='31:19 min' depth='19.23 m' dc_supplied_ppo2='1.242 bar' />
+  <sample time='31:18 min' depth='19.193 m' />
+  <sample time='31:19 min' depth='19.23 m' tts='0:00 min' dc_supplied_ppo2='1.242 bar' />
   <sample time='31:20 min' depth='19.3 m' ndl='143:00 min' tts='2:00 min' dc_supplied_ppo2='1.246 bar' />
   <sample time='31:27 min' depth='19.3 m' tts='0:00 min' dc_supplied_ppo2='1.278 bar' />
   <sample time='31:30 min' depth='19.23 m' tts='2:00 min' dc_supplied_ppo2='1.289 bar' />
@@ -852,9 +852,9 @@
   <sample time='32:13 min' depth='19.17 m' dc_supplied_ppo2='1.291 bar' />
   <sample time='32:16 min' depth='19.22 m' tts='2:00 min' dc_supplied_ppo2='1.275 bar' />
   <sample time='32:18 min' depth='19.18 m' dc_supplied_ppo2='1.27 bar' />
-  <sample time='32:19 min' depth='19.185 m' tts='0:00 min' />
+  <sample time='32:19 min' depth='19.185 m' />
   <sample time='32:24 min' depth='19.209 m' />
-  <sample time='32:45 min' depth='19.31 m' dc_supplied_ppo2='1.292 bar' />
+  <sample time='32:45 min' depth='19.31 m' tts='0:00 min' dc_supplied_ppo2='1.292 bar' />
   <sample time='32:47 min' depth='19.41 m' dc_supplied_ppo2='1.29 bar' />
   <sample time='32:50 min' depth='19.46 m' ndl='162:00 min' tts='2:00 min' dc_supplied_ppo2='1.285 bar' />
   <sample time='32:51 min' depth='19.48 m' tts='0:00 min' />
@@ -872,8 +872,8 @@
   <sample time='33:10 min' depth='19.69 m' temp='6.9 C' ndl='142:00 min' tts='2:00 min' dc_supplied_ppo2='1.275 bar' />
   <sample time='33:11 min' depth='19.73 m' tts='0:00 min' />
   <sample time='33:12 min' depth='19.77 m' tts='2:00 min' dc_supplied_ppo2='1.276 bar' />
-  <sample time='33:14 min' depth='19.78 m' tts='0:00 min' />
-  <sample time='33:16 min' depth='19.79 m' tts='2:00 min' dc_supplied_ppo2='1.274 bar' />
+  <sample time='33:14 min' depth='19.78 m' />
+  <sample time='33:16 min' depth='19.79 m' dc_supplied_ppo2='1.274 bar' />
   <sample time='33:17 min' depth='19.85 m' tts='0:00 min' />
   <sample time='33:20 min' depth='19.798 m' />
   <sample time='33:21 min' depth='19.78 m' />
@@ -968,8 +968,8 @@
   <sample time='35:05 min' depth='28.8 m' tts='0:00 min' dc_supplied_ppo2='1.451 bar' />
   <sample time='35:06 min' depth='28.82 m' temp='6.1 C' tts='3:00 min' dc_supplied_ppo2='1.45 bar' />
   <sample time='35:08 min' depth='28.87 m' />
-  <sample time='35:10 min' depth='28.743 m' tts='0:00 min' />
-  <sample time='35:11 min' depth='28.68 m' />
+  <sample time='35:10 min' depth='28.743 m' />
+  <sample time='35:11 min' depth='28.68 m' tts='0:00 min' />
   <sample time='35:21 min' depth='28.8 m' dc_supplied_ppo2='1.451 bar' />
   <sample time='35:23 min' depth='28.95 m' dc_supplied_ppo2='1.455 bar' />
   <sample time='35:24 min' depth='29.0 m' temp='6.0 C' tts='3:00 min' dc_supplied_ppo2='1.457 bar' />
@@ -990,9 +990,9 @@
   <sample time='35:59 min' depth='28.52 m' tts='0:00 min' dc_supplied_ppo2='1.38 bar' />
   <sample time='36:00 min' depth='28.45 m' sensor1='1.376 bar' sensor2='1.394 bar' sensor3='1.371 bar' sensor4='1.374 bar' />
   <sample time='36:02 min' depth='28.31 m' tts='3:00 min' dc_supplied_ppo2='1.375 bar' />
-  <sample time='36:03 min' depth='28.252 m' tts='0:00 min' />
+  <sample time='36:03 min' depth='28.252 m' />
   <sample time='36:04 min' depth='28.194 m' pressure5='84.0 bar' />
-  <sample time='36:07 min' depth='28.02 m' dc_supplied_ppo2='1.358 bar' />
+  <sample time='36:07 min' depth='28.02 m' tts='0:00 min' dc_supplied_ppo2='1.358 bar' />
   <sample time='36:08 min' depth='27.97 m' ndl='20:00 min' tts='3:00 min' dc_supplied_ppo2='1.352 bar' />
   <sample time='36:11 min' depth='27.81 m' tts='0:00 min' dc_supplied_ppo2='1.338 bar' />
   <sample time='36:14 min' depth='27.64 m' tts='3:00 min' dc_supplied_ppo2='1.328 bar' />
@@ -1009,17 +1009,17 @@
   <sample time='36:55 min' depth='27.413 m' />
   <sample time='36:57 min' depth='27.38 m' dc_supplied_ppo2='1.294 bar' />
   <sample time='36:58 min' depth='27.33 m' temp='5.7 C' ndl='19:00 min' tts='3:00 min' dc_supplied_ppo2='1.292 bar' />
-  <sample time='37:00 min' depth='27.223 m' tts='0:00 min' sensor1='1.292 bar' sensor2='1.302 bar' sensor3='1.281 bar' sensor4='1.283 bar' />
-  <sample time='37:01 min' depth='27.17 m' dc_supplied_ppo2='1.288 bar' />
+  <sample time='37:00 min' depth='27.223 m' sensor1='1.292 bar' sensor2='1.302 bar' sensor3='1.281 bar' sensor4='1.283 bar' />
+  <sample time='37:01 min' depth='27.17 m' tts='0:00 min' dc_supplied_ppo2='1.288 bar' />
   <sample time='37:02 min' depth='27.113 m' />
   <sample time='37:03 min' depth='27.056 m' />
   <sample time='37:04 min' depth='27.0 m' ndl='20:00 min' tts='3:00 min' dc_supplied_ppo2='1.281 bar' />
-  <sample time='37:08 min' depth='26.992 m' tts='0:00 min' />
-  <sample time='37:09 min' depth='26.99 m' dc_supplied_ppo2='1.275 bar' />
+  <sample time='37:08 min' depth='26.992 m' />
+  <sample time='37:09 min' depth='26.99 m' tts='0:00 min' dc_supplied_ppo2='1.275 bar' />
   <sample time='37:13 min' depth='27.34 m' dc_supplied_ppo2='1.28 bar' />
   <sample time='37:14 min' depth='27.44 m' tts='3:00 min' dc_supplied_ppo2='1.285 bar' />
-  <sample time='37:20 min' depth='27.385 m' tts='0:00 min' />
-  <sample time='37:25 min' depth='27.34 m' dc_supplied_ppo2='1.289 bar' />
+  <sample time='37:20 min' depth='27.385 m' />
+  <sample time='37:25 min' depth='27.34 m' tts='0:00 min' dc_supplied_ppo2='1.289 bar' />
   <sample time='37:26 min' depth='27.335 m' />
   <sample time='37:27 min' depth='27.33 m' dc_supplied_ppo2='1.287 bar' />
   <sample time='37:32 min' depth='27.238 m' />
@@ -1030,13 +1030,13 @@
   <sample time='37:38 min' depth='27.288 m' />
   <sample time='37:39 min' depth='27.32 m' dc_supplied_ppo2='0.766 bar' />
   <sample time='37:40 min' depth='27.34 m' ndl='19:00 min' tts='3:00 min' />
-  <sample time='37:41 min' depth='27.338 m' tts='0:00 min' />
+  <sample time='37:41 min' depth='27.338 m' />
   <sample time='37:42 min' depth='27.336 m' />
   <sample time='37:43 min' depth='27.334 m' />
   <sample time='37:47 min' depth='27.324 m' />
   <sample time='37:48 min' depth='27.322 m' />
   <sample time='37:49 min' depth='27.32 m' />
-  <sample time='37:53 min' depth='27.31 m' />
+  <sample time='37:53 min' depth='27.31 m' tts='0:00 min' />
   <sample time='37:57 min' depth='27.18 m' dc_supplied_ppo2='0.763 bar' />
   <sample time='38:00 min' depth='27.188 m' sensor1='1.285 bar' sensor2='1.298 bar' sensor3='1.276 bar' sensor4='1.277 bar' />
   <sample time='38:02 min' depth='27.193 m' />
@@ -1078,8 +1078,8 @@
   <sample time='40:04 min' depth='25.87 m' tts='3:00 min' dc_supplied_ppo2='0.736 bar' />
   <sample time='40:07 min' depth='25.62 m' tts='0:00 min' dc_supplied_ppo2='0.731 bar' />
   <sample time='40:08 min' depth='25.52 m' tts='3:00 min' dc_supplied_ppo2='0.729 bar' />
-  <sample time='40:10 min' depth='25.28 m' tts='0:00 min' />
-  <sample time='40:11 min' depth='25.16 m' dc_supplied_ppo2='0.722 bar' />
+  <sample time='40:10 min' depth='25.28 m' />
+  <sample time='40:11 min' depth='25.16 m' tts='0:00 min' dc_supplied_ppo2='0.722 bar' />
   <sample time='40:12 min' depth='25.04 m' tts='3:00 min' dc_supplied_ppo2='0.719 bar' />
   <sample time='40:15 min' depth='24.72 m' tts='0:00 min' dc_supplied_ppo2='0.713 bar' />
   <sample time='40:16 min' depth='24.6 m' tts='3:00 min' dc_supplied_ppo2='0.71 bar' />
@@ -1148,14 +1148,14 @@
   <sample time='42:54 min' depth='21.09 m' temp='6.1 C' ndl='6:00 min' tts='3:00 min' dc_supplied_ppo2='0.637 bar' />
   <sample time='42:57 min' depth='21.23 m' tts='0:00 min' dc_supplied_ppo2='0.64 bar' />
   <sample time='43:00 min' depth='21.41 m' temp='6.2 C' tts='3:00 min' sensor1='1.101 bar' sensor2='1.112 bar' sensor3='1.093 bar' sensor4='1.095 bar' dc_supplied_ppo2='0.644 bar' />
-  <sample time='43:02 min' depth='21.371 m' tts='0:00 min' />
+  <sample time='43:02 min' depth='21.371 m' />
   <sample time='43:03 min' depth='21.352 m' />
   <sample time='43:04 min' depth='21.333 m' />
   <sample time='43:09 min' depth='21.236 m' />
   <sample time='43:11 min' depth='21.198 m' />
   <sample time='43:12 min' depth='21.179 m' />
   <sample time='43:13 min' depth='21.16 m' />
-  <sample time='43:14 min' depth='21.14 m' temp='6.3 C' ndl='5:00 min' tts='3:00 min' dc_supplied_ppo2='1.52 bar' />
+  <sample time='43:14 min' depth='21.14 m' temp='6.3 C' ndl='5:00 min' dc_supplied_ppo2='1.52 bar' />
   <sample time='43:15 min' depth='21.13 m' tts='0:00 min' />
   <sample time='43:19 min' depth='21.12 m' />
   <sample time='43:21 min' depth='21.13 m' />
@@ -1208,9 +1208,9 @@
   <sample time='45:57 min' depth='19.08 m' dc_supplied_ppo2='1.42 bar' />
   <sample time='46:00 min' depth='18.924 m' sensor1='1.017 bar' sensor3='1.01 bar' />
   <sample time='46:02 min' depth='18.82 m' temp='6.9 C' ndl='357:00 min' tts='2:00 min' dc_supplied_ppo2='1.407 bar' />
-  <sample time='46:03 min' depth='18.8 m' tts='0:00 min' />
+  <sample time='46:03 min' depth='18.8 m' />
   <sample time='46:04 min' depth='18.78 m' />
-  <sample time='46:05 min' depth='18.76 m' dc_supplied_ppo2='1.404 bar' />
+  <sample time='46:05 min' depth='18.76 m' tts='0:00 min' dc_supplied_ppo2='1.404 bar' />
   <sample time='46:09 min' depth='18.67 m' dc_supplied_ppo2='1.4 bar' />
   <sample time='46:11 min' depth='18.57 m' dc_supplied_ppo2='1.395 bar' />
   <sample time='46:12 min' depth='18.49 m' ndl='442:00 min' tts='2:00 min' dc_supplied_ppo2='1.391 bar' />
@@ -1349,12 +1349,12 @@
   <sample time='49:56 min' depth='7.31 m' tts='1:00 min' dc_supplied_ppo2='0.843 bar' />
   <sample time='49:57 min' depth='7.14 m' tts='0:00 min' dc_supplied_ppo2='0.835 bar' />
   <sample time='49:58 min' depth='7.01 m' tts='1:00 min' dc_supplied_ppo2='0.828 bar' />
-  <sample time='50:00 min' depth='6.723 m' tts='0:00 min' sensor1='0.592 bar' sensor2='0.597 bar' sensor3='0.587 bar' sensor4='0.587 bar' />
-  <sample time='50:01 min' depth='6.58 m' dc_supplied_ppo2='0.807 bar' />
+  <sample time='50:00 min' depth='6.723 m' sensor1='0.592 bar' sensor2='0.597 bar' sensor3='0.587 bar' sensor4='0.587 bar' />
+  <sample time='50:01 min' depth='6.58 m' tts='0:00 min' dc_supplied_ppo2='0.807 bar' />
   <sample time='50:02 min' depth='6.45 m' temp='11.1 C' tts='1:00 min' dc_supplied_ppo2='0.801 bar' />
-  <sample time='50:03 min' depth='6.317 m' tts='0:00 min' />
+  <sample time='50:03 min' depth='6.317 m' />
   <sample time='50:04 min' depth='6.184 m' />
-  <sample time='50:05 min' depth='6.05 m' dc_supplied_ppo2='0.781 bar' />
+  <sample time='50:05 min' depth='6.05 m' tts='0:00 min' dc_supplied_ppo2='0.781 bar' />
   <sample time='50:06 min' depth='5.9 m' temp='11.3 C' tts='1:00 min' dc_supplied_ppo2='0.774 bar' />
   <sample time='50:07 min' depth='5.77 m' tts='0:00 min' dc_supplied_ppo2='0.767 bar' />
   <sample time='50:09 min' depth='5.39 m' dc_supplied_ppo2='0.749 bar' />
@@ -1389,9 +1389,9 @@
   <sample time='50:54 min' depth='6.81 m' tts='1:00 min' dc_supplied_ppo2='0.818 bar' />
   <sample time='50:57 min' depth='7.04 m' tts='0:00 min' dc_supplied_ppo2='0.829 bar' />
   <sample time='50:58 min' depth='7.11 m' tts='1:00 min' dc_supplied_ppo2='0.832 bar' />
-  <sample time='51:00 min' depth='7.23 m' tts='0:00 min' sensor1='0.596 bar' sensor2='0.603 bar' sensor3='0.591 bar' sensor4='0.594 bar' />
+  <sample time='51:00 min' depth='7.23 m' sensor1='0.596 bar' sensor2='0.603 bar' sensor3='0.591 bar' sensor4='0.594 bar' />
   <sample time='51:02 min' depth='7.35 m' />
-  <sample time='51:03 min' depth='7.41 m' dc_supplied_ppo2='0.847 bar' />
+  <sample time='51:03 min' depth='7.41 m' tts='0:00 min' dc_supplied_ppo2='0.847 bar' />
   <sample time='51:04 min' depth='7.39 m' />
   <sample time='51:05 min' depth='7.37 m' dc_supplied_ppo2='0.845 bar' />
   <sample time='51:11 min' depth='7.03 m' dc_supplied_ppo2='0.829 bar' />
@@ -1477,8 +1477,8 @@
   <sample time='54:08 min' depth='5.65 m' tts='0:00 min' dc_supplied_ppo2='0.761 bar' />
   <sample time='54:10 min' depth='5.31 m' dc_supplied_ppo2='0.744 bar' />
   <sample time='54:11 min' depth='5.31 m' tts='1:00 min' dc_supplied_ppo2='0.745 bar' po2='1.26 bar' />
-  <sample time='54:12 min' depth='5.253 m' tts='0:00 min' />
-  <sample time='54:14 min' depth='5.14 m' dc_supplied_ppo2='0.736 bar' />
+  <sample time='54:12 min' depth='5.253 m' />
+  <sample time='54:14 min' depth='5.14 m' tts='0:00 min' dc_supplied_ppo2='0.736 bar' />
   <sample time='54:15 min' depth='5.13 m' temp='13.3 C' tts='1:00 min' dc_supplied_ppo2='1.472 bar' po2='1.25 bar' />
   <sample time='54:16 min' depth='5.17 m' tts='0:00 min' dc_supplied_ppo2='1.474 bar' />
   <sample time='54:19 min' depth='5.118 m' />
@@ -1488,12 +1488,12 @@
   <sample time='54:23 min' depth='5.048 m' />
   <sample time='54:24 min' depth='5.03 m' dc_supplied_ppo2='0.539 bar' />
   <sample time='54:25 min' depth='5.01 m' temp='13.4 C' tts='1:00 min' dc_supplied_ppo2='0.533 bar' po2='0.7 bar' />
-  <sample time='54:26 min' depth='5.0 m' tts='0:00 min' />
-  <sample time='54:27 min' depth='4.99 m' tts='1:00 min' dc_supplied_ppo2='0.523 bar' />
-  <sample time='54:28 min' depth='4.94 m' tts='0:00 min' />
+  <sample time='54:26 min' depth='5.0 m' />
+  <sample time='54:27 min' depth='4.99 m' dc_supplied_ppo2='0.523 bar' />
+  <sample time='54:28 min' depth='4.94 m' />
   <sample time='54:30 min' depth='4.84 m' />
   <sample time='54:31 min' depth='4.79 m' />
-  <sample time='54:32 min' depth='4.74 m' dc_supplied_ppo2='0.512 bar' />
+  <sample time='54:32 min' depth='4.74 m' tts='0:00 min' dc_supplied_ppo2='0.512 bar' />
   <sample time='54:33 min' depth='4.732 m' />
   <sample time='54:34 min' depth='4.725 m' />
   <sample time='54:35 min' depth='4.718 m' />
@@ -1509,11 +1509,11 @@
   <sample time='54:52 min' depth='5.11 m' tts='0:00 min' dc_supplied_ppo2='0.641 bar' />
   <sample time='54:58 min' depth='5.48 m' dc_supplied_ppo2='0.623 bar' />
   <sample time='54:59 min' depth='5.52 m' tts='1:00 min' />
-  <sample time='55:00 min' depth='5.584 m' tts='0:00 min' sensor1='0.632 bar' sensor2='0.618 bar' sensor3='0.626 bar' sensor4='0.61 bar' />
+  <sample time='55:00 min' depth='5.584 m' sensor1='0.632 bar' sensor2='0.618 bar' sensor3='0.626 bar' sensor4='0.61 bar' />
   <sample time='55:02 min' depth='5.713 m' />
   <sample time='55:03 min' depth='5.777 m' />
   <sample time='55:04 min' depth='5.841 m' pressure4='74.0 bar' pressure5='72.0 bar' />
-  <sample time='55:06 min' depth='5.97 m' dc_supplied_ppo2='0.624 bar' />
+  <sample time='55:06 min' depth='5.97 m' tts='0:00 min' dc_supplied_ppo2='0.624 bar' />
   <sample time='55:07 min' depth='6.05 m' tts='1:00 min' dc_supplied_ppo2='0.629 bar' />
   <sample time='55:10 min' depth='6.01 m' tts='0:00 min' dc_supplied_ppo2='0.614 bar' />
   <sample time='55:19 min' depth='5.99 m' temp='13.4 C' tts='1:00 min' dc_supplied_ppo2='0.584 bar' />
@@ -1527,8 +1527,8 @@
   <sample time='55:44 min' depth='6.2 m' tts='0:00 min' dc_supplied_ppo2='0.532 bar' />
   <sample time='55:52 min' depth='5.85 m' dc_supplied_ppo2='0.515 bar' />
   <sample time='55:53 min' depth='5.78 m' tts='1:00 min' dc_supplied_ppo2='0.509 bar' />
-  <sample time='55:55 min' depth='5.54 m' tts='0:00 min' />
-  <sample time='55:56 min' depth='5.42 m' dc_supplied_ppo2='0.493 bar' />
+  <sample time='55:55 min' depth='5.54 m' />
+  <sample time='55:56 min' depth='5.42 m' tts='0:00 min' dc_supplied_ppo2='0.493 bar' />
   <sample time='55:57 min' depth='5.24 m' tts='1:00 min' dc_supplied_ppo2='0.485 bar' />
   <sample time='55:58 min' depth='5.04 m' tts='0:00 min' dc_supplied_ppo2='0.477 bar' />
   <sample time='55:59 min' depth='4.89 m' tts='1:00 min' dc_supplied_ppo2='0.467 bar' />
@@ -1571,15 +1571,15 @@
   <sample time='57:38 min' depth='6.25 m' dc_supplied_ppo2='0.496 bar' />
   <sample time='57:40 min' depth='6.12 m' dc_supplied_ppo2='0.485 bar' />
   <sample time='57:43 min' depth='6.14 m' tts='1:00 min' dc_supplied_ppo2='0.471 bar' />
-  <sample time='57:48 min' depth='6.183 m' tts='0:00 min' />
+  <sample time='57:48 min' depth='6.183 m' />
   <sample time='57:49 min' depth='6.192 m' />
-  <sample time='57:50 min' depth='6.2 m' dc_supplied_ppo2='0.459 bar' />
+  <sample time='57:50 min' depth='6.2 m' tts='0:00 min' dc_supplied_ppo2='0.459 bar' />
   <sample time='57:54 min' depth='6.057 m' />
   <sample time='58:00 min' depth='5.842 m' sensor1='0.46 bar' sensor2='0.517 bar' sensor3='0.467 bar' sensor4='0.506 bar' />
   <sample time='58:02 min' depth='5.77 m' dc_supplied_ppo2='0.5 bar' />
   <sample time='58:03 min' depth='5.72 m' temp='13.1 C' tts='1:00 min' dc_supplied_ppo2='0.504 bar' />
-  <sample time='58:04 min' depth='5.7 m' pressure5='68.0 bar' tts='0:00 min' />
-  <sample time='58:06 min' depth='5.66 m' dc_supplied_ppo2='0.505 bar' />
+  <sample time='58:04 min' depth='5.7 m' pressure5='68.0 bar' />
+  <sample time='58:06 min' depth='5.66 m' tts='0:00 min' dc_supplied_ppo2='0.505 bar' />
   <sample time='58:08 min' depth='5.54 m' dc_supplied_ppo2='0.486 bar' />
   <sample time='58:10 min' depth='5.51 m' dc_supplied_ppo2='0.465 bar' />
   <sample time='58:11 min' depth='5.41 m' tts='1:00 min' dc_supplied_ppo2='0.454 bar' />
@@ -1600,19 +1600,19 @@
   <sample time='58:48 min' depth='5.455 m' />
   <sample time='58:50 min' depth='5.61 m' dc_supplied_ppo2='0.463 bar' />
   <sample time='58:51 min' depth='5.68 m' tts='1:00 min' dc_supplied_ppo2='0.464 bar' />
-  <sample time='58:53 min' depth='5.804 m' tts='0:00 min' />
+  <sample time='58:53 min' depth='5.804 m' />
   <sample time='58:54 min' depth='5.866 m' />
-  <sample time='58:56 min' depth='5.99 m' dc_supplied_ppo2='0.471 bar' />
+  <sample time='58:56 min' depth='5.99 m' tts='0:00 min' dc_supplied_ppo2='0.471 bar' />
   <sample time='58:57 min' depth='6.02 m' temp='13.6 C' tts='1:00 min' dc_supplied_ppo2='0.483 bar' />
-  <sample time='59:00 min' depth='5.932 m' tts='0:00 min' sensor1='0.488 bar' sensor2='0.531 bar' sensor3='0.493 bar' sensor4='0.523 bar' />
+  <sample time='59:00 min' depth='5.932 m' sensor1='0.488 bar' sensor2='0.531 bar' sensor3='0.493 bar' sensor4='0.523 bar' />
   <sample time='59:02 min' depth='5.874 m' />
   <sample time='59:03 min' depth='5.845 m' />
   <sample time='59:04 min' depth='5.816 m' />
-  <sample time='59:10 min' depth='5.64 m' dc_supplied_ppo2='0.484 bar' />
+  <sample time='59:10 min' depth='5.64 m' tts='0:00 min' dc_supplied_ppo2='0.484 bar' />
   <sample time='59:11 min' depth='5.64 m' temp='13.3 C' tts='1:00 min' dc_supplied_ppo2='0.475 bar' />
-  <sample time='59:13 min' depth='5.715 m' tts='0:00 min' />
+  <sample time='59:13 min' depth='5.715 m' />
   <sample time='59:19 min' depth='5.938 m' />
-  <sample time='59:22 min' depth='6.05 m' dc_supplied_ppo2='0.46 bar' />
+  <sample time='59:22 min' depth='6.05 m' tts='0:00 min' dc_supplied_ppo2='0.46 bar' />
   <sample time='59:23 min' depth='6.14 m' temp='13.2 C' tts='1:00 min' dc_supplied_ppo2='0.466 bar' />
   <sample time='59:26 min' depth='6.4 m' tts='0:00 min' dc_supplied_ppo2='0.496 bar' />
   <sample time='59:27 min' depth='6.5 m' tts='1:00 min' dc_supplied_ppo2='0.505 bar' />
@@ -1625,13 +1625,13 @@
   <sample time='59:57 min' depth='6.303 m' />
   <sample time='59:58 min' depth='6.236 m' />
   <sample time='59:59 min' depth='6.17 m' temp='12.9 C' tts='1:00 min' dc_supplied_ppo2='0.454 bar' />
-  <sample time='60:00 min' depth='6.127 m' tts='0:00 min' sensor1='0.454 bar' sensor2='0.454 bar' sensor3='0.45 bar' sensor4='0.447 bar' />
-  <sample time='60:02 min' depth='6.04 m' dc_supplied_ppo2='0.449 bar' />
+  <sample time='60:00 min' depth='6.127 m' sensor1='0.454 bar' sensor2='0.454 bar' sensor3='0.45 bar' sensor4='0.447 bar' />
+  <sample time='60:02 min' depth='6.04 m' tts='0:00 min' dc_supplied_ppo2='0.449 bar' />
   <sample time='60:03 min' depth='5.98 m' />
   <sample time='60:04 min' depth='5.92 m' pressure5='66.0 bar' dc_supplied_ppo2='0.448 bar' />
   <sample time='60:07 min' depth='5.83 m' tts='1:00 min' dc_supplied_ppo2='0.465 bar' />
-  <sample time='60:10 min' depth='5.86 m' tts='0:00 min' />
-  <sample time='60:12 min' depth='5.88 m' dc_supplied_ppo2='0.502 bar' />
+  <sample time='60:10 min' depth='5.86 m' />
+  <sample time='60:12 min' depth='5.88 m' tts='0:00 min' dc_supplied_ppo2='0.502 bar' />
   <sample time='60:13 min' depth='5.92 m' tts='1:00 min' dc_supplied_ppo2='0.51 bar' />
   <sample time='60:15 min' depth='5.86 m' dc_supplied_ppo2='0.521 bar' />
   <sample time='60:24 min' depth='5.73 m' tts='0:00 min' dc_supplied_ppo2='0.56 bar' />
@@ -1667,11 +1667,11 @@
   <sample time='62:29 min' depth='5.98 m' temp='12.9 C' dc_supplied_ppo2='0.631 bar' />
   <sample time='62:40 min' depth='5.85 m' tts='0:00 min' dc_supplied_ppo2='0.614 bar' />
   <sample time='62:57 min' depth='5.68 m' tts='1:00 min' dc_supplied_ppo2='0.591 bar' />
-  <sample time='63:00 min' depth='5.68 m' tts='0:00 min' sensor1='0.588 bar' sensor2='0.591 bar' sensor3='0.581 bar' sensor4='0.586 bar' />
+  <sample time='63:00 min' depth='5.68 m' sensor1='0.588 bar' sensor2='0.591 bar' sensor3='0.581 bar' sensor4='0.586 bar' />
   <sample time='63:02 min' depth='5.68 m' />
   <sample time='63:03 min' depth='5.68 m' />
   <sample time='63:04 min' depth='5.68 m' />
-  <sample time='63:14 min' depth='5.68 m' dc_supplied_ppo2='0.57 bar' />
+  <sample time='63:14 min' depth='5.68 m' tts='0:00 min' dc_supplied_ppo2='0.57 bar' />
   <sample time='63:16 min' depth='5.7 m' dc_supplied_ppo2='0.571 bar' />
   <sample time='63:26 min' depth='5.79 m' dc_supplied_ppo2='0.563 bar' />
   <sample time='63:30 min' depth='5.8 m' dc_supplied_ppo2='0.558 bar' />
@@ -1679,11 +1679,11 @@
   <sample time='63:46 min' depth='5.89 m' dc_supplied_ppo2='0.544 bar' />
   <sample time='63:48 min' depth='5.88 m' dc_supplied_ppo2='0.542 bar' />
   <sample time='63:53 min' depth='5.98 m' temp='13.1 C' tts='1:00 min' dc_supplied_ppo2='0.54 bar' />
-  <sample time='64:00 min' depth='5.825 m' tts='0:00 min' sensor1='0.532 bar' sensor2='0.53 bar' sensor3='0.523 bar' sensor4='0.523 bar' />
+  <sample time='64:00 min' depth='5.825 m' sensor1='0.532 bar' sensor2='0.53 bar' sensor3='0.523 bar' sensor4='0.523 bar' />
   <sample time='64:02 min' depth='5.781 m' />
   <sample time='64:03 min' depth='5.759 m' />
   <sample time='64:04 min' depth='5.737 m' />
-  <sample time='64:07 min' depth='5.67 m' tts='1:00 min' dc_supplied_ppo2='0.512 bar' />
+  <sample time='64:07 min' depth='5.67 m' dc_supplied_ppo2='0.512 bar' />
   <sample time='64:12 min' depth='5.55 m' tts='0:00 min' dc_supplied_ppo2='0.502 bar' />
   <sample time='64:14 min' depth='5.52 m' dc_supplied_ppo2='0.499 bar' />
   <sample time='64:20 min' depth='5.45 m' dc_supplied_ppo2='0.487 bar' />
@@ -1720,8 +1720,8 @@
   <sample time='65:34 min' depth='5.75 m' tts='0:00 min' dc_supplied_ppo2='0.507 bar' />
   <sample time='65:37 min' depth='5.66 m' tts='1:00 min' dc_supplied_ppo2='0.486 bar' />
   <sample time='65:39 min' depth='5.72 m' dc_supplied_ppo2='0.476 bar' />
-  <sample time='65:45 min' depth='5.771 m' tts='0:00 min' />
-  <sample time='65:46 min' depth='5.78 m' dc_supplied_ppo2='0.458 bar' />
+  <sample time='65:45 min' depth='5.771 m' />
+  <sample time='65:46 min' depth='5.78 m' tts='0:00 min' dc_supplied_ppo2='0.458 bar' />
   <sample time='65:51 min' depth='5.696 m' />
   <sample time='65:52 min' depth='5.679 m' />
   <sample time='66:00 min' depth='5.544 m' sensor1='0.465 bar' sensor2='0.531 bar' sensor3='0.471 bar' sensor4='0.519 bar' />
@@ -1729,9 +1729,9 @@
   <sample time='66:03 min' depth='5.489 m' />
   <sample time='66:04 min' depth='5.468 m' />
   <sample time='66:09 min' depth='5.36 m' temp='13.4 C' tts='1:00 min' dc_supplied_ppo2='0.491 bar' />
-  <sample time='66:12 min' depth='5.317 m' tts='0:00 min' />
+  <sample time='66:12 min' depth='5.317 m' />
   <sample time='66:13 min' depth='5.303 m' />
-  <sample time='66:16 min' depth='5.26 m' dc_supplied_ppo2='0.455 bar' />
+  <sample time='66:16 min' depth='5.26 m' tts='0:00 min' dc_supplied_ppo2='0.455 bar' />
   <sample time='66:18 min' depth='5.304 m' />
   <sample time='66:20 min' depth='5.348 m' />
   <sample time='66:26 min' depth='5.48 m' dc_supplied_ppo2='0.483 bar' />
@@ -1748,8 +1748,8 @@
   <sample time='66:48 min' depth='5.77 m' tts='0:00 min' dc_supplied_ppo2='0.602 bar' />
   <sample time='66:51 min' depth='5.75 m' tts='1:00 min' dc_supplied_ppo2='0.573 bar' />
   <sample time='66:53 min' depth='5.77 m' dc_supplied_ppo2='0.562 bar' />
-  <sample time='67:00 min' depth='5.726 m' tts='0:00 min' sensor1='0.583 bar' sensor2='0.642 bar' sensor3='0.579 bar' sensor4='0.632 bar' />
-  <sample time='67:01 min' depth='5.72 m' tts='1:00 min' dc_supplied_ppo2='0.62 bar' />
+  <sample time='67:00 min' depth='5.726 m' sensor1='0.583 bar' sensor2='0.642 bar' sensor3='0.579 bar' sensor4='0.632 bar' />
+  <sample time='67:01 min' depth='5.72 m' dc_supplied_ppo2='0.62 bar' />
   <sample time='67:02 min' depth='5.75 m' tts='0:00 min' dc_supplied_ppo2='0.632 bar' />
   <sample time='67:03 min' depth='5.763 m' />
   <sample time='67:04 min' depth='5.776 m' pressure4='68.0 bar' />
@@ -1779,10 +1779,10 @@
   <sample time='68:56 min' depth='5.87 m' tts='0:00 min' dc_supplied_ppo2='0.647 bar' />
   <sample time='68:58 min' depth='5.8 m' dc_supplied_ppo2='0.643 bar' />
   <sample time='68:59 min' depth='5.72 m' tts='1:00 min' dc_supplied_ppo2='0.639 bar' />
-  <sample time='69:00 min' depth='5.742 m' tts='0:00 min' sensor1='0.637 bar' sensor2='0.643 bar' sensor3='0.629 bar' sensor4='0.637 bar' />
+  <sample time='69:00 min' depth='5.742 m' sensor1='0.637 bar' sensor2='0.643 bar' sensor3='0.629 bar' sensor4='0.637 bar' />
   <sample time='69:02 min' depth='5.786 m' />
   <sample time='69:03 min' depth='5.808 m' />
-  <sample time='69:04 min' depth='5.83 m' dc_supplied_ppo2='0.634 bar' />
+  <sample time='69:04 min' depth='5.83 m' tts='0:00 min' dc_supplied_ppo2='0.634 bar' />
   <sample time='69:06 min' depth='5.82 m' dc_supplied_ppo2='0.633 bar' />
   <sample time='69:10 min' depth='5.9 m' dc_supplied_ppo2='0.632 bar' />
   <sample time='69:26 min' depth='5.71 m' dc_supplied_ppo2='0.612 bar' />
@@ -1909,23 +1909,23 @@
   <sample time='75:26 min' depth='3.1 m' tts='0:00 min' dc_supplied_ppo2='0.508 bar' />
   <sample time='75:34 min' depth='2.89 m' dc_supplied_ppo2='0.5 bar' />
   <sample time='75:39 min' depth='2.78 m' temp='14.9 C' tts='1:00 min' dc_supplied_ppo2='0.472 bar' />
-  <sample time='75:40 min' depth='2.762 m' tts='0:00 min' />
+  <sample time='75:40 min' depth='2.762 m' />
   <sample time='75:41 min' depth='2.744 m' />
-  <sample time='75:44 min' depth='2.69 m' dc_supplied_ppo2='0.442 bar' />
+  <sample time='75:44 min' depth='2.69 m' tts='0:00 min' dc_supplied_ppo2='0.442 bar' />
   <sample time='75:46 min' depth='2.627 m' />
   <sample time='75:48 min' depth='2.564 m' />
   <sample time='75:51 min' depth='2.47 m' temp='15.1 C' tts='1:00 min' dc_supplied_ppo2='0.468 bar' />
   <sample time='75:52 min' depth='2.31 m' tts='0:00 min' dc_supplied_ppo2='0.472 bar' />
   <sample time='75:56 min' depth='2.15 m' dc_supplied_ppo2='0.484 bar' />
   <sample time='75:57 min' depth='2.16 m' temp='15.3 C' tts='1:00 min' dc_supplied_ppo2='0.487 bar' />
-  <sample time='76:00 min' depth='2.109 m' tts='0:00 min' sensor1='0.483 bar' sensor2='0.506 bar' sensor3='0.483 bar' sensor4='0.503 bar' />
+  <sample time='76:00 min' depth='2.109 m' sensor1='0.483 bar' sensor2='0.506 bar' sensor3='0.483 bar' sensor4='0.503 bar' />
   <sample time='76:02 min' depth='2.075 m' />
   <sample time='76:03 min' depth='2.058 m' />
   <sample time='76:04 min' depth='2.041 m' />
-  <sample time='76:14 min' depth='1.87 m' dc_supplied_ppo2='0.472 bar' />
+  <sample time='76:14 min' depth='1.87 m' tts='0:00 min' dc_supplied_ppo2='0.472 bar' />
   <sample time='76:15 min' depth='1.82 m' temp='16.0 C' tts='1:00 min' dc_supplied_ppo2='0.465 bar' />
-  <sample time='76:16 min' depth='1.77 m' tts='0:00 min' />
-  <sample time='76:18 min' depth='1.67 m' dc_supplied_ppo2='0.444 bar' />
+  <sample time='76:16 min' depth='1.77 m' />
+  <sample time='76:18 min' depth='1.67 m' tts='0:00 min' dc_supplied_ppo2='0.444 bar' />
   <sample time='76:21 min' depth='1.514 m' />
   <sample time='76:22 min' depth='1.462 m' />
   <sample time='76:23 min' depth='1.41 m' temp='16.2 C' tts='1:00 min' dc_supplied_ppo2='0.42 bar' />

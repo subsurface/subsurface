@@ -77,6 +77,10 @@ bool apply_tank_gas_guesses(std::vector<int> &tank_gasmix, const std::vector<int
 			    const std::vector<dc_tank_usage_t> &tank_usage, unsigned int ngases);
 
 void libdc_fixup_cylinder_pressures(struct dive *dive, bool clear_backend_pressures);
+// AI-generated (Claude)
+// The callback of dc_parser_samples_foreach() that adds the samples to the
+// divecomputer passed as userdata. Declared here for the tests.
+void sample_cb(dc_sample_type_t type, const dc_sample_value_t *pvalue, void *userdata);
 void logfunc(dc_context_t *context, dc_loglevel_t loglevel, const char *file, unsigned int line, const char *function, const char *msg, void *userdata);
 dc_descriptor_t *get_descriptor(dc_family_t type, unsigned int model);
 
