@@ -466,6 +466,8 @@ void TestTankInfoModel::testRemoveMirrorsIntoBaselineOnlyIfPresent()
 
 	// Removing "TypeA" (never a baseline member - see init()) must leave
 	// it in the runtime catalogue and leave the baseline untouched...
+	QVERIFY(!model.canRemove(rowOf("TypeA")));
+	QVERIFY(model.canRemove(rowOf(addedName)));
 	model.remove(rowOf("TypeA"));
 	QCOMPARE(static_cast<int>(get_tank_info_baseline().size()), 1);
 	QVERIFY(rowOf("TypeA") >= 0);
