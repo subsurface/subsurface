@@ -8,6 +8,7 @@
  */
 
 #include "metrics.h"
+#include <QGuiApplication>
 
 static IconMetrics dfltIconMetrics;
 
@@ -56,4 +57,14 @@ const IconMetrics &defaultIconMetrics()
 	}
 
 	return dfltIconMetrics;
+}
+
+// AI-generated (Claude)
+QPixmap scaledIcon(const QString &name, int size)
+{
+	qreal dpr = qApp->devicePixelRatio();
+	int deviceSize = qRound(size * dpr);
+	QPixmap res = QPixmap(name).scaled(deviceSize, deviceSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+	res.setDevicePixelRatio(dpr);
+	return res;
 }
