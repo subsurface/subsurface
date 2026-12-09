@@ -242,4 +242,99 @@ void TestLibdivecomputer::fixupCylinderPressures()
 	QCOMPARE(d.cylinders[other].end.mbar, 45000);
 }
 
+// AI-generated (Claude)
+/**
+ * @brief eventSamplesKeepTtsAndRbt feeds sample_cb() the samples of a made-up
+ * dive and checks their TTS and RBT. A record without a depth, e.g. one for an
+ * event between two regular samples, keeps the TTS and RBT of the sample before
+ * it, unless it reports them itself, also as zero. Other data in such a record
+ * doesn't change that. A regular sample, i.e. one with a depth, shows only its
+ * own values, so one without a TTS or RBT has none. In one sample the RBT comes
+ * before the depth, as the Uwatec Smart parser reports them.
+ */
+void TestLibdivecomputer::eventSamplesKeepTtsAndRbt()
+{
+	struct divecomputer dc;
+	auto report = [&dc](dc_sample_type_t type, const dc_sample_value_t &value) {
+		sample_cb(type, &value, &dc);
+	};
+	auto sampleAt = [&report](int seconds) {
+		dc_sample_value_t value {};
+		value.time = seconds * 1000;
+		report(DC_SAMPLE_TIME, value);
+	};
+	auto depth = [&report](double meters) {
+		dc_sample_value_t value {};
+		value.depth = meters;
+		report(DC_SAMPLE_DEPTH, value);
+	};
+	// An NDL of 30 min, with the TTS in seconds (0: no TTS)
+	auto ndl = [&report](int tts) {
+		dc_sample_value_t value {};
+		value.deco.type = DC_DECO_NDL;
+		value.deco.time = 30 * 60;
+		value.deco.tts = tts;
+		report(DC_SAMPLE_DECO, value);
+	};
+	// The RBT in minutes
+	auto rbt = [&report](int minutes) {
+		dc_sample_value_t value {};
+		value.rbt = minutes;
+		report(DC_SAMPLE_RBT, value);
+	};
+	auto bookmark = [&report]() {
+		dc_sample_value_t value {};
+		value.event.type = SAMPLE_EVENT_BOOKMARK;
+		report(DC_SAMPLE_EVENT, value);
+	};
+	auto pressure = [&report](double bar) {
+		dc_sample_value_t value {};
+		value.pressure.tank = 0;
+		value.pressure.value = bar;
+		report(DC_SAMPLE_PRESSURE, value);
+	};
+
+	sampleAt(0); depth(10); ndl(180); rbt(40);
+	sampleAt(5); bookmark();
+	sampleAt(8); pressure(190);
+	sampleAt(10); rbt(38); depth(12); ndl(240);
+	sampleAt(15); ndl(300);
+	sampleAt(20); depth(12);
+	sampleAt(25); bookmark();
+	sampleAt(30); depth(11); ndl(120); rbt(30);
+	sampleAt(35); rbt(0);
+	sampleAt(40); ndl(0);
+#ifdef DC_SAMPLE_TTS
+	sampleAt(45);
+	dc_sample_value_t tts {};
+	tts.time = 0;
+	report(DC_SAMPLE_TTS, tts);
+#endif
+
+	// time:depth:TTS:RBT in s, mm, s and s, with a depth of -1 for none
+	const QStringList expected = {
+		"0:10000:180:2400",	// regular sample
+		"5:-1:180:2400",	// event only
+		"8:-1:180:2400",	// tank pressure only
+		"10:12000:240:2280",	// regular sample, the RBT before the depth
+		"15:-1:300:2280",	// its own TTS, no RBT
+		"20:12000:0:0",		// regular sample without TTS and RBT
+		"25:-1:0:0",		// event only, after a sample without them
+		"30:11000:120:1800",	// regular sample
+		"35:-1:120:0",		// an RBT of zero
+		"40:-1:120:0",		// an NDL without TTS
+#ifdef DC_SAMPLE_TTS
+		"45:-1:0:0",		// a TTS of zero
+#endif
+	};
+	QStringList result;
+	for (const struct sample &s: dc.samples)
+		result.append(QString("%1:%2:%3:%4").arg(s.time.seconds).arg(s.depth.mm)
+			      .arg(s.tts.seconds).arg(s.rbt.seconds));
+	QCOMPARE(result, expected);
+	// The other data in a record without a depth stays
+	QCOMPARE(dc.samples[2].pressure[0].mbar, 190000);
+	QCOMPARE(dc.events.size(), 2u);
+}
+
 QTEST_GUILESS_MAIN(TestLibdivecomputer)

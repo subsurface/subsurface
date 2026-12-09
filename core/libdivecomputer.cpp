@@ -63,6 +63,9 @@ double progress_bar_fraction = 0.0;
 
 static int stoptime, stopdepth, ndl, po2, cns, heartbeat, bearing;
 static bool in_deco, first_temp_is_air;
+// AI-generated (Claude)
+// Whether the current sample reported a TTS or RBT itself, see sample_cb()
+static bool sample_got_tts, sample_got_rbt;
 static int current_gas_index;
 // AI-generated (Claude)
 // The cylinder of each gas mix index reported by libdivecomputer
@@ -731,6 +734,19 @@ sample_cb(dc_sample_type_t type, const dc_sample_value_t *pvalue, void *userdata
 		sample->cns = cns;
 		sample->heartbeat = heartbeat;
 		sample->bearing.degrees = bearing;
+		// AI-generated (Claude)
+		// A record without a depth, e.g. one for an event between two
+		// regular samples, usually doesn't report a TTS or RBT, so it
+		// keeps those of the sample before it instead of showing a false
+		// zero. A value the record reports itself, also a zero, replaces
+		// them. A depth makes it a regular sample, which shows only its
+		// own values (see DC_SAMPLE_DEPTH).
+		if (dc->samples.size() >= 2) {
+			const struct sample &prev = dc->samples[dc->samples.size() - 2];
+			sample->tts = prev.tts;
+			sample->rbt = prev.rbt;
+		}
+		sample_got_tts = sample_got_rbt = false;
 		return;
 	}
 
@@ -741,6 +757,13 @@ sample_cb(dc_sample_type_t type, const dc_sample_value_t *pvalue, void *userdata
 	switch (type) {
 	case DC_SAMPLE_DEPTH:
 		sample.depth.mm = lrint(value.depth * 1000);
+		// AI-generated (Claude)
+		// A regular sample keeps no TTS or RBT from the sample before it:
+		// without a value of its own, it has none
+		if (!sample_got_tts)
+			sample.tts.seconds = 0;
+		if (!sample_got_rbt)
+			sample.rbt.seconds = 0;
 		break;
 	case DC_SAMPLE_PRESSURE:
 		add_sample_pressure(&sample, value.pressure.tank, lrint(value.pressure.value * 1000));
@@ -759,10 +782,12 @@ sample_cb(dc_sample_type_t type, const dc_sample_value_t *pvalue, void *userdata
 		// libdivecomputer reports the remaining bottom time in minutes for
 		// every dive computer, the Suunto EON Steel family included
 		sample.rbt.seconds = value.rbt * 60;
+		sample_got_rbt = true;
 		break;
 #ifdef DC_SAMPLE_TTS
 	case DC_SAMPLE_TTS:
 		sample.tts.seconds = value.time;
+		sample_got_tts = true;
 		break;
 #endif
 #ifdef DC_SAMPLE_LOCATION
@@ -835,8 +860,10 @@ sample_cb(dc_sample_type_t type, const dc_sample_value_t *pvalue, void *userdata
 			sample.stopdepth.mm = stopdepth = lrint(value.deco.depth * 1000.0);
 			sample.stoptime.seconds = stoptime = value.deco.time;
 		}
-		if (value.deco.tts)
+		if (value.deco.tts) {
 			sample.tts.seconds = value.deco.tts;
+			sample_got_tts = true;
+		}
 
 		break;
 	default:

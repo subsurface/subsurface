@@ -14,6 +14,7 @@ private slots:
 	void gasmixCylindersPreferUsed();
 	void fixupCylinderPressures_data();
 	void fixupCylinderPressures();
+	void eventSamplesKeepTtsAndRbt();
 };
 
 #endif
