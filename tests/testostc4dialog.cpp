@@ -567,13 +567,47 @@ void TestOstc4Dialog::modelPageFollowsLatestRead()
 	ostc4.model = QStringLiteral("OSTC 4");
 	ostc4.ostc4Snapshot.valid = true;
 	ostc4.ostc4Snapshot.identity.model = 0x43;
+	ostc4.pressureSensorOffset = 50;
 	dialog.deviceDetailsReceived(ostc4);
 	QCOMPARE(dialog.ui.dcStackedWidget->currentIndex(), 2);
+	QCOMPARE(dialog.ui.pressureSensorOffsetSpinBox_4->minimum(), -20);
+	QCOMPARE(dialog.ui.pressureSensorOffsetSpinBox_4->maximum(), 20);
 	DeviceDetails ostc3;
 	ostc3.model = QStringLiteral("OSTC Plus");
 	dialog.deviceDetailsReceived(ostc3);
 	QCOMPARE(dialog.ui.dcStackedWidget->currentIndex(), 1);
 	QVERIFY(!dialog.deviceDetails.ostc4Snapshot.valid);
+}
+
+// AI-generated (GPT-6.2 Sol)
+void TestOstc4Dialog::hwosPressureOffsetRange_data()
+{
+	QTest::addColumn<QString>("version");
+	QTest::newRow("tech") << QStringLiteral("3.40");
+	QTest::newRow("sport") << QStringLiteral("11.1");
+	QTest::newRow("older") << QStringLiteral("10.99");
+	QTest::newRow("unknown") << QString();
+}
+
+void TestOstc4Dialog::hwosPressureOffsetRange()
+{
+	QFETCH(QString, version);
+	ConfigureDiveComputerDialog dialog(testDialogPath("hwos-pressure-offset-test.xml"));
+	dialog.device_data.product = "OSTC Plus";
+	auto *offset = dialog.ui.pressureSensorOffsetSpinBox;
+	QCOMPARE(offset->minimum(), -50);
+	QCOMPARE(offset->maximum(), 50);
+
+	DeviceDetails details;
+	details.model = QStringLiteral("OSTC Plus");
+	details.firmwareVersion = version;
+	details.pressureSensorOffset = -50;
+	dialog.deviceDetailsReceived(details);
+	QCOMPARE(offset->value(), -50);
+	offset->setValue(51);
+	QCOMPARE(offset->value(), 50);
+	dialog.populateDeviceDetails();
+	QCOMPARE(dialog.deviceDetails.pressureSensorOffset, 50);
 }
 
 void TestOstc4Dialog::dialogGuardsAndManualBackupError()
