@@ -34,6 +34,8 @@ private slots:
 	void disconnectReportsCloseFailure();
 	void readAndCloseErrorsRemainVisible();
 	void modelPageFollowsLatestRead();
+	void hwosPressureOffsetRange_data();
+	void hwosPressureOffsetRange();
 	void writeCompletionWithoutSelection();
 	void recordOpenedUrl(QUrl url);
 private:

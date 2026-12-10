@@ -1900,10 +1900,10 @@
                <string>mbar</string>
               </property>
               <property name="minimum">
-               <number>-20</number>
+               <number>-50</number>
               </property>
               <property name="maximum">
-               <number>20</number>
+               <number>50</number>
               </property>
              </widget>
             </item>
