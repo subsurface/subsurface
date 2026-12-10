@@ -36,6 +36,10 @@ static void messageHandler(QtMsgType type, const QMessageLogContext &ctx, const 
 
 int main(int argc, char **argv)
 {
+#ifdef Q_OS_WIN
+	// The GUI console setup may open logs in this directory.
+	subsurface_mkdir(system_default_directory().c_str());
+#endif
 	subsurface_console_init();
 	qInstallMessageHandler(messageHandler);
 	if (verbose) /* print the version if the Win32 console_init() code enabled verbose. */
@@ -49,7 +53,9 @@ int main(int argc, char **argv)
 	std::vector<std::string> importedFiles;
 	QStringList arguments = QCoreApplication::arguments();
 
+#ifndef Q_OS_WIN
 	subsurface_mkdir(system_default_directory().c_str());
+#endif
 
 	for (int i = 1; i < arguments.length(); i++) {
 		std::string a = arguments[i].toStdString();
