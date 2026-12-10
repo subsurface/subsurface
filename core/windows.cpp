@@ -434,8 +434,43 @@ int subsurface_zip_close(struct zip *zip)
 static struct {
 	bool allocated;
 	UINT cp;
-	FILE *out, *err;
+	bool out, err;
 } console_desc;
+
+// AI-generated (OpenCode)
+static bool reopen_stdio(const char *path, FILE *stream)
+{
+#ifdef _MSC_VER
+	FILE *file;
+	return freopen_s(&file, path, "w", stream) == 0;
+#else
+	return freopen(path, "w", stream) != nullptr;
+#endif
+}
+
+static bool redirect_log(const std::string &path, FILE *stream)
+{
+	// A failed freopen() would close the standard stream. Open the log
+	// separately so that an unavailable log leaves the stream alone.
+	const int fd = subsurface_open(path.c_str(), _O_WRONLY | _O_CREAT | _O_TRUNC | _O_TEXT, _S_IREAD | _S_IWRITE);
+	if (fd < 0)
+		return false;
+
+	// A GUI process launched without a console may have no stdio descriptor.
+	int std_fd = _fileno(stream);
+	if (std_fd < 0) {
+		if (!reopen_stdio("NUL", stream)) {
+			_close(fd);
+			return false;
+		}
+		std_fd = _fileno(stream);
+	}
+	if (std_fd == fd)
+		return true;
+	bool redirected = _dup2(fd, std_fd) == 0;
+	_close(fd);
+	return redirected;
+}
 #endif
 
 void subsurface_console_init()
@@ -454,29 +489,28 @@ void subsurface_console_init()
 	if (console_desc.allocated) {
 		console_desc.cp = GetConsoleCP();
 		SetConsoleOutputCP(CP_UTF8); /* make the ouput utf8 */
-		console_desc.out = freopen("CON", "w", stdout);
-		console_desc.err = freopen("CON", "w", stderr);
+		console_desc.out = reopen_stdio("CON", stdout);
+		console_desc.err = reopen_stdio("CON", stderr);
 	} else {
 		verbose = 1; /* set the verbose level to '1' */
-		std::wstring path = system_default_path();
-		std::wstring wpath_out = path + L"\\subsurface_out.log";
-		std::wstring wpath_err = path + L"\\subsurface_err.log";
-		console_desc.out = _wfreopen(wpath_out.c_str(), L"w", stdout);
-		console_desc.err = _wfreopen(wpath_err.c_str(), L"w", stderr);
+		const std::string path = system_default_directory();
+		console_desc.out = redirect_log(path + "\\subsurface_out.log", stdout);
+		console_desc.err = redirect_log(path + "\\subsurface_err.log", stderr);
 	}
 
-	puts(""); /* add an empty line */
+	if (console_desc.out)
+		puts(""); /* add an empty line */
 #endif
 }
 
 void subsurface_console_exit()
 {
 #ifndef WIN32_CONSOLE_APP
-	/* close handles */
+	/* Leave standard streams open for logging during the remaining shutdown. */
 	if (console_desc.out)
-		fclose(console_desc.out);
+		fflush(stdout);
 	if (console_desc.err)
-		fclose(console_desc.err);
+		fflush(stderr);
 	/* reset code page and free */
 	if (console_desc.allocated) {
 		SetConsoleOutputCP(console_desc.cp);
