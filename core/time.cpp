@@ -117,7 +117,7 @@ timestamp_t utc_mktime(const struct tm *tm)
 	else if (year >= 1900)
 		year -= 1900;
 
-	if (year < 0 || year > 129) /* algo only works for 1900-2099 */
+	if (year < 0 || year > 199) /* algo only works for 1900-2099 */
 		return 0;
 	if (month < 0 || month > 11) /* array bounds */
 		return 0;
