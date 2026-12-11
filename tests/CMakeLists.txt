@@ -165,6 +165,7 @@ if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 endif()
 TEST(TestProfile testprofile.cpp)
 TEST(TestGpsCoords testgpscoords.cpp)
+TEST(TestTime testtime.cpp)
 TEST(TestVersion testversion.cpp)
 TEST(TestParse testparse.cpp)
 TEST(TestLibdivecomputer testlibdivecomputer.cpp)
@@ -326,6 +327,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	${TEST_REGRESSION_RENDERING}
 	TestProfile
 	TestGpsCoords
+	TestTime
 	TestVersion
 	TestParse
 	TestPlan

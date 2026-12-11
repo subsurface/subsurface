@@ -554,17 +554,24 @@ static std::array<int, 3> double_to_day(double d)
 	return { tm.tm_year, tm.tm_mon, tm.tm_mday };
 }
 
-// This is trashy: to increase a day, turn into timestamp and back.
-// This surely can be done better.
+// AI-generated (Claude)
+// Increase (year, month, day) by one day using plain calendar arithmetic.
+// Going through utc_mktime() would return 0 ("no date") once the date
+// leaves its supported range, sending the axis loop back to the year
+// 2000 and never terminating.
 static void inc(std::array<int, 3> &ymd)
 {
-	struct tm tm = { 0 };
-	tm.tm_year = ymd[0];
-	tm.tm_mon = ymd[1];
-	tm.tm_mday = ymd[2] + 1;
-	timestamp_t t = utc_mktime(&tm);
-	utc_mkdate(t, &tm);
-	ymd = { tm.tm_year, tm.tm_mon, tm.tm_mday };
+	static const int mdays[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+	int year = ymd[0];
+	bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+	int days_in_month = mdays[ymd[1]] + (ymd[1] == 1 && leap ? 1 : 0);
+	if (++ymd[2] > days_in_month) {
+		ymd[2] = 1;
+		if (++ymd[1] >= 12) {
+			ymd[1] = 0;
+			++ymd[0];
+		}
+	}
 }
 
 // Use heuristics to determine the preferred day/month format:
@@ -628,8 +635,13 @@ static std::vector<HistogramAxisEntry> timeRangeToBins(double from, double to)
 		QString sep = QString(separator);
 		// Attention: In a histogramm axis, we must add one more entries than
 		// histogram bins. The entries are the values *between* the histograms.
+		// AI-generated (Claude)
+		// Only convert the first day: date_to_double() goes through
+		// utc_mktime(), which returns 0 for the extra boundary day once it
+		// is past the supported range. Days are exactly 1.0 apart.
+		double val = date_to_double(day_from[0], day_from[1], day_from[2]) - 1.0;
 		for (auto act = day_from; act <= day_to; inc(act)) {
-			double val = date_to_double(act[0], act[1], act[2]);
+			val += 1.0;
 			if (act[1] == 0 && act[2] == 1) {
 				res.push_back({ QString::number(act[0]), val, true });
 			} else if (act[2] == 1) {
