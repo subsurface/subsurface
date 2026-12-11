@@ -77,6 +77,90 @@ void DiveCartesianAxis::setTransform(double a, double b)
 	transform.b = b;
 }
 
+// AI-generated (Claude)
+// Set the number of decimals of the labels, for axes whose display unit
+// can change. The label width reserved in the constructor is not updated.
+void DiveCartesianAxis::setFractionalDigits(int digits)
+{
+	fractionalDigits = digits;
+}
+
+// AI-generated (Claude)
+// Move a vertical axis to the other side of its rectangle. The labels are
+// recreated, with the matching alignment, by the next updateTicks(), and
+// the unit text right away.
+void DiveCartesianAxis::setSide(Position side)
+{
+	if (side == position)
+		return;
+	position = side;
+	labels.clear();
+	createUnitLabel();
+}
+
+// Show or hide the grid lines. The labels are recreated by the next updateTicks().
+void DiveCartesianAxis::setLinesVisible(bool visible)
+{
+	if (visible == lineVisibility)
+		return;
+	lineVisibility = visible;
+	labels.clear();
+}
+
+// AI-generated (Claude)
+// Name the unit of a vertical axis. It is shown in small text inside the top
+// corner of the axis rectangle, on the side of the labels. Empty for none.
+void DiveCartesianAxis::setUnit(const QString &unitIn)
+{
+	if (unitIn == unit)
+		return;
+	unit = unitIn;
+	createUnitLabel();
+}
+
+// (Re)create the unit text, for a new unit or side. It is a separate item in
+// the scene, above the graphs, so lines don't cover it. The scene owns the
+// item, so the axis never deletes it on destruction.
+void DiveCartesianAxis::createUnitLabel()
+{
+	delete unitLabel; // also removes it from the scene
+	unitLabel = nullptr;
+	if (unit.isEmpty() || position == Position::Bottom)
+		return;
+	int alignFlags = (position == Position::Left ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignTop;
+	unitLabel = new DiveTextItem(dpr, labelScale, alignFlags, nullptr);
+	unitLabel->set(unit, textColor);
+	unitLabel->setZValue(2.0);
+	scene.addItem(unitLabel); // the scene owns it
+	placeUnitLabel();
+}
+
+// Move the unit text into the top corner of the axis rectangle. It is hidden
+// with the axis, and when the graph is too short to fit it next to the labels.
+void DiveCartesianAxis::placeUnitLabel()
+{
+	if (!unitLabel)
+		return;
+	bool left = position == Position::Left;
+	unitLabel->setPos(left ? rect.left() + labelSpaceHorizontal * dpr : rect.right() - labelSpaceHorizontal * dpr, rect.top());
+	unitLabel->setVisible(isVisible() && rect.height() >= 2.0 * labelHeight);
+}
+
+// Show or hide the unit text together with the axis.
+QVariant DiveCartesianAxis::itemChange(GraphicsItemChange change, const QVariant &value)
+{
+	if (change == ItemVisibleHasChanged)
+		placeUnitLabel();
+	return QGraphicsLineItem::itemChange(change, value);
+}
+
+// The number of intervals spanned by a vertical axis, as chosen by the last
+// updateTicks(). It is not whole if the maximum is not on a tick.
+double DiveCartesianAxis::numIntervals() const
+{
+	return tickIntervals;
+}
+
 double DiveCartesianAxis::width() const
 {
 	return labelWidth + labelSpaceHorizontal * dpr;
@@ -152,7 +236,12 @@ static double sensibleInterval(double inc, int decimals, bool is_time_axis, bool
 	return inc;
 }
 
-void DiveCartesianAxis::updateTicks(int animSpeed)
+// Choose the ticks (labels and grid lines) for the current bounds and size.
+// If intervals is positive, a vertical axis spans exactly that many intervals,
+// with the smallest sensible step that covers the data, so that its labels
+// can share the grid lines of another axis spanning the same number of
+// intervals. That number need not be whole: see setRoundMaximum().
+void DiveCartesianAxis::updateTicks(int animSpeed, double intervals)
 {
 	if (dataMax - dataMin < 1e-5)
 		return;
@@ -173,7 +262,8 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 	int numTicks = lrint(size / spaceNeeded);
 
 	numTicks = std::clamp(numTicks, 2, 50);
-	double stepValue = (dataMax - dataMin) / numTicks;
+	bool fixedIntervals = intervals > 0.0 && position != Position::Bottom;
+	double stepValue = (dataMax - dataMin) / (fixedIntervals ? intervals : numTicks);
 
 	// Round the interval to a sensible size in display units
 	double intervalDisplay = stepValue * transform.a;
@@ -182,6 +272,13 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 	// Choose full multiples of the interval as minumum and maximum values
 	double minDisplay = transform.to(dataMin);
 	double maxDisplay = transform.to(dataMax);
+
+	// AI-generated (Claude)
+	// With a fixed number of intervals, rounding the minimum down may leave
+	// the maximum uncovered: then take the next sensible step.
+	while (fixedIntervals &&
+	       (floor(minDisplay / intervalDisplay * (1.0 + 1e-5)) + intervals) * intervalDisplay < maxDisplay * (1.0 - 1e-5))
+		intervalDisplay = sensibleInterval(intervalDisplay * 1.01, fractionalDigits, false, gridIsMultipleOfThree);
 
 	// The time axis is special: use the full width in that case.
 	// Other axes round to the next "nice" number
@@ -192,11 +289,24 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 		lastDisplay = floor(maxDisplay / intervalDisplay * (1.0 + 1e-5)) * intervalDisplay;
 		firstValue = transform.from(firstDisplay);
 	} else {
+		// AI-generated (Claude)
+		// lastDisplay is the last tick and endDisplay the end of the axis.
+		// They differ if the maximum is not on a tick.
+		double endDisplay;
 		firstDisplay = floor(minDisplay / intervalDisplay * (1.0 + 1e-5)) * intervalDisplay;
-		lastDisplay = ceil(maxDisplay / intervalDisplay * (1.0 - 1e-5)) * intervalDisplay;
+		if (fixedIntervals) {
+			endDisplay = firstDisplay + intervals * intervalDisplay;
+			lastDisplay = firstDisplay + floor(intervals * (1.0 + 1e-5)) * intervalDisplay;
+		} else if (roundMaximum) {
+			lastDisplay = endDisplay = ceil(maxDisplay / intervalDisplay * (1.0 - 1e-5)) * intervalDisplay;
+		} else {
+			lastDisplay = floor(maxDisplay / intervalDisplay * (1.0 + 1e-5)) * intervalDisplay;
+			endDisplay = maxDisplay;
+		}
 		min = transform.from(firstDisplay);
-		max = transform.from(lastDisplay);
+		max = transform.from(endDisplay);
 		firstValue = min;
+		tickIntervals = (endDisplay - firstDisplay) / intervalDisplay;
 	}
 	numTicks = lrint((lastDisplay - firstDisplay) / intervalDisplay) + 1;
 	numTicks = std::max(numTicks, 0);
@@ -207,7 +317,7 @@ void DiveCartesianAxis::updateTicks(int animSpeed)
 	double internalToScreen = size / (max - min);
 	stepValue = position == Position::Bottom ?
 		intervalDisplay / transform.a :		// special case for time axis.
-		numTicks > 1 ? (max - min) / (numTicks - 1) : 0;
+		numTicks > 1 ? (transform.from(lastDisplay) - min) / (numTicks - 1) : 0;
 	double stepScreen = stepValue * internalToScreen;
 
 	// The ticks of the time axis don't necessarily start at the beginning.
@@ -381,6 +491,7 @@ void DiveCartesianAxis::anim(double fraction)
 	}
 }
 
+// Place the axis along the side of the given rectangle, which its grid lines span.
 void DiveCartesianAxis::setPosition(const QRectF &rectIn)
 {
 	rect = rectIn;
@@ -396,6 +507,7 @@ void DiveCartesianAxis::setPosition(const QRectF &rectIn)
 			setLine(QLineF(rect.bottomLeft(), rect.bottomRight()));
 			break;
 	}
+	placeUnitLabel();
 }
 
 double DiveCartesianAxis::Transform::to(double x) const
@@ -503,6 +615,15 @@ double DiveCartesianAxis::minimum() const
 void DiveCartesianAxis::setGridIsMultipleOfThree(bool arg1)
 {
 	gridIsMultipleOfThree = arg1;
+}
+
+// AI-generated (Claude)
+// Choose whether updateTicks() rounds the maximum of a vertical axis up to
+// the next tick (the default), or keeps it, for example because it is a cap
+// above which values are clipped. The ticks then end at the last one below it.
+void DiveCartesianAxis::setRoundMaximum(bool round)
+{
+	roundMaximum = round;
 }
 
 std::pair<double, double> DiveCartesianAxis::screenMinMax() const

@@ -54,6 +54,8 @@ void EmptyView::resizeEvent(QResizeEvent *)
 	update();
 }
 
+// Set up the profile toolbar, connect its buttons to the preferences they
+// toggle, and embed the profile view.
 ProfileWidget::ProfileWidget() : d(nullptr), dc(0), placingCommand(false)
 {
 	ui.setupUi(this);
@@ -113,9 +115,6 @@ ProfileWidget::ProfileWidget() : d(nullptr), dc(0), placingCommand(false)
 	connect(ui.profTankbar,        &QAction::triggered, tec, &qPrefTechnicalDetails::set_tankbar);
 	connect(ui.profTissues,        &QAction::triggered, tec, &qPrefTechnicalDetails::set_percentagegraph);
 	connect(ui.profInfobox,        &QAction::triggered, tec, &qPrefTechnicalDetails::set_infobox);
-
-	connect(ui.profTissues,        &QAction::triggered, this, &ProfileWidget::unsetProfHR);
-	connect(ui.profHR,             &QAction::triggered, this, &ProfileWidget::unsetProfTissues);
 
 	auto pp_gas = qPrefPartialPressureGas::instance();
 	connect(ui.profPhe, &QAction::triggered, pp_gas, &qPrefPartialPressureGas::set_phe);
@@ -309,18 +308,6 @@ void ProfileWidget::setPlanState(const struct dive *d, int dcNr)
 	dc = dcNr;
 	view->setPlanState(d, dcNr);
 	setDive(d, dcNr);
-}
-
-void ProfileWidget::unsetProfHR()
-{
-	ui.profHR->setChecked(false);
-	qPrefTechnicalDetails::set_hrgraph(false);
-}
-
-void ProfileWidget::unsetProfTissues()
-{
-	ui.profTissues->setChecked(false);
-	qPrefTechnicalDetails::set_percentagegraph(false);
 }
 
 void ProfileWidget::editDive()

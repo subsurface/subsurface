@@ -104,6 +104,31 @@ int get_maxdepth(const struct plot_info &pi)
 	return prefs.zoomed_plot ? mm : std::max(30000, mm);
 }
 
+// AI-generated (Claude)
+// The top of the SAC scale: the mean plus two standard deviations, so that
+// short peaks such as a descent don't squash the rest of the dive, or the
+// highest value if that is lower. The SAC graph clips the values above it.
+// Returns 0 if there are no SAC values.
+double get_sac_scale_top(const struct plot_info &pi)
+{
+	double sum = 0.0, sumSquares = 0.0, max = 0.0;
+	int n = 0;
+	for (const plot_data &entry: pi.entry) {
+		if (entry.sac <= 0)
+			continue;
+		double sac = entry.sac;
+		sum += sac;
+		sumSquares += sac * sac;
+		max = std::max(max, sac);
+		++n;
+	}
+	if (n == 0)
+		return 0.0;
+	double mean = sum / n;
+	double sd = sqrt(std::max(0.0, sumSquares / n - mean * mean));
+	return std::min(max, mean + 2.0 * sd);
+}
+
 /* Get local sac-rate (in ml/min) between entry1 and entry2 */
 [[maybe_unused]] static int get_local_sac(struct plot_info &pi, int idx1, int idx2, struct dive *dive)
 {
