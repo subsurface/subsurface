@@ -162,9 +162,13 @@ if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 	TEST(TestRegressionRendering testregressionrendering.cpp)
 	target_link_libraries(TestRegressionRendering subsurface_stats ${SUBSURFACE_LINK_LIBRARIES})
 	set(TEST_REGRESSION_RENDERING TestRegressionRendering)
+	TEST(TestDateAxis testdateaxis.cpp)
+	target_link_libraries(TestDateAxis subsurface_stats ${SUBSURFACE_LINK_LIBRARIES})
+	set(TEST_DATE_AXIS TestDateAxis)
 endif()
 TEST(TestProfile testprofile.cpp)
 TEST(TestGpsCoords testgpscoords.cpp)
+TEST(TestTime testtime.cpp)
 TEST(TestVersion testversion.cpp)
 TEST(TestParse testparse.cpp)
 TEST(TestLibdivecomputer testlibdivecomputer.cpp)
@@ -324,8 +328,10 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	${TEST_OSTC4_DIALOG}
 	${TEST_TEXT_HYPERLINK_EVENT_FILTER}
 	${TEST_REGRESSION_RENDERING}
+	${TEST_DATE_AXIS}
 	TestProfile
 	TestGpsCoords
+	TestTime
 	TestVersion
 	TestParse
 	TestPlan
