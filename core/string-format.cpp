@@ -12,6 +12,7 @@
 #include "range.h"
 #include "subsurface-string.h"
 #include "trip.h"
+#include <algorithm>
 #include <cstdlib>
 #include <QDateTime>
 #include <QLocale>
@@ -178,6 +179,118 @@ QStringList formatCylinders(const dive *d)
 	for (const cylinder_t &cyl: d->cylinders)
 		cylinders << formattedCylinder(cyl);
 	return cylinders;
+}
+
+// AI-generated (Claude)
+// A cylinder without type, size, pressures or a gas other than air carries
+// no information. Some dive computer imports create such cylinders. Air is
+// not counted as information, because it is the default for new cylinders.
+// The description is checked last, because it is the most expensive test.
+static bool cylinder_is_blank(const cylinder_t &cyl)
+{
+	return !cyl.type.size.mliter && !cyl.type.workingpressure.mbar &&
+	       !cyl.start.mbar && !cyl.end.mbar && !cyl.sample_start.mbar && !cyl.sample_end.mbar &&
+	       gasmix_is_air(cyl.gasmix) &&
+	       QString::fromStdString(cyl.type.description).trimmed().isEmpty();
+}
+
+// AI-generated (Claude)
+// Name of an entry of the cylinder summary: the description of its
+// cylinders, or their size if they have none. The size is shown in liters
+// if the working pressures differ, because a size in cuft depends on the
+// working pressure, so no single one would fit all of them.
+static QString cylinder_summary_label(const cylinder_t &cyl, bool mixedPressures)
+{
+	QString description = QString::fromStdString(cyl.type.description).trimmed();
+	if (!description.isEmpty())
+		return description;
+	if (!cyl.type.size.mliter)
+		return gettextFromC::tr("unknown");
+	if (!mixedPressures)
+		return get_cylinder_size_string(cyl);
+	cylinder_t withoutPressure = cyl;
+	withoutPressure.type.workingpressure = pressure_t();
+	return get_cylinder_size_string(withoutPressure); // in liters
+}
+
+// AI-generated (Claude)
+// The number of cylinders in the cylinder summary of a dive: all but the
+// blank ones, so that "2×AL80" counts as two. Much cheaper than
+// formatCylinderSummary(), because it creates no text.
+int countSummaryCylinders(const dive *d)
+{
+	return static_cast<int>(std::count_if(d->cylinders.begin(), d->cylinders.end(),
+					      [](const cylinder_t &cyl) { return !cylinder_is_blank(cyl); }));
+}
+
+// AI-generated (Claude)
+// Summarize all cylinders logged for a dive, used or not, for example
+// "2×AL80, 7.0L". Cylinders of the same type and gas mix are collapsed
+// into one entry. The type is the description, or, for cylinders without
+// one, the size, meaning the water volume. That doesn't depend on the
+// display units, unlike the size in cuft, which also depends on the working
+// pressure: a 12 L cylinder for 200 bar and a 10 L cylinder for 240 bar have
+// the same size in cuft, but are different cylinders.
+// Descriptions are compared exactly, case included: "Al80" and "AL80" are
+// two entries of the cylinder type list, which may describe different
+// cylinders, and the summary shows what was logged.
+// The entries are ordered by O2 content, lowest first, and then by size,
+// largest first, so that the same setup always gives the same text,
+// independent of the order in which the cylinders were entered.
+// Blank cylinders are skipped.
+QString formatCylinderSummary(const dive *d)
+{
+	struct Entry {
+		const cylinder_t *cyl; // the first cylinder of this type
+		QString description;
+		int o2, he, size;
+		int count;
+		bool mixedPressures; // the working pressures differ
+		QString label;
+	};
+	std::vector<Entry> entries;
+	for (const cylinder_t &cyl: d->cylinders) {
+		if (cylinder_is_blank(cyl))
+			continue;
+		QString description = QString::fromStdString(cyl.type.description).trimmed();
+		int o2 = get_o2(cyl.gasmix);
+		int he = get_he(cyl.gasmix);
+		int size = cyl.type.size.mliter;
+		auto it = std::find_if(entries.begin(), entries.end(), [&](const Entry &e) {
+			return e.description == description && e.o2 == o2 && e.he == he &&
+			       (!description.isEmpty() || e.size == size);
+		});
+		if (it != entries.end()) {
+			++it->count;
+			it->size = std::max(it->size, size);
+			if (it->cyl->type.workingpressure.mbar != cyl.type.workingpressure.mbar)
+				it->mixedPressures = true;
+		} else {
+			entries.push_back({ &cyl, description, o2, he, size, 1, false, QString() });
+		}
+	}
+
+	// Cylinders of one entry have the same label, so it is formatted only once.
+	for (Entry &e: entries)
+		e.label = cylinder_summary_label(*e.cyl, e.mixedPressures);
+
+	// The description comes last, so that no two entries compare equal.
+	std::sort(entries.begin(), entries.end(), [](const Entry &e1, const Entry &e2) {
+		if (e1.o2 != e2.o2)
+			return e1.o2 < e2.o2;
+		if (e1.size != e2.size)
+			return e1.size > e2.size;
+		if (e1.label != e2.label)
+			return e1.label < e2.label;
+		if (e1.he != e2.he)
+			return e1.he < e2.he;
+		return e1.description < e2.description;
+	});
+
+	QStringList parts;
+	for (const Entry &e: entries)
+		parts << (e.count > 1 ? QStringLiteral("%1×%2").arg(e.count).arg(e.label) : e.label);
+	return parts.join(QStringLiteral(", "));
 }
 
 QString formatGas(const dive *d)
@@ -445,6 +558,32 @@ QString get_volume_unit(bool metric)
 QString get_volume_unit()
 {
 	return get_volume_unit(prefs.units.volume == units::LITER);
+}
+
+// Size of a cylinder as shown in the equipment tab: the gas capacity at the
+// working pressure in cuft for imperial users, or the water capacity in liters.
+// We cannot use get_volume_units(), because even when using imperial units we
+// may need to show the size in liters: without a working pressure, we cannot
+// convert the cylinder size to cuft.
+QString get_cylinder_size_string(const cylinder_t &cyl)
+{
+	QString unit;
+	int decimals;
+	unsigned int ml = cyl.type.size.mliter;
+	pressure_t wp = cyl.type.workingpressure;
+	double value;
+
+	if (wp.mbar && prefs.units.volume == units::CUFT) {
+		value = ml_to_cuft(ml) * bar_to_atm(wp.mbar / 1000.0);
+		decimals = (value > 20.0) ? 0 : (value > 2.0) ? 1 : 2;
+		unit = gettextFromC::tr("cuft");
+	} else {
+		value = ml / 1000.0;
+		decimals = 1;
+		unit = gettextFromC::tr("L");
+	}
+
+	return QString("%L1").arg(value, 0, 'f', decimals) + unit;
 }
 
 QString get_pressure_string(pressure_t pressure, bool showunit)

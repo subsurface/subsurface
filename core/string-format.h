@@ -7,6 +7,7 @@
 #include <QStringList>
 #include <string>
 
+struct cylinder_t;
 struct dive;
 struct dive_trip;
 struct event;
@@ -22,6 +23,8 @@ QStringList formatFirstGas(const dive *d);
 QString formatGas(const dive *d);
 QStringList formatFullCylinderList();
 QStringList formatCylinders(const dive *d);
+QString formatCylinderSummary(const dive *d); // for example "2×AL80, 7.0L"
+int countSummaryCylinders(const dive *d);
 QString formatSumWeight(const dive *d);
 QString formatWeightList(const dive *d);
 QStringList formatWeights(const dive *d);
@@ -51,6 +54,7 @@ QString get_volume_string(volume_t volume, bool showunit = false);
 QString get_volume_string(int mliter, bool showunit = false);
 QString get_volume_unit(bool metric);
 QString get_volume_unit(); // use preferences unit
+QString get_cylinder_size_string(const cylinder_t &cyl);
 QString get_pressure_string(pressure_t pressure, bool showunit = false);
 QString get_salinity_string(int salinity);
 QString get_water_type_string(int salinity);

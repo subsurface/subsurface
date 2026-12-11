@@ -141,6 +141,8 @@ void DiveListView::resetModel()
 	m->resetModel(currentLayout);
 }
 
+// AI-generated (Claude)
+// Default width of a column: wide enough for its header and typical content.
 void DiveListView::calculateInitialColumnWidth(int col)
 {
 	const QFontMetrics metrics(defaultModelFont());
@@ -178,6 +180,9 @@ void DiveListView::calculateInitialColumnWidth(int col)
 		break;
 	case DiveTripModelBase::PHOTOS:
 		sw = 5*em;
+		break;
+	case DiveTripModelBase::CYLINDERS:
+		sw = 12*em;
 		break;
 	case DiveTripModelBase::BUDDIES:
 		sw = 50*em;
@@ -415,6 +420,7 @@ void DiveListView::reload()
 	}
 }
 
+// Show changed preferences: redraw the list and rename the column actions.
 void DiveListView::settingsChanged()
 {
 	update();
@@ -423,6 +429,15 @@ void DiveListView::settingsChanged()
 		QString title = model()->headerData(i, Qt::Horizontal).toString();
 		header()->actions()[i]->setText(title);
 	}
+
+	// AI-generated (Claude)
+	// The Cylinders column is sorted by its text, which depends on the
+	// volume unit, so sort it again in case that changed. Sorting by the
+	// same column and order again does nothing, so make the model sort
+	// from scratch instead. Its filter accepts every row, so that only
+	// costs the sort.
+	if (header()->sortIndicatorSection() == DiveTripModelBase::CYLINDERS)
+		MultiFilterSortModel::instance()->invalidate();
 }
 
 static void check_cylinder_use(struct dive &dive)

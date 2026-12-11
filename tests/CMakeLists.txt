@@ -295,6 +295,8 @@ TEST(TestSurfaceIntervalColumn testsurfaceintervalcolumn.cpp)
 set(TEST_SURFACE_INTERVAL_COLUMN TestSurfaceIntervalColumn)
 TEST(TestSurfaceGfColumn testsurfacegfcolumn.cpp)
 set(TEST_SURFACE_GF_COLUMN TestSurfaceGfColumn)
+TEST(TestCylindersColumn testcylinderscolumn.cpp)
+set(TEST_CYLINDERS_COLUMN TestCylindersColumn)
 TEST(TestPreferencesDefaults testpreferencesdefaults.cpp)
 if (USINGQT6)
 	qt_wrap_ui(TEST_PREFERENCES_DEFAULTS_UI_HDRS ../desktop-widgets/preferences/preferences_defaults.ui)
@@ -371,6 +373,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	${TEST_DIVE_FILTER}
 	${TEST_SURFACE_INTERVAL_COLUMN}
 	${TEST_SURFACE_GF_COLUMN}
+	${TEST_CYLINDERS_COLUMN}
 	${TEST_PREFERENCES_DEFAULTS}
 )
 
