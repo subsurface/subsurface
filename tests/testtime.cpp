@@ -50,7 +50,8 @@ void TestTime::testTwoDigitYears()
 
 void TestTime::testRoundTrip()
 {
-	const timestamp_t stamps[] = { 0, 951782400, 1893456000, 1961625600LL, 3000000000LL, 4102444799LL };
+	// Timestamp 0 is left out: utc_mkdate() treats it as "no date".
+	const timestamp_t stamps[] = { 1, 951782400, 1893456000, 1961625600LL, 3000000000LL, 4102444799LL };
 	for (timestamp_t t: stamps) {
 		struct tm tm;
 		utc_mkdate(t, &tm);
