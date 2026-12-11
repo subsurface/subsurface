@@ -635,8 +635,13 @@ static std::vector<HistogramAxisEntry> timeRangeToBins(double from, double to)
 		QString sep = QString(separator);
 		// Attention: In a histogramm axis, we must add one more entries than
 		// histogram bins. The entries are the values *between* the histograms.
+		// AI-generated (Claude)
+		// Only convert the first day: date_to_double() goes through
+		// utc_mktime(), which returns 0 for the extra boundary day once it
+		// is past the supported range. Days are exactly 1.0 apart.
+		double val = date_to_double(day_from[0], day_from[1], day_from[2]) - 1.0;
 		for (auto act = day_from; act <= day_to; inc(act)) {
-			double val = date_to_double(act[0], act[1], act[2]);
+			val += 1.0;
 			if (act[1] == 0 && act[2] == 1) {
 				res.push_back({ QString::number(act[0]), val, true });
 			} else if (act[2] == 1) {
