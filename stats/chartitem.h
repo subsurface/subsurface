@@ -72,6 +72,7 @@ protected:
 	QRectF rect;
 private:
 	void resize(QSizeF size, qreal dpr);
+	void updateTexture();
 	bool positionDirty;		// true if the position changed since last render
 	bool textureDirty;		// true if the pixmap changed since last render
 	std::unique_ptr<QSGTexture> texture;

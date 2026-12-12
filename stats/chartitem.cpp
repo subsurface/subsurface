@@ -64,6 +64,17 @@ void ChartPixmapItem::setPositionDirty()
 	markDirty();
 }
 
+// AI-generated (GPT-6.2 Sol)
+void ChartPixmapItem::updateTexture()
+{
+	texture.reset(view.w()->createTextureFromImage(*img, QQuickWindow::TextureHasAlphaChannel));
+	node->node->setTexture(texture.get());
+	// Only text uses a non-unit image DPR. Exclude its rounding padding,
+	// keeping the full texture mapping used before DPR-aware rasterisation at 1x.
+	const qreal dpr = img->devicePixelRatio();
+	node->node->setSourceRect(dpr == 1.0 ? QRectF() : QRectF(QPointF(), rect.size() * dpr));
+}
+
 void ChartPixmapItem::render(const StatsTheme &)
 {
 	if (!node) {
@@ -74,9 +85,8 @@ void ChartPixmapItem::render(const StatsTheme &)
 			resize(QSizeF(1,1));
 			img->fill(Qt::transparent);
 		}
-		texture.reset(view.w()->createTextureFromImage(*img, QQuickWindow::TextureHasAlphaChannel));
 		node->node->setOwnsTexture(false);  // We manage texture lifetime ourselves
-		node->node->setTexture(texture.get());
+		updateTexture();
 		node->node->setRect(rect);
 		textureDirty = positionDirty = false;
 
@@ -85,8 +95,7 @@ void ChartPixmapItem::render(const StatsTheme &)
 	updateVisible();
 
 	if (textureDirty && img) {
-		texture.reset(view.w()->createTextureFromImage(*img, QQuickWindow::TextureHasAlphaChannel));
-		node->node->setTexture(texture.get());
+		updateTexture();
 		node->node->markDirty(QSGNode::DirtyMaterial);
 		textureDirty = false;
 	}
