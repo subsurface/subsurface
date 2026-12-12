@@ -104,6 +104,7 @@ public:
 	void run();
 
 private:
+	device_data_t m_sessionData;
 	QString m_fileName;
 	bool m_forceUpdate;
 	std::function<QString(device_data_t *)> m_open;

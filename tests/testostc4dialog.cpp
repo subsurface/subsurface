@@ -164,33 +164,58 @@ void TestOstc4Dialog::resetAndFirmwareIgnorePreviousError()
 
 void TestOstc4Dialog::firmwareWorkerOwnsTransport()
 {
-	device_data_t data;
-	FirmwareUpdateThread worker(nullptr, &data, QString(), false);
+	// AI-generated (GPT-6.2 Sol)
+	auto data = std::make_unique<device_data_t>();
+	data->descriptor = dc_descriptor_find_by_hw_id(DC_FAMILY_HW_OSTC3, 0x1a);
+	QVERIFY(data->descriptor);
+	data->vendor = "Heinrichs Weikamp";
+	data->btname = "OSTC Plus";
+	data->devname = "BT:00:11:22:33:44:55";
+	data->bluetooth_mode = true;
+	data->libdc_log = true;
+	const auto *descriptor = data->descriptor;
+	const auto sourceAddress = reinterpret_cast<quintptr>(data.get());
+	FirmwareUpdateThread worker(nullptr, data.get(), QString(), false);
+	// The download dialog can be destroyed while the worker is connecting.
+	data.reset();
+
 	int opens = 0;
 	int closes = 0;
+	bool preservedConnection = false;
+	device_data_t *sessionData = nullptr;
 	QThread *openThread = nullptr;
 	QThread *closeThread = nullptr;
 	QThread *operationThread = nullptr;
 	worker.setTransport(
-		[&](device_data_t *) {
+		[&](device_data_t *session) {
 			++opens;
 			openThread = QThread::currentThread();
+			if (reinterpret_cast<quintptr>(session) == sourceAddress)
+				return QStringLiteral("Worker borrowed the download dialog's device data");
+			preservedConnection = session->descriptor == descriptor &&
+				session->vendor == "Heinrichs Weikamp" && session->btname == "OSTC Plus" &&
+				session->devname == "BT:00:11:22:33:44:55" &&
+				session->bluetooth_mode && session->libdc_log;
+			sessionData = session;
 			return QString();
 		},
-		[&](device_data_t *) {
+		[&](device_data_t *session) {
 			++closes;
 			closeThread = QThread::currentThread();
+			preservedConnection = preservedConnection && session == sessionData;
 			return DC_STATUS_SUCCESS;
 		});
-	worker.setTestOperation([&](device_data_t *) {
-			operationThread = QThread::currentThread();
-			return true;
-		});
+	worker.setTestOperation([&](device_data_t *session) {
+		operationThread = QThread::currentThread();
+		preservedConnection = preservedConnection && session == sessionData;
+		return true;
+	});
 
 	worker.start();
 	QVERIFY(worker.wait(1000));
 	QCOMPARE(opens, 1);
 	QCOMPARE(closes, 1);
+	QVERIFY(preservedConnection);
 	QCOMPARE(openThread, operationThread);
 	QCOMPARE(closeThread, operationThread);
 	QVERIFY(operationThread != QThread::currentThread());

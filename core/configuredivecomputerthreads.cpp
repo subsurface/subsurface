@@ -1991,8 +1991,20 @@ void WriteSettingsThread::perform()
 }
 
 
-FirmwareUpdateThread::FirmwareUpdateThread(QObject *parent, device_data_t *data, QString fileName, bool forceUpdate) : DeviceThread(parent, data), m_fileName(fileName), m_forceUpdate(forceUpdate)
+FirmwareUpdateThread::FirmwareUpdateThread(QObject *parent, device_data_t *data, QString fileName, bool forceUpdate) : DeviceThread(parent, nullptr), m_fileName(fileName), m_forceUpdate(forceUpdate)
 {
+	// AI-generated (GPT-6.2 Sol)
+	// The download dialog can go away while the worker is opening the device.
+	// Keep the connection parameters, not the import's transport handles or log.
+	m_sessionData.descriptor = data->descriptor; // libdivecomputer's static descriptor table
+	m_sessionData.vendor = data->vendor;
+	m_sessionData.product = data->product;
+	m_sessionData.devname = data->devname;
+	m_sessionData.btname = data->btname;
+	m_sessionData.bluetooth_mode = data->bluetooth_mode;
+	m_sessionData.libdc_log = data->libdc_log;
+	m_sessionData.androidUsbDeviceDescriptor = data->androidUsbDeviceDescriptor;
+	m_data = &m_sessionData;
 }
 
 void FirmwareUpdateThread::setTransport(std::function<QString(device_data_t *)> open,
