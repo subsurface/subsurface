@@ -9,6 +9,9 @@
 #include <functional>
 #include <QMutex>
 #include <memory>
+#if defined(Q_OS_ANDROID)
+#include "serial_usb_android.h"
+#endif
 
 // Replace only protocol I/O at the transaction boundary. Backup persistence,
 // validation and result reporting are shared by device and simulated sessions.
@@ -104,6 +107,10 @@ public:
 	void run();
 
 private:
+#if defined(Q_OS_ANDROID)
+	android_usb_serial_device_descriptor m_androidUsbDescriptor{};
+#endif
+	device_data_t m_sessionData;
 	QString m_fileName;
 	bool m_forceUpdate;
 	std::function<QString(device_data_t *)> m_open;
