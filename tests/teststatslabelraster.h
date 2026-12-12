@@ -9,6 +9,7 @@ class TestStatsLabelRaster : public TestBase {
 	Q_OBJECT
 private slots:
 	void nativePixelsKeepLogicalBounds();
+	void textTextureExcludesPadding();
 };
 
 #endif
