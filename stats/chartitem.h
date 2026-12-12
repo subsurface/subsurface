@@ -64,12 +64,14 @@ public:
 	QRectF getRect() const;
 protected:
 	void resize(QSizeF size);	// Resets the canvas. Attention: image is *unitialized*.
+	void resizeText(QSizeF size);	// Use native pixels without changing the logical rect.
 	std::unique_ptr<QPainter> painter;
 	std::unique_ptr<QImage> img;
 	void setTextureDirty();
 	void setPositionDirty();
 	QRectF rect;
 private:
+	void resize(QSizeF size, qreal dpr);
 	bool positionDirty;		// true if the position changed since last render
 	bool textureDirty;		// true if the pixmap changed since last render
 	std::unique_ptr<QSGTexture> texture;
