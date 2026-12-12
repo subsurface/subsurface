@@ -6,6 +6,10 @@
 
 #include <QBrush>
 #include <QApplication>
+#include <QPainter>
+#include <QPainterPath>
+#include <QtMath>
+#include <utility>
 
 static const double outlineSize = 3.0;
 
@@ -33,9 +37,30 @@ static QFont getFont(double dpr, double scale)
 	return fnt;
 }
 
+static QPixmap rasterise(const QSize &size, qreal density, const QPainterPath &textPath, const QPainterPath &outlinePath, const QBrush &brush)
+{
+	QPixmap pixmap(qCeil(size.width() * density), qCeil(size.height() * density));
+	pixmap.setDevicePixelRatio(density);
+	pixmap.fill(Qt::transparent);
+	{
+		QPainter painter(&pixmap);
+		painter.setRenderHints(QPainter::Antialiasing);
+		painter.setBrush(QBrush(getColor(TEXT_BACKGROUND)));
+		painter.setPen(Qt::NoPen);
+		painter.drawPath(outlinePath);
+		painter.setBrush(brush);
+		painter.setPen(Qt::NoPen);
+		painter.drawPath(textPath);
+	}
+	return pixmap;
+}
+
 void DiveTextItem::set(const QString &t, const QBrush &b)
 {
 	internalText = t;
+#if defined(SUBSURFACE_DESKTOP)
+	nativePixmap = QPixmap();
+#endif
 	if (internalText.isEmpty()) {
 		setPixmap(QPixmap());
 		return;
@@ -53,19 +78,12 @@ void DiveTextItem::set(const QString &t, const QBrush &b)
 	textPath.translate(-outlineRect.topLeft());
 	outlinePath.translate(-outlineRect.topLeft());
 
-	QPixmap pixmap(outlineRect.size().toSize());
-	pixmap.fill(Qt::transparent);
-	{
-		QPainter painter(&pixmap);
-		painter.setRenderHints(QPainter::Antialiasing);
-		painter.setBrush(QBrush(getColor(TEXT_BACKGROUND)));
-		painter.setPen(Qt::NoPen);
-		painter.drawPath(outlinePath);
-		painter.setBrush(b);
-		painter.setPen(Qt::NoPen);
-		painter.drawPath(textPath);
-	}
-	setPixmap(pixmap);
+	setPixmap(rasterise(outlineRect.size().toSize(), 1.0, textPath, outlinePath, b));
+#if defined(SUBSURFACE_DESKTOP)
+	cachedTextPath = std::move(textPath);
+	cachedOutlinePath = std::move(outlinePath);
+	brush = b;
+#endif
 
 	double yOffset = (internalAlignFlags & Qt::AlignTop) ? 0.0 :
 		(internalAlignFlags & Qt::AlignBottom) ? -outlineRect.height() :
@@ -76,6 +94,24 @@ void DiveTextItem::set(const QString &t, const QBrush &b)
 		/* (internalAlignFlags & Qt::AlignRight) */ 0.0;
 	setOffset(xOffset, yOffset);
 }
+
+#if defined(SUBSURFACE_DESKTOP)
+void DiveTextItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget)
+{
+	// A scene rendered for printing/export has no viewport widget.
+	const qreal density = widget ? painter->device()->devicePixelRatioF() : 1.0;
+	const QSize size = pixmap().size();
+	if (density > 1.0 && !size.isEmpty() && !isSelected()) {
+		if (nativePixmap.isNull() || nativePixmap.devicePixelRatio() != density)
+			nativePixmap = rasterise(size, density, cachedTextPath, cachedOutlinePath, brush);
+		painter->setRenderHint(QPainter::SmoothPixmapTransform, transformationMode() == Qt::SmoothTransformation);
+		// Exclude the padding from rounding up so the item keeps its original bounds.
+		painter->drawPixmap(QRectF(offset(), QSizeF(size)), nativePixmap, QRectF(QPointF(), QSizeF(size) * density));
+		return;
+	}
+	QGraphicsPixmapItem::paint(painter, option, widget);
+}
+#endif
 
 const QString &DiveTextItem::text()
 {

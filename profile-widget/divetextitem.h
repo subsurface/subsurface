@@ -5,8 +5,12 @@
 #include <QObject>
 #include <QFont>
 #include <QGraphicsPixmapItem>
-
+#if defined(SUBSURFACE_DESKTOP)
+#include <QBrush>
+#include <QPainterPath>
+#else
 class QBrush;
+#endif
 
 /* A Line Item that has animated-properties. */
 class DiveTextItem : public QObject, public QGraphicsPixmapItem {
@@ -23,12 +27,21 @@ public:
 	static double fontHeight(double dpr, double scale);
 	static std::pair<double, double> getLabelSize(double dpr, double scale, const QString &label);
 	double height() const;
+#if defined(SUBSURFACE_DESKTOP)
+	void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
+#endif
 
 private:
 	int internalAlignFlags;
 	QString internalText;
 	double dpr;
 	double scale;
+#if defined(SUBSURFACE_DESKTOP)
+	QPainterPath cachedTextPath;
+	QPainterPath cachedOutlinePath;
+	QBrush brush;
+	QPixmap nativePixmap;
+#endif
 };
 
 #endif // DIVETEXTITEM_H

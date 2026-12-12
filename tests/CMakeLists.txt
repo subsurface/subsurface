@@ -165,6 +165,9 @@ if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 	TEST(TestStatsLabelRaster teststatslabelraster.cpp)
 	target_link_libraries(TestStatsLabelRaster subsurface_stats ${SUBSURFACE_LINK_LIBRARIES})
 	set(TEST_STATS_LABEL_RASTER TestStatsLabelRaster)
+	TEST(TestDiveTextItem testdivetextitem.cpp)
+	target_sources(TestDiveTextItem PRIVATE ../profile-widget/divetextitem.cpp ../profile-widget/divetextitem.h)
+	set(TEST_DIVE_TEXT_ITEM TestDiveTextItem)
 endif()
 TEST(TestProfile testprofile.cpp)
 TEST(TestGpsCoords testgpscoords.cpp)
@@ -330,6 +333,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	${TEST_TEXT_HYPERLINK_EVENT_FILTER}
 	${TEST_REGRESSION_RENDERING}
 	${TEST_STATS_LABEL_RASTER}
+	${TEST_DIVE_TEXT_ITEM}
 	TestProfile
 	TestGpsCoords
 	TestVersion
