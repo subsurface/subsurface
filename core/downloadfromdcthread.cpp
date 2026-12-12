@@ -596,9 +596,8 @@ void OstcFirmwareCheck::saveOstcFirmware(QNetworkReply *reply)
 	report_info("Downloaded OSTC firmware %s to %s.", qPrintable(latestFirmwareAvailable), qPrintable(storeFirmware));
 
 	reply->close();
-	emit checkCompleted();
-
 	config->startFirmwareUpdate(storeFirmware, &devData, false);
+	emit checkCompleted();
 }
 
 OstcFirmwareCheck *getOstcFirmwareCheck(const QString &product)
