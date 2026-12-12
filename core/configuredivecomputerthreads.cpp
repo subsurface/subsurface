@@ -2003,7 +2003,12 @@ FirmwareUpdateThread::FirmwareUpdateThread(QObject *parent, device_data_t *data,
 	m_sessionData.btname = data->btname;
 	m_sessionData.bluetooth_mode = data->bluetooth_mode;
 	m_sessionData.libdc_log = data->libdc_log;
-	m_sessionData.androidUsbDeviceDescriptor = data->androidUsbDeviceDescriptor;
+#if defined(Q_OS_ANDROID)
+	if (data->androidUsbDeviceDescriptor) {
+		m_androidUsbDescriptor = *static_cast<const android_usb_serial_device_descriptor *>(data->androidUsbDeviceDescriptor);
+		m_sessionData.androidUsbDeviceDescriptor = &m_androidUsbDescriptor;
+	}
+#endif
 	m_data = &m_sessionData;
 }
 
