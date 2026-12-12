@@ -408,6 +408,14 @@ void StatsView::replotIfVisible()
 		plot(state);
 }
 
+void StatsView::itemChange(ItemChange change, const ItemChangeData &data)
+{
+	QQuickItem::itemChange(change, data);
+	// Rebuild the cached text after Qt has propagated the new window DPR.
+	if (change == ItemDevicePixelRatioHasChanged)
+		QMetaObject::invokeMethod(this, &StatsView::replotIfVisible, Qt::QueuedConnection);
+}
+
 void StatsView::divesSelected(const QVector<dive *> &dives)
 {
 	if (isVisible()) {

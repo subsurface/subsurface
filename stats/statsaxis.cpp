@@ -184,7 +184,7 @@ void StatsAxis::setSize(double sizeIn)
 		double offsetY = -axisWidth / 2.0 - axisLabelSpaceHorizontal -
 				 (labelsBetweenTicks ? 0.0 : axisTickSizeHorizontal);
 
-		ChartPixmapItem::resize(QSizeF(pixmapWidth, pixmapHeight)); // Note: this rounds the dimensions up
+		resizeText(QSizeF(pixmapWidth, pixmapHeight));
 		offset = QPointF(round(offsetX), round(offsetY));
 		img->fill(Qt::transparent);
 
@@ -213,7 +213,7 @@ void StatsAxis::setSize(double sizeIn)
 			offsetY += fontHeight / 2.0;
 		}
 
-		ChartPixmapItem::resize(QSizeF(pixmapWidth, pixmapHeight)); // Note: this rounds the dimensions up
+		resizeText(QSizeF(pixmapWidth, pixmapHeight));
 		offset = QPointF(round(offsetX), round(offsetY));
 		img->fill(Qt::transparent);
 

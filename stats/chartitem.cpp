@@ -99,8 +99,20 @@ void ChartPixmapItem::render(const StatsTheme &)
 
 void ChartPixmapItem::resize(QSizeF size)
 {
+	resize(size, 1.0);
+}
+
+void ChartPixmapItem::resizeText(QSizeF size)
+{
+	auto *window = view.w();
+	resize(size, window ? window->effectiveDevicePixelRatio() : 1.0);
+}
+
+void ChartPixmapItem::resize(QSizeF size, qreal dpr)
+{
 	painter.reset();
-	img.reset(new QImage(round_up(size.width()), round_up(size.height()), QImage::Format_ARGB32));
+	img.reset(new QImage(round_up(size.width() * dpr), round_up(size.height() * dpr), QImage::Format_ARGB32));
+	img->setDevicePixelRatio(dpr);
 	painter.reset(new QPainter(img.get()));
 	painter->setRenderHint(QPainter::Antialiasing);
 	rect.setSize(size);
@@ -267,7 +279,7 @@ ChartTextItem::ChartTextItem(StatsView &v, ChartZValue z, const QFont &f, const 
 		if (w > totalWidth)
 			totalWidth = w;
 	}
-	resize(QSizeF(totalWidth, totalHeight));
+	resizeText(QSizeF(totalWidth, totalHeight));
 }
 
 ChartTextItem::ChartTextItem(StatsView &v, ChartZValue z, const QFont &f, const QString &text) :

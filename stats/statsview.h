@@ -78,6 +78,7 @@ private:
 	bool backgroundDirty;
 	QRectF plotRect;
 	QSGNode *updatePaintNode(QSGNode *oldNode, QQuickItem::UpdatePaintNodeData *updatePaintNodeData) override;
+	void itemChange(ItemChange change, const ItemChangeData &data) override;
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 	void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
