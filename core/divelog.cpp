@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 #include "divelog.h"
+#include "cylinderchanges.h"
 #include "divelist.h"
 #include "divesite.h"
 #include "device.h"
@@ -381,6 +382,10 @@ divelog::process_imported_dives_result divelog::process_imported_dives(struct di
 	bool last_old_dive_is_numbered;
 
 	process_imported_dives_result res;
+
+	// AI-generated (Claude)
+	// Merging the dives adds to the cylinder changes of this import
+	clear_cylinder_changes();
 
 	/* If no dives were imported, don't bother doing anything */
 	if (import_log.dives.empty())

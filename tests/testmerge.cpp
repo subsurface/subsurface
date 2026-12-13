@@ -10,9 +10,12 @@
 #include "core/file.h"
 #include "core/trip.h"
 #include "core/pref.h"
+#include "core/cylinderchanges.h"
 #include "core/sample.h"
 #include <QTextStream>
 #include <algorithm>
+#include <QDir>
+#include <QTemporaryDir>
 
 void TestMerge::initTestCase()
 {
@@ -293,6 +296,7 @@ void TestMerge::testPreferDownloadedCylindersKeepsGasChanges()
 
 	// The tank keeps its type and is on air now, and the other dive computer
 	// still switches to EAN50, on the existing cylinder.
+	clear_cylinder_changes();
 	auto merged = dive::create_merged_dive(a, b, 0, true);
 	QCOMPARE(static_cast<int>(merged->dcs.size()), 2);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
@@ -305,6 +309,13 @@ void TestMerge::testPreferDownloadedCylindersKeepsGasChanges()
 	QVERIFY(gas_change != kept.events.end());
 	QCOMPARE(gas_change->gas.index, 1);
 	QCOMPARE(merged->cylinders[1].gasmix.o2.permille, 500);
+
+	// The list of changes shows where the tank went.
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 1);
+	const std::string &change = get_cylinder_changes()[0];
+	QVERIFY(change.find("Before: EAN50 AL80 (now Air)") != std::string::npos);
+	QVERIFY(change.find("After: Air AL80, EAN50 AL80") != std::string::npos);
+	QVERIFY(cylinder_changes_text().find(change) != std::string::npos);
 
 	// The same goes for a cylinder's use: a CCR keeps its oxygen cylinder,
 	// although the download has the tank as an open circuit one.
@@ -333,6 +344,11 @@ void TestMerge::testPreferDownloadedCylindersKeepsGasChanges()
 	QCOMPARE(ccr_merged->cylinders[0].cylinder_use, OC_GAS);
 	QCOMPARE(ccr_merged->cylinders[0].type.description, std::string("O2 3l"));
 	QCOMPARE(ccr_merged->cylinders[1].cylinder_use, OXYGEN);
+
+	// The list of changes shows the change of use
+	const std::string &use_change = get_cylinder_changes().back();
+	QVERIFY2(use_change.find("(oxygen) (now ") != std::string::npos, use_change.c_str());
+	QVERIFY2(use_change.find("OC-gas)") != std::string::npos, use_change.c_str());
 }
 
 // AI-generated (Claude)
@@ -364,6 +380,7 @@ void TestMerge::testPreferDownloadedCylinders()
 	b.cylinders.push_back(make_cyl(32, "", 0));
 	b.cylinders.push_back(make_cyl(32, "", 0));
 
+	clear_cylinder_changes();
 	auto merged = dive::create_merged_dive(a, b, 0, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
 	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 320);
@@ -372,9 +389,22 @@ void TestMerge::testPreferDownloadedCylinders()
 	QCOMPARE(merged->cylinders[1].gasmix.o2.permille, 320);
 	QCOMPARE(merged->cylinders[1].type.description, std::string());
 	QCOMPARE(static_cast<int>(merged->dcs.size()), 1);
-	// Without "prefer downloaded", the old cylinders are all kept.
+	// The change is listed, with the gases that were removed
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 1);
+	const std::string &change = get_cylinder_changes()[0];
+	QVERIFY(change.find("Before: Oxygen (no size) (removed), EAN32 AL80, EAN51 (no size) (removed)") != std::string::npos);
+	QVERIFY(change.find("After: EAN32 AL80, EAN32 (no size)") != std::string::npos);
+	// Merging the same cylinders again changes nothing, and lists nothing
+	clear_cylinder_changes();
+	dive same = *merged;
+	auto unchanged = dive::create_merged_dive(same, b, 0, true);
+	QCOMPARE(static_cast<int>(unchanged->cylinders.size()), 2);
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 0);
+
+	// Without "prefer downloaded", the old cylinders are all kept, and nothing is listed.
 	auto kept = dive::create_merged_dive(a, b, 0, false);
 	QCOMPARE(static_cast<int>(kept->cylinders.size()), 4);
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 0);
 
 	// A download without any cylinder data keeps the existing cylinders.
 	dive c;
@@ -486,6 +516,37 @@ void TestMerge::testPreferDownloadedCylindersByTank()
  * The dive computer gives the tank the first gas mix in its list, EAN50, but the
  * diver breathed air from it, so the gas mix is likely just positional.
  */
+// AI-generated (Claude)
+/**
+ * @brief TestMerge::testWriteCylinderChanges checks that each list of cylinder
+ * changes gets a file of its own, even when several are written in the same
+ * second, that each file has the whole list, and that nothing is left behind
+ * when the directory can't be written to
+ */
+void TestMerge::testWriteCylinderChanges()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	clear_cylinder_changes();
+	QCOMPARE(write_cylinder_changes(dir.path().toStdString()), std::string());
+
+	add_cylinder_change("Dive #1: Before: AL80 After: D12");
+	std::vector<std::string> paths;
+	for (int i = 0; i < 3; i++)
+		paths.push_back(write_cylinder_changes(dir.path().toStdString()));
+	QCOMPARE(static_cast<int>(QDir(dir.path()).entryList(QDir::Files).size()), 3);
+	for (const std::string &path: paths) {
+		QFile f(QString::fromStdString(path));
+		QVERIFY(f.open(QIODevice::ReadOnly | QIODevice::Text));
+		QCOMPARE(f.readAll().toStdString(), cylinder_changes_text());
+	}
+
+	QString missing = dir.path() + "/does-not-exist";
+	QCOMPARE(write_cylinder_changes(missing.toStdString()), std::string());
+	QCOMPARE(static_cast<int>(QDir(dir.path()).entryList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot).size()), 3);
+	clear_cylinder_changes();
+}
+
 void TestMerge::testPreferDownloadedCylindersTankWithoutEvidence()
 {
 	auto make_cyl = [](int o2_permille, const char *description, int size_ml) {
@@ -603,6 +664,7 @@ void TestMerge::testPreferDownloadedCylindersUnprovenSidemount()
 	add_gas_switch_event(&b, &b.dcs[0], 440, 1);
 	add_gas_switch_event(&b, &b.dcs[0], 2010, 0);
 
+	clear_cylinder_changes();
 	auto merged = dive::create_merged_dive(a, b, 0, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 3);
 	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
@@ -621,6 +683,8 @@ void TestMerge::testPreferDownloadedCylindersUnprovenSidemount()
 			switches.emplace_back(ev.time.seconds, ev.gas.index);
 	}
 	QCOMPARE(switches, (std::vector<std::pair<int, int>> { { 10, 2 }, { 440, 1 }, { 2010, 2 } }));
+	// Nothing changed for the diver, so the dive isn't listed
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 0);
 }
 
 // AI-generated (Claude)
@@ -651,10 +715,46 @@ void TestMerge::testPreferDownloadedCylindersPressures()
 	b.dcs[0].deviceid = 1234;
 	b.cylinders.push_back(make_cyl(500, ""));
 
+	clear_cylinder_changes();
 	auto merged = dive::create_merged_dive(a, b, 0, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 1);
 	QCOMPARE(merged->cylinders[0].start.mbar, 200000);
 	QCOMPARE(merged->cylinders[0].end.mbar, 150000);
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 0);
+
+	// A tank with a transmitter, whose start pressure the user corrected from
+	// 200 to 210 bar: the download's readings replace it, and that is listed
+	auto add_samples = [](dive &d) {
+		d.cylinders[0].sample_start.mbar = 200000;
+		d.cylinders[0].sample_end.mbar = 150000;
+		for (int i = 0; i < 2; i++) {
+			sample s;
+			s.time.seconds = i * 1800;
+			s.depth.mm = 15000;
+			s.sensor[0] = 0;
+			s.pressure[0].mbar = i ? 150000 : 200000;
+			d.dcs[0].samples.push_back(s);
+		}
+	};
+	dive c;
+	c.dcs[0].model = "Perdix 2";
+	c.dcs[0].deviceid = 1234;
+	c.cylinders.push_back(make_cyl(0, "D12"));
+	add_samples(c);
+	c.cylinders[0].start.mbar = 210000;
+	dive d;
+	d.dcs[0].model = "Perdix 2";
+	d.dcs[0].deviceid = 1234;
+	d.cylinders.push_back(make_cyl(0, ""));
+	add_samples(d);
+
+	clear_cylinder_changes();
+	auto corrected = dive::create_merged_dive(c, d, 0, true);
+	QCOMPARE(static_cast<int>(corrected->cylinders.size()), 1);
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 1);
+	const std::string &change = get_cylinder_changes()[0];
+	QVERIFY2(change.find("Before: Air D12 210→150 bar") != std::string::npos, change.c_str());
+	QVERIFY2(change.find("After: Air D12 200→150 bar") != std::string::npos, change.c_str());
 }
 
 // AI-generated (Claude)

@@ -14,6 +14,7 @@ private slots:
 	void testMergeBackwards();
 	void testReimportDoesNotReplaceUnchangedDives();
 	void testMergeWeights();
+	void testWriteCylinderChanges(); // AI-generated (Claude)
 	void testPreferDownloadedCylindersKeepsCcrOxygen();
 	void testPreferDownloadedCylindersKeepsGasChanges();
 	void testPreferDownloadedCylinders();

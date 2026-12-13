@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include "dive.h"
+#include "cylinderchanges.h"
 #include "gettext.h"
 #include "subsurface-string.h"
 #include "libdivecomputer.h"
@@ -27,6 +28,7 @@
 #include "pref.h"
 #include "range.h"
 #include "sample.h"
+#include "subsurface-time.h"
 #include "tag.h"
 #include "tanksensormapping.h"
 #include "tankgasguess.h"
@@ -2064,6 +2066,147 @@ static std::vector<bool> tanks_breathed_on_own_gasmix(const struct dive &d)
 
 // AI-generated (Claude)
 /**
+ * @brief cylinder_use_name gives the translated name of a cylinder's use, e.g.
+ * "diluent", for the list of cylinder changes
+ * @param cyl The cylinder.
+ * @return The name, or an empty string if the use is unknown.
+ */
+static std::string cylinder_use_name(const cylinder_t &cyl)
+{
+	if (cyl.cylinder_use < 0 || cyl.cylinder_use >= NUM_GAS_USE)
+		return std::string();
+	return translate("gettextFromC", cylinderuse_text[cyl.cylinder_use]);
+}
+
+// AI-generated (Claude)
+/**
+ * @brief describe_cylinder gives a short text for a cylinder, for the list of
+ * cylinder changes, e.g. "EAN32 AL80", "Air 12.2 l" or "Air AL80 (diluent)"
+ * @param cyl The cylinder.
+ * @return The gas mix, the description or else the size, and the use unless the
+ * cylinder is an open circuit one.
+ */
+static std::string describe_cylinder(const cylinder_t &cyl)
+{
+	std::string s = cyl.gasmix.name();
+	if (!cyl.type.description.empty())
+		s += " " + cyl.type.description;
+	else if (cyl.type.size.mliter)
+		s += format_string_std(" %.1f l", cyl.type.size.mliter / 1000.0);
+	else
+		s += format_string_std(" (%s)", translate("gettextFromC", "no size"));
+	if (cyl.cylinder_use != OC_GAS && !cylinder_use_name(cyl).empty())
+		s += format_string_std(" (%s)", cylinder_use_name(cyl).c_str());
+	return s;
+}
+
+// AI-generated (Claude)
+/**
+ * @brief cylinder_pressures gives the start and end pressures of a cylinder, as
+ * the equipment tab shows them: the ones entered, or else the readings
+ * @param cyl The cylinder.
+ * @return The start and end pressures, 0 if there is none.
+ */
+static std::pair<int, int> cylinder_pressures(const cylinder_t &cyl)
+{
+	return { cyl.start.mbar ? cyl.start.mbar : cyl.sample_start.mbar,
+		 cyl.end.mbar ? cyl.end.mbar : cyl.sample_end.mbar };
+}
+
+// AI-generated (Claude)
+/**
+ * @brief describe_pressures gives a short text for the start and end pressures
+ * of a cylinder, for the list of cylinder changes, e.g. "200→150 bar"
+ * @param cyl The cylinder.
+ * @return The pressures in the user's unit, "-" for one that is missing, or an
+ * empty string if there are none.
+ */
+static std::string describe_pressures(const cylinder_t &cyl)
+{
+	auto [start, end] = cylinder_pressures(cyl);
+	if (!start && !end)
+		return std::string();
+	const char *unit;
+	int start_value = get_pressure_units(start, &unit);
+	int end_value = get_pressure_units(end, &unit);
+	std::string start_text = start ? std::to_string(start_value) : std::string("-");
+	std::string end_text = end ? std::to_string(end_value) : std::string("-");
+	return format_string_std("%s→%s %s", start_text.c_str(), end_text.c_str(), unit);
+}
+
+// AI-generated (Claude)
+/**
+ * @brief record_cylinder_changes adds the changes that merging the cylinders with
+ * "prefer downloaded" made to a dive to the list of cylinder changes, if any, see
+ * add_cylinder_change(). If the start or end pressure of a tank changed, e.g. as
+ * the download's readings replace one entered by hand, the list shows the
+ * pressures of all cylinders of the dive.
+ * @param res The merged dive.
+ * @param a The existing dive.
+ * @param mapping_a For each cylinder of a, the cylinder of res that took its type,
+ * or else its index in res, or -1 if dropped.
+ */
+static void record_cylinder_changes(const struct dive &res, const struct dive &a, const int mapping_a[])
+{
+	bool changed = res.cylinders.size() != a.cylinders.size();
+	for (size_t i = 0; !changed && i < a.cylinders.size(); i++) {
+		const cylinder_t &o = a.cylinders[i];
+		const cylinder_t &n = res.cylinders[i];
+		changed = mapping_a[i] != static_cast<int>(i) || !same_gasmix(o.gasmix, n.gasmix) ||
+			  o.cylinder_use != n.cylinder_use || o.type.size.mliter != n.type.size.mliter ||
+			  o.type.description != n.type.description;
+	}
+	// The start or end pressure of a tank, where it went, e.g. a start pressure
+	// entered by hand that the download's readings replace. Then the list shows
+	// the pressures of all cylinders.
+	bool pressures_changed = false;
+	for (size_t i = 0; i < a.cylinders.size(); i++) {
+		if (mapping_a[i] >= 0 && cylinder_pressures(a.cylinders[i]) != cylinder_pressures(res.cylinders[mapping_a[i]]))
+			pressures_changed = true;
+	}
+	if (!changed && !pressures_changed)
+		return;
+	auto describe = [pressures_changed](const cylinder_t &cyl) {
+		std::string s = describe_cylinder(cyl);
+		std::string pressures = describe_pressures(cyl);
+		if (pressures_changed && !pressures.empty())
+			s += " " + pressures;
+		return s;
+	};
+
+	std::string before, after;
+	for (size_t i = 0; i < a.cylinders.size(); i++) {
+		const cylinder_t &cyl = a.cylinders[i];
+		if (!before.empty())
+			before += ", ";
+		before += describe(cyl);
+		if (mapping_a[i] < 0) {
+			before += format_string_std(" (%s)", translate("gettextFromC", "removed"));
+			continue;
+		}
+		// Where the tank went: its new gas mix, and its new use if that changed
+		const cylinder_t &now = res.cylinders[mapping_a[i]];
+		std::string now_text = now.gasmix.name();
+		if (cyl.cylinder_use != now.cylinder_use)
+			now_text += " " + cylinder_use_name(now);
+		if (!same_gasmix(cyl.gasmix, now.gasmix) || cyl.cylinder_use != now.cylinder_use)
+			before += format_string_std(" (%s %s)", translate("gettextFromC", "now"), now_text.c_str());
+	}
+	for (const cylinder_t &cyl: res.cylinders) {
+		if (!after.empty())
+			after += ", ";
+		after += describe(cyl);
+	}
+	std::string number = a.number ? format_string_std("#%d, ", a.number) : std::string();
+	add_cylinder_change(format_string_std("%s %s%s\n  %s: %s\n  %s: %s\n",
+					      translate("gettextFromC", "Dive"), number.c_str(),
+					      format_datetime(a.when).c_str(),
+					      translate("gettextFromC", "Before"), before.empty() ? "-" : before.c_str(),
+					      translate("gettextFromC", "After"), after.c_str()));
+}
+
+// AI-generated (Claude)
+/**
  * @brief keep_unproven_tank_gasmixes gives a downloaded tank the gas mix that the
  * existing dive has for it, if the download's gas mix for it isn't proven
  * When the dive computer doesn't link a tank to a gas mix, the download may give
@@ -2177,7 +2320,8 @@ static void keep_unproven_tank_gasmixes(struct dive &b, const struct dive &a)
  * computer was to that gas mix, and a CCR needs its oxygen cylinder. So the existing cylinder is also kept if one
  * of them refers to it, as if it had no match.
  * If the download has no cylinder information at all, the regular merge is used,
- * so that hand-entered cylinders are not lost.
+ * so that hand-entered cylinders are not lost. Changes to the existing cylinders are
+ * added to the list of cylinder changes, see record_cylinder_changes().
  * @param res The merged dive, whose cylinders are set.
  * @param a The existing dive.
  * @param b The downloaded dive.
@@ -2309,6 +2453,13 @@ static void merge_cylinders_prefer_downloaded(struct dive &res, const struct div
 		matched.push_back(true);
 	}
 
+	// In the list, a cylinder is where its type went, if it went anywhere.
+	std::vector<int> moved_to(mapping_a, mapping_a + a.cylinders.size());
+	for (size_t i = 0; i < a.cylinders.size(); i++) {
+		if (type_taken_by[i] >= 0)
+			moved_to[i] = type_taken_by[i];
+	}
+	record_cylinder_changes(res, a, moved_to.data());
 }
 
 static void merge_equipment(struct dive &res, const struct dive &a, const struct dive &b)
