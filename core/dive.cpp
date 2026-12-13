@@ -1859,6 +1859,132 @@ static void merge_cylinders(struct dive &res, const struct dive &a, const struct
 	}
 }
 
+static int might_be_same_device(const struct divecomputer &a, const struct divecomputer &b);
+
+// AI-generated (Claude)
+/*
+ * Is cylinder "idx" referenced by the dive computer "dc", either through a
+ * gas change event, through pressure sensor data or, for a CCR, as its oxygen
+ * cylinder, which it uses without a gas change (as dive::is_cylinder_used())?
+ */
+static bool dc_references_cylinder(const struct dive &d, const struct divecomputer &dc, int idx)
+{
+	if (d.has_gaschange_event(&dc, idx))
+		return true;
+	if (dc.divemode == CCR && idx == get_cylinder_idx_by_use(d, OXYGEN))
+		return true;
+	if (std::any_of(dc.tank_sensor_mappings.begin(), dc.tank_sensor_mappings.end(),
+			[idx](const tank_sensor_mapping &m)
+			{ return m.sensor_id != NO_SENSOR && m.cylinder_index == static_cast<unsigned int>(idx); }))
+		return true;
+	// Without explicit mappings, the sample sensor is the cylinder index.
+	if (!dc.tank_sensor_mappings.empty())
+		return false;
+	return std::any_of(dc.samples.begin(), dc.samples.end(),
+			   [idx](const sample &s) {
+				for (int j = 0; j < MAX_SENSORS; j++) {
+					if (s.sensor[j] == idx && s.pressure[j].mbar)
+						return true;
+				}
+				return false;
+			   });
+}
+
+// AI-generated (Claude)
+/*
+ * Merge the cylinders of an existing dive 'a' with those of a re-downloaded
+ * dive 'b', when the user asked to prefer the downloaded data.
+ *
+ * The downloaded dive's cylinders form the base, so that the gas list,
+ * cylinder order and sensor assignment come from the new download. Each
+ * existing cylinder is matched to a downloaded one by gas mix and use; on a
+ * match, the cylinder type entered by the user (size, working pressure,
+ * description) is carried over, and so are start and end pressures entered by
+ * hand, if the download has no readings and no pressures for the tank, e.g. for
+ * a stage without a transmitter. An existing cylinder without a match is
+ * kept only if a dive computer that will survive the merge (i.e. not the
+ * one being replaced by the download) still refers to it. Everything else
+ * is assumed to be left over from an earlier import and is dropped.
+ *
+ * If the download has no cylinder information at all, fall back to the
+ * regular merge, so that hand-entered cylinders are not lost.
+ */
+static void merge_cylinders_prefer_downloaded(struct dive &res, const struct dive &a, const struct dive &b,
+					      int mapping_a[], int mapping_b[])
+{
+	std::vector<size_t> used_b;
+	for (size_t i = 0; i < b.cylinders.size(); i++) {
+		if (cylinder_in_use(&b, static_cast<int>(i)))
+			used_b.push_back(i);
+	}
+	if (used_b.empty() || b.dcs.empty()) {
+		merge_cylinders(res, a, b, mapping_a, mapping_b);
+		return;
+	}
+
+	res.cylinders.clear();
+	std::fill(mapping_a, mapping_a + a.cylinders.size(), -1);
+	std::fill(mapping_b, mapping_b + b.cylinders.size(), -1);
+
+	for (size_t i: used_b) {
+		mapping_b[i] = static_cast<int>(res.cylinders.size());
+		res.cylinders.push_back(b.cylinders[i]);
+	}
+	std::vector<bool> matched(res.cylinders.size(), false);
+
+	for (size_t i = 0; i < a.cylinders.size(); i++) {
+		int idx = static_cast<int>(i);
+		if (!cylinder_in_use(&a, idx))
+			continue;
+		const cylinder_t &old_cyl = a.cylinders[i];
+
+		// Match on gas and use only; manual pressures from an earlier
+		// (possibly wrong) import should not prevent a match.
+		int j = -1;
+		for (size_t k = 0; k < res.cylinders.size(); k++) {
+			if (matched[k])
+				continue;
+			if (!same_gasmix(old_cyl.gasmix, res.cylinders[k].gasmix) ||
+			    old_cyl.cylinder_use != res.cylinders[k].cylinder_use)
+				continue;
+			j = static_cast<int>(k);
+			break;
+		}
+
+		if (j >= 0) {
+			cylinder_t &target = res.cylinders[j];
+			if (old_cyl.type.size.mliter)
+				target.type.size = old_cyl.type.size;
+			if (old_cyl.type.workingpressure.mbar)
+				target.type.workingpressure = old_cyl.type.workingpressure;
+			if (!old_cyl.type.description.empty())
+				target.type.description = old_cyl.type.description;
+			// Pressures entered by hand, e.g. for a stage without a
+			// transmitter, stay if the download has none for the tank.
+			if (!target.sample_start.mbar && !target.sample_end.mbar && !target.start.mbar && !target.end.mbar) {
+				target.start = old_cyl.start;
+				target.end = old_cyl.end;
+			}
+			matched[j] = true;
+			mapping_a[i] = j;
+			continue;
+		}
+
+		// Unmatched: keep only if a dive computer other than the
+		// replaced one still refers to this cylinder.
+		bool referenced = std::any_of(a.dcs.begin(), a.dcs.end(),
+					      [&](const divecomputer &dc) {
+						return !might_be_same_device(b.dcs[0], dc) &&
+						       dc_references_cylinder(a, dc, idx);
+					      });
+		if (!referenced)
+			continue;
+		mapping_a[i] = static_cast<int>(res.cylinders.size());
+		res.cylinders.push_back(old_cyl);
+		matched.push_back(true);
+	}
+}
+
 static void merge_equipment(struct dive &res, const struct dive &a, const struct dive &b)
 {
 	/* Produce the multiset union of the two weightsystem lists:
@@ -2365,7 +2491,10 @@ std::unique_ptr<dive> dive::create_merged_dive(const struct dive &a, const struc
 	 * that there is at leatst one entry in the cylinder map for that dive */
 	auto cylinders_map_a = std::make_unique<int[]>(std::max(size_t(1), a.cylinders.size()));
 	auto cylinders_map_b = std::make_unique<int[]>(std::max(size_t(1), b.cylinders.size()));
-	merge_cylinders(*res, a, b, cylinders_map_a.get(), cylinders_map_b.get());
+	if (prefer_downloaded)
+		merge_cylinders_prefer_downloaded(*res, a, b, cylinders_map_a.get(), cylinders_map_b.get());
+	else
+		merge_cylinders(*res, a, b, cylinders_map_a.get(), cylinders_map_b.get());
 	merge_equipment(*res, a, b);
 	merge_temperatures(*res, a, b);
 	if (prefer_downloaded) {
