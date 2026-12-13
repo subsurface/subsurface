@@ -16,7 +16,9 @@ private slots:
 	void testMergeWeights();
 	void testPreferDownloadedCylindersKeepsCcrOxygen();
 	void testPreferDownloadedCylinders();
+	void testPreferDownloadedCylindersByTank();
 	void testPreferDownloadedCylindersPressures(); // AI-generated (Claude)
+	void testPreferDownloadedCylindersClosestReadings(); // AI-generated (Claude)
 };
 
 #endif

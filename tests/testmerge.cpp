@@ -5,9 +5,11 @@
 #include "core/divelog.h"
 #include "core/divesite.h"
 #include "core/equipment.h"
+#include "core/tanksensormapping.h"
 #include "core/file.h"
 #include "core/trip.h"
 #include "core/pref.h"
+#include "core/sample.h"
 #include <QTextStream>
 
 void TestMerge::initTestCase()
@@ -273,7 +275,6 @@ void TestMerge::testPreferDownloadedCylinders()
 	QCOMPARE(merged->cylinders[1].gasmix.o2.permille, 320);
 	QCOMPARE(merged->cylinders[1].type.description, std::string());
 	QCOMPARE(static_cast<int>(merged->dcs.size()), 1);
-
 	// Without "prefer downloaded", the old cylinders are all kept.
 	auto kept = dive::create_merged_dive(a, b, 0, false);
 	QCOMPARE(static_cast<int>(kept->cylinders.size()), 4);
@@ -284,6 +285,100 @@ void TestMerge::testPreferDownloadedCylinders()
 	c.dcs[0].deviceid = 1234;
 	auto fallback = dive::create_merged_dive(a, c, 0, true);
 	QCOMPARE(static_cast<int>(fallback->cylinders.size()), 3);
+}
+
+// AI-generated (Claude)
+/**
+ * @brief testPreferDownloadedCylindersByTank checks that a re-download with
+ * "prefer downloaded" carries a cylinder's type over to the cylinder with the same
+ * tank readings, even if the gas mix differs, and to a gas mix within 1%
+ */
+void TestMerge::testPreferDownloadedCylindersByTank()
+{
+	auto make_cyl = [](int o2_permille, const char *description, int size_ml) {
+		cylinder_t cyl;
+		cyl.gasmix.o2.permille = o2_permille;
+		cyl.type.description = description;
+		cyl.type.size.mliter = size_ml;
+		return cyl;
+	};
+	// Two samples with readings of two tanks, on sensors 0 and 1, and the
+	// readings on the cylinders, as fixing up the dive sets them
+	auto add_samples = [](dive &d, int start0, int end0, int start1, int end1) {
+		d.cylinders[0].sample_start.mbar = start0;
+		d.cylinders[0].sample_end.mbar = end0;
+		d.cylinders[1].sample_start.mbar = start1;
+		d.cylinders[1].sample_end.mbar = end1;
+		divecomputer &dc = d.dcs[0];
+		for (int i = 0; i < 2; i++) {
+			sample s;
+			s.time.seconds = i * 60;
+			s.depth.mm = 10000;
+			s.sensor[0] = 0;
+			s.pressure[0].mbar = i ? end0 : start0;
+			s.sensor[1] = 1;
+			s.pressure[1].mbar = i ? end1 : start1;
+			dc.samples.push_back(s);
+		}
+	};
+
+	// Old dive: an earlier import put the first sidemount tank on EAN50, the
+	// user entered the sizes, and oxygen as 100%.
+	dive a;
+	a.dcs[0].model = "Perdix 2";
+	a.dcs[0].deviceid = 1234;
+	a.cylinders.push_back(make_cyl(500, "D12 left", 12200));
+	a.cylinders.push_back(make_cyl(0, "D12 right", 12200));
+	a.cylinders.push_back(make_cyl(1000, "AL40", 5700));
+	add_samples(a, 210000, 90000, 213000, 116000);
+
+	// New download: both tanks on air, then EAN50 and 99% oxygen without tanks.
+	dive b;
+	b.dcs[0].model = "Perdix 2";
+	b.dcs[0].deviceid = 1234;
+	b.cylinders.push_back(make_cyl(0, "", 0));
+	b.cylinders.push_back(make_cyl(0, "", 0));
+	b.cylinders.push_back(make_cyl(500, "", 0));
+	b.cylinders.push_back(make_cyl(990, "", 0));
+	add_samples(b, 210000, 90000, 213000, 116000);
+
+	auto merged = dive::create_merged_dive(a, b, 0, true);
+	QCOMPARE(static_cast<int>(merged->cylinders.size()), 4);
+	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
+	QCOMPARE(merged->cylinders[0].type.description, std::string("D12 left"));
+	QCOMPARE(merged->cylinders[1].gasmix.o2.permille, 0);
+	QCOMPARE(merged->cylinders[1].type.description, std::string("D12 right"));
+	QCOMPARE(merged->cylinders[2].gasmix.o2.permille, 500);
+	QCOMPARE(merged->cylinders[2].type.description, std::string());
+	QCOMPARE(merged->cylinders[3].gasmix.o2.permille, 990);
+	QCOMPARE(merged->cylinders[3].type.description, std::string("AL40"));
+	QCOMPARE(merged->cylinders[3].type.size.mliter, 5700);
+
+	// The tank sensor mappings say which cylinder each transmitter is on. In
+	// this old dive, the user put the first transmitter on the second
+	// cylinder and the second on the first, so each type goes to the
+	// downloaded cylinder of its transmitter, not of its position.
+	dive swapped;
+	swapped.dcs[0].model = "Perdix 2";
+	swapped.dcs[0].deviceid = 1234;
+	swapped.cylinders.push_back(make_cyl(0, "D12 on T2", 12200));
+	swapped.cylinders.push_back(make_cyl(0, "AL80 on T1", 11100));
+	add_samples(swapped, 210000, 90000, 213000, 116000);
+	swapped.dcs[0].tank_sensor_mappings = { { 0, 1 }, { 1, 0 } };
+
+	dive two_tanks;
+	two_tanks.dcs[0].model = "Perdix 2";
+	two_tanks.dcs[0].deviceid = 1234;
+	two_tanks.cylinders.push_back(make_cyl(0, "", 0));
+	two_tanks.cylinders.push_back(make_cyl(0, "", 0));
+	add_samples(two_tanks, 210000, 90000, 213000, 116000);
+
+	merged = dive::create_merged_dive(swapped, two_tanks, 0, true);
+	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
+	QCOMPARE(merged->cylinders[0].type.description, std::string("AL80 on T1"));
+	QCOMPARE(merged->cylinders[0].type.size.mliter, 11100);
+	QCOMPARE(merged->cylinders[1].type.description, std::string("D12 on T2"));
+	QCOMPARE(merged->cylinders[1].type.size.mliter, 12200);
 }
 
 // AI-generated (Claude)
@@ -318,6 +413,56 @@ void TestMerge::testPreferDownloadedCylindersPressures()
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 1);
 	QCOMPARE(merged->cylinders[0].start.mbar, 200000);
 	QCOMPARE(merged->cylinders[0].end.mbar, 150000);
+}
+
+// AI-generated (Claude)
+/**
+ * @brief testPreferDownloadedCylindersClosestReadings checks that a cylinder's
+ * type goes to the downloaded cylinder with the closest readings, if two
+ * transmitters' readings are within 1 bar of each other
+ */
+void TestMerge::testPreferDownloadedCylindersClosestReadings()
+{
+	auto make_cyl = [](const char *description) {
+		cylinder_t cyl;
+		cyl.type.description = description;
+		cyl.type.size.mliter = 12200;
+		return cyl;
+	};
+	// Readings on sensor 0 for the first cylinder, and on sensor 1 for the second
+	auto add_samples = [](dive &d, int start0, int start1) {
+		for (int i = 0; i < 2; i++) {
+			sample s;
+			s.time.seconds = i * 1800;
+			s.depth.mm = 15000;
+			s.sensor[0] = 0;
+			s.pressure[0].mbar = start0 - i * 50000;
+			s.sensor[1] = 1;
+			s.pressure[1].mbar = start1 - i * 50000;
+			d.dcs[0].samples.push_back(s);
+		}
+	};
+
+	// T2 (201 -> 151 bar) is the first cylinder of the old dive, T1 (200 -> 150
+	// bar) the first of the download
+	dive a;
+	a.dcs[0].model = "Perdix 2";
+	a.dcs[0].deviceid = 1234;
+	a.cylinders.push_back(make_cyl("T2 tank"));
+	a.cylinders.push_back(make_cyl("T1 tank"));
+	add_samples(a, 201000, 200000);
+
+	dive b;
+	b.dcs[0].model = "Perdix 2";
+	b.dcs[0].deviceid = 1234;
+	b.cylinders.push_back(make_cyl(""));
+	b.cylinders.push_back(make_cyl(""));
+	add_samples(b, 200000, 201000);
+
+	auto merged = dive::create_merged_dive(a, b, 0, true);
+	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
+	QCOMPARE(merged->cylinders[0].type.description, std::string("T1 tank"));
+	QCOMPARE(merged->cylinders[1].type.description, std::string("T2 tank"));
 }
 
 QTEST_GUILESS_MAIN(TestMerge)
