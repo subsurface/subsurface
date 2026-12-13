@@ -21,6 +21,7 @@ private slots:
 	void testPreferDownloadedCylindersByTank();
 	void testPreferDownloadedCylindersTankWithoutEvidence();
 	void testPreferDownloadedCylindersUnprovenSidemount(); // AI-generated (Claude)
+	void testPreferDownloadedCylindersImportFlag();
 	void testPreferDownloadedCylindersPressures(); // AI-generated (Claude)
 	void testPreferDownloadedCylindersClosestReadings(); // AI-generated (Claude)
 	void testPreferDownloadedCylindersSidemountPair(); // AI-generated (Claude)

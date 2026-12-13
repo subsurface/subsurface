@@ -142,7 +142,8 @@ struct dive {
 	location_t get_gps_location() const;
 
 	/* Don't call directly, use dive_table::merge_dives()! */
-	static std::unique_ptr<dive> create_merged_dive(const struct dive &a, const struct dive &b, int offset, bool prefer_downloaded);
+	static std::unique_ptr<dive> create_merged_dive(const struct dive &a, const struct dive &b, int offset, bool prefer_downloaded,
+							bool prefer_downloaded_cylinders = false);
 };
 
 /* For the top-level list: an entry is either a dive or a trip */

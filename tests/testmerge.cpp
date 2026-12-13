@@ -235,7 +235,7 @@ void TestMerge::testPreferDownloadedCylindersKeepsCcrOxygen()
 	b.dcs[0].when = 1700000060;
 	b.cylinders.push_back(make_cyl(32, "", 0, OC_GAS));
 
-	auto merged = dive::create_merged_dive(a, b, 0, true);
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
 	QCOMPARE(static_cast<int>(merged->dcs.size()), 2);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
 	QCOMPARE(merged->cylinders[0].type.description, std::string("AL80"));
@@ -297,7 +297,7 @@ void TestMerge::testPreferDownloadedCylindersKeepsGasChanges()
 	// The tank keeps its type and is on air now, and the other dive computer
 	// still switches to EAN50, on the existing cylinder.
 	clear_cylinder_changes();
-	auto merged = dive::create_merged_dive(a, b, 0, true);
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
 	QCOMPARE(static_cast<int>(merged->dcs.size()), 2);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
 	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
@@ -339,7 +339,7 @@ void TestMerge::testPreferDownloadedCylindersKeepsGasChanges()
 	oc_download.cylinders.push_back(make_cyl(99, "", 0));
 	add_samples(oc_download, oc_download.dcs[0], 200000, 150000);
 
-	auto ccr_merged = dive::create_merged_dive(ccr_dive, oc_download, 0, true);
+	auto ccr_merged = dive::create_merged_dive(ccr_dive, oc_download, 0, true, true);
 	QCOMPARE(static_cast<int>(ccr_merged->cylinders.size()), 2);
 	QCOMPARE(ccr_merged->cylinders[0].cylinder_use, OC_GAS);
 	QCOMPARE(ccr_merged->cylinders[0].type.description, std::string("O2 3l"));
@@ -381,7 +381,7 @@ void TestMerge::testPreferDownloadedCylinders()
 	b.cylinders.push_back(make_cyl(32, "", 0));
 
 	clear_cylinder_changes();
-	auto merged = dive::create_merged_dive(a, b, 0, true);
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
 	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 320);
 	QCOMPARE(merged->cylinders[0].type.description, std::string("AL80"));
@@ -397,7 +397,7 @@ void TestMerge::testPreferDownloadedCylinders()
 	// Merging the same cylinders again changes nothing, and lists nothing
 	clear_cylinder_changes();
 	dive same = *merged;
-	auto unchanged = dive::create_merged_dive(same, b, 0, true);
+	auto unchanged = dive::create_merged_dive(same, b, 0, true, true);
 	QCOMPARE(static_cast<int>(unchanged->cylinders.size()), 2);
 	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 0);
 
@@ -410,8 +410,29 @@ void TestMerge::testPreferDownloadedCylinders()
 	dive c;
 	c.dcs[0].model = "Perdix AI";
 	c.dcs[0].deviceid = 1234;
-	auto fallback = dive::create_merged_dive(a, c, 0, true);
+	auto fallback = dive::create_merged_dive(a, c, 0, true, true);
 	QCOMPARE(static_cast<int>(fallback->cylinders.size()), 3);
+
+	// Oxygen entered as 100% and downloaded as 99% keeps its type, and as it
+	// is "Oxygen" either way, the dive isn't listed.
+	dive o2_old, o2_new;
+	o2_old.dcs[0] = a.dcs[0];
+	o2_new.dcs[0] = b.dcs[0];
+	o2_old.cylinders.push_back(make_cyl(100, "S40", 5700));
+	o2_new.cylinders.push_back(make_cyl(99, "", 0));
+	clear_cylinder_changes();
+	auto o2 = dive::create_merged_dive(o2_old, o2_new, 0, true, true);
+	QCOMPARE(static_cast<int>(o2->cylinders.size()), 1);
+	QCOMPARE(o2->cylinders[0].gasmix.o2.permille, 990);
+	QCOMPARE(o2->cylinders[0].type.description, std::string("S40"));
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 0);
+
+	// Without taking the downloaded cylinders, "prefer downloaded" merges them
+	// as it always did: all of them are kept, and nothing is listed.
+	clear_cylinder_changes();
+	auto old_way = dive::create_merged_dive(a, b, 0, true, false);
+	QCOMPARE(static_cast<int>(old_way->cylinders.size()), 4);
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 0);
 }
 
 // AI-generated (Claude)
@@ -469,7 +490,7 @@ void TestMerge::testPreferDownloadedCylindersByTank()
 	b.cylinders.push_back(make_cyl(990, "", 0));
 	add_samples(b, 210000, 90000, 213000, 116000);
 
-	auto merged = dive::create_merged_dive(a, b, 0, true);
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 4);
 	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
 	QCOMPARE(merged->cylinders[0].type.description, std::string("D12 left"));
@@ -500,7 +521,7 @@ void TestMerge::testPreferDownloadedCylindersByTank()
 	two_tanks.cylinders.push_back(make_cyl(0, "", 0));
 	add_samples(two_tanks, 210000, 90000, 213000, 116000);
 
-	merged = dive::create_merged_dive(swapped, two_tanks, 0, true);
+	merged = dive::create_merged_dive(swapped, two_tanks, 0, true, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
 	QCOMPARE(merged->cylinders[0].type.description, std::string("AL80 on T1"));
 	QCOMPARE(merged->cylinders[0].type.size.mliter, 11100);
@@ -592,7 +613,7 @@ void TestMerge::testPreferDownloadedCylindersTankWithoutEvidence()
 	// The tank keeps air and its type, as EAN50 isn't proven for it. EAN50 gets
 	// a cylinder of its own, which takes the stage's type, and air without a
 	// tank stays, as the download breathed it from the start.
-	auto merged = dive::create_merged_dive(a, b, 0, true);
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 3);
 	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
 	QCOMPARE(merged->cylinders[0].type.description, std::string("D12"));
@@ -665,7 +686,7 @@ void TestMerge::testPreferDownloadedCylindersUnprovenSidemount()
 	add_gas_switch_event(&b, &b.dcs[0], 2010, 0);
 
 	clear_cylinder_changes();
-	auto merged = dive::create_merged_dive(a, b, 0, true);
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 3);
 	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
 	QCOMPARE(merged->cylinders[0].type.size.mliter, 12200);
@@ -684,6 +705,85 @@ void TestMerge::testPreferDownloadedCylindersUnprovenSidemount()
 	}
 	QCOMPARE(switches, (std::vector<std::pair<int, int>> { { 10, 2 }, { 440, 1 }, { 2010, 2 } }));
 	// Nothing changed for the diver, so the dive isn't listed
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 0);
+}
+
+
+// AI-generated (Claude)
+/**
+ * @brief testPreferDownloadedCylindersImportFlag checks that downloading a dive
+ * again only takes its cylinders with import_flags::prefer_imported_cylinders,
+ * and otherwise merges them as before
+ */
+void TestMerge::testPreferDownloadedCylindersImportFlag()
+{
+	auto make_dive = [](std::vector<int> o2_percents) {
+		auto d = std::make_unique<dive>();
+		d->when = d->dcs[0].when = 1700000000;
+		d->duration = d->dcs[0].duration = duration_t{ .seconds = 3600 };
+		d->maxdepth = d->dcs[0].maxdepth = depth_t{ .mm = 30000 };
+		d->dcs[0].model = "Perdix AI";
+		d->dcs[0].deviceid = 1234;
+		for (int o2: o2_percents) {
+			cylinder_t cyl;
+			cyl.gasmix.o2.permille = o2 * 10;
+			d->cylinders.push_back(cyl);
+		}
+		return d;
+	};
+	struct divelog log;
+	log.dives.put(make_dive({ 21, 50 }));
+	divelog.add_imported_dives(log, import_flags::merge_all_trips);
+	QCOMPARE(static_cast<int>(divelog.dives.size()), 1);
+
+	// "Always prefer downloaded dives" on its own keeps the existing cylinders too.
+	log.dives.put(make_dive({ 32 }));
+	auto result = divelog.process_imported_dives(log, import_flags::is_downloaded | import_flags::prefer_imported);
+	QCOMPARE(static_cast<int>(result.dives_to_add.size()), 1);
+	QCOMPARE(static_cast<int>(result.dives_to_add[0]->cylinders.size()), 3);
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 0);
+
+	// With the cylinders of the download, only the downloaded one is left, and the change is listed.
+	log.dives.put(make_dive({ 32 }));
+	result = divelog.process_imported_dives(log, import_flags::is_downloaded | import_flags::prefer_imported |
+						     import_flags::prefer_imported_cylinders);
+	QCOMPARE(static_cast<int>(result.dives_to_add.size()), 1);
+	QCOMPARE(static_cast<int>(result.dives_to_add[0]->cylinders.size()), 1);
+	QCOMPARE(result.dives_to_add[0]->cylinders[0].gasmix.o2.permille, 320);
+	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 1);
+
+	// The flag does nothing without prefer_imported.
+	log.dives.put(make_dive({ 32 }));
+	result = divelog.process_imported_dives(log, import_flags::is_downloaded | import_flags::prefer_imported_cylinders);
+	QCOMPARE(static_cast<int>(result.dives_to_add.size()), 1);
+	QCOMPARE(static_cast<int>(result.dives_to_add[0]->cylinders.size()), 3);
+
+	// A download merged into a plan doesn't take the cylinders of the plan
+	// for those of the download: the cylinders are merged.
+	auto same_time = [](dive &d) {
+		d.when = d.dcs[0].when = 1700000000;
+		d.duration = d.dcs[0].duration = duration_t{ .seconds = 3600 };
+		d.maxdepth = d.dcs[0].maxdepth = depth_t{ .mm = 30000 };
+	};
+	dive plan;
+	same_time(plan);
+	make_planner_dc(&plan.dcs[0]);
+	cylinder_t planned;
+	planned.gasmix.o2.permille = 320;
+	planned.type.description = "AL80";
+	plan.cylinders.push_back(planned);
+	dive download;
+	same_time(download);
+	download.dcs[0].model = "Perdix AI";
+	download.dcs[0].deviceid = 1234;
+	cylinder_t back_gas;
+	back_gas.type.description = "D12";
+	download.cylinders.push_back(back_gas);
+	download.cylinders.push_back(planned);
+	clear_cylinder_changes();
+	auto merged = divelog.dives.try_to_merge(plan, download, true, true);
+	QVERIFY(merged);
+	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
 	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 0);
 }
 
@@ -716,7 +816,7 @@ void TestMerge::testPreferDownloadedCylindersPressures()
 	b.cylinders.push_back(make_cyl(500, ""));
 
 	clear_cylinder_changes();
-	auto merged = dive::create_merged_dive(a, b, 0, true);
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 1);
 	QCOMPARE(merged->cylinders[0].start.mbar, 200000);
 	QCOMPARE(merged->cylinders[0].end.mbar, 150000);
@@ -749,7 +849,7 @@ void TestMerge::testPreferDownloadedCylindersPressures()
 	add_samples(d);
 
 	clear_cylinder_changes();
-	auto corrected = dive::create_merged_dive(c, d, 0, true);
+	auto corrected = dive::create_merged_dive(c, d, 0, true, true);
 	QCOMPARE(static_cast<int>(corrected->cylinders.size()), 1);
 	QCOMPARE(static_cast<int>(get_cylinder_changes().size()), 1);
 	const std::string &change = get_cylinder_changes()[0];
@@ -801,7 +901,7 @@ void TestMerge::testPreferDownloadedCylindersClosestReadings()
 	b.cylinders.push_back(make_cyl(""));
 	add_samples(b, 200000, 201000);
 
-	auto merged = dive::create_merged_dive(a, b, 0, true);
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
 	QCOMPARE(merged->cylinders[0].type.description, std::string("T1 tank"));
 	QCOMPARE(merged->cylinders[1].type.description, std::string("T2 tank"));
@@ -850,7 +950,7 @@ void TestMerge::testPreferDownloadedCylindersSidemountPair()
 	b.cylinders.push_back(make_cyl(0, ""));
 	add_samples(b);
 
-	auto merged = dive::create_merged_dive(a, b, 0, true);
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
 	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
 	QCOMPARE(merged->cylinders[0].type.description, std::string("D12 left"));

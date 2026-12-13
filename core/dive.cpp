@@ -2152,7 +2152,9 @@ static void record_cylinder_changes(const struct dive &res, const struct dive &a
 	for (size_t i = 0; !changed && i < a.cylinders.size(); i++) {
 		const cylinder_t &o = a.cylinders[i];
 		const cylinder_t &n = res.cylinders[i];
-		changed = mapping_a[i] != static_cast<int>(i) || !same_gasmix(o.gasmix, n.gasmix) ||
+		// Gas mixes are compared by name, as that is what the list shows: e.g. oxygen
+		// entered as 100% and downloaded as 99% is "Oxygen" either way.
+		changed = mapping_a[i] != static_cast<int>(i) || o.gasmix.name() != n.gasmix.name() ||
 			  o.cylinder_use != n.cylinder_use || o.type.size.mliter != n.type.size.mliter ||
 			  o.type.description != n.type.description;
 	}
@@ -2189,7 +2191,7 @@ static void record_cylinder_changes(const struct dive &res, const struct dive &a
 		std::string now_text = now.gasmix.name();
 		if (cyl.cylinder_use != now.cylinder_use)
 			now_text += " " + cylinder_use_name(now);
-		if (!same_gasmix(cyl.gasmix, now.gasmix) || cyl.cylinder_use != now.cylinder_use)
+		if (cyl.gasmix.name() != now.gasmix.name() || cyl.cylinder_use != now.cylinder_use)
 			before += format_string_std(" (%s %s)", translate("gettextFromC", "now"), now_text.c_str());
 	}
 	for (const cylinder_t &cyl: res.cylinders) {
@@ -2292,7 +2294,8 @@ static void keep_unproven_tank_gasmixes(struct dive &b, const struct dive &a)
 /**
  * @brief merge_cylinders_prefer_downloaded merges the cylinders of an existing
  * dive with those of a re-download of it, when the user asked to prefer the
- * downloaded data
+ * downloaded data and to take the cylinders from it, see create_merged_dive():
+ * otherwise merge_cylinders() is used
  * The downloaded dive's cylinders form the base, so that the gas list, cylinder
  * order and sensor assignment come from the new download. Each existing cylinder
  * is matched to a downloaded one, and the cylinder type entered by the user
@@ -2934,7 +2937,20 @@ bool dive::is_logged() const
 	return has_dc_type(*this, false);
 }
 
-std::unique_ptr<dive> dive::create_merged_dive(const struct dive &a, const struct dive &b, int offset, bool prefer_downloaded)
+// AI-generated (Claude)
+/**
+ * @brief create_merged_dive merges two dives into a new one
+ * @param a The first dive, e.g. the existing one when dives are downloaded again.
+ * @param b The second dive, e.g. the downloaded one.
+ * @param offset The time between the start of a and of b, in seconds.
+ * @param prefer_downloaded If true, the data of b takes priority.
+ * @param prefer_downloaded_cylinders If true, together with prefer_downloaded,
+ * the cylinders of b are taken, see merge_cylinders_prefer_downloaded(). If
+ * false, the cylinders of both dives are merged, see merge_cylinders().
+ * @return The merged dive.
+ */
+std::unique_ptr<dive> dive::create_merged_dive(const struct dive &a, const struct dive &b, int offset, bool prefer_downloaded,
+						bool prefer_downloaded_cylinders)
 {
 	auto res = std::make_unique<dive>();
 
@@ -2971,14 +2987,14 @@ std::unique_ptr<dive> dive::create_merged_dive(const struct dive &a, const struc
 	// keep_unproven_tank_gasmixes(). That changes a copy of the download, which
 	// the cylinders and the dive computers are then taken from.
 	std::optional<dive> b_kept;
-	if (prefer_downloaded) {
+	if (prefer_downloaded && prefer_downloaded_cylinders) {
 		b_kept.emplace(b);
 		keep_unproven_tank_gasmixes(*b_kept, a);
 	}
 	const dive &b_cyl = b_kept ? *b_kept : b;
 	auto cylinders_map_a = std::make_unique<int[]>(std::max(size_t(1), a.cylinders.size()));
 	auto cylinders_map_b = std::make_unique<int[]>(std::max(size_t(1), b_cyl.cylinders.size()));
-	if (prefer_downloaded)
+	if (prefer_downloaded && prefer_downloaded_cylinders)
 		merge_cylinders_prefer_downloaded(*res, a, b_cyl, cylinders_map_a.get(), cylinders_map_b.get());
 	else
 		merge_cylinders(*res, a, b, cylinders_map_a.get(), cylinders_map_b.get());

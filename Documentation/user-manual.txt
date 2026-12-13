@@ -374,7 +374,29 @@ of the dive computer (at least for those not charging while connected via USB).
    has been checked and, during download, dives with identical date-times exist on
    the dive computer and on the _Subsurface_
    *Dive List* panel, the dive in the _Subsurface_ divelog will be overwritten
-   by the dive record from the computer.
+   by the dive record from the computer. Its cylinders, though, are merged: the
+   downloaded cylinders are added to the ones the dive already has.
+
+ - The checkbox _Also take cylinders_, under _Always prefer downloaded dives_, replaces
+   the cylinders and gases of those dives with the ones from the dive computer instead.
+   Use it, together with _Force download of all dives_, to fix dives whose cylinders an
+   earlier download got wrong, e.g. before _Subsurface_ guessed the gas of each cylinder
+   pressure sensor (see the Equipment preferences). The cylinder sizes and descriptions
+   entered for the dives are kept: a cylinder with the same pressure readings as one the
+   dive had, i.e. from the same transmitter, keeps that cylinder's size, and so do the
+   other cylinders on the same gas, or one within 1%, e.g. oxygen entered as 100% and
+   downloaded as 99%. Start and end pressures entered by hand are kept too, for a
+   cylinder the download has no pressure readings for, e.g. a stage without a
+   transmitter. A transmitter only changes to the downloaded gas if its pressure
+   dropped while that gas was breathed, as otherwise the downloaded gas may only be the
+   one in the dive computer's order: otherwise the transmitter keeps the gas it had,
+   and the downloaded gas gets a cylinder of its own. A cylinder the download doesn't have is removed,
+   unless another dive computer of the dive refers to it. If the download has no
+   cylinders, the dive's are kept. When the download changes the cylinders of any dive,
+   _Subsurface_ lists them, as they were before and as they are now, with the tank
+   pressures if those changed, in a text file, and shows a link to it. As this also
+   replaces other changes made to the dives since they were first downloaded, back up
+   the dive log first.
 
  - The checkbox marked _Download into new trip_ ensures that, after upload, the downloaded dives
    are grouped together as a new trip(s) in the *Dive List*.
@@ -3774,10 +3796,9 @@ image::images/Pref_eqpmnt.jpg["FIGURE: Preferences: equipment",align="center"]
      for open circuit dives, when they are downloaded from a dive computer or imported from a dive computer
      log, e.g. the raw dive computer logs in a Shearwater Cloud database. Dives imported from older
      Shearwater Cloud databases, which only hold the samples rather than the raw logs, aren't guessed.
-     Checking this checkbox doesn't change the dives already in the dive log. Downloading a dive again,
-     with _Force download of all dives_ and _Always prefer downloaded dives_ checked, replaces it with one
-     whose gases are guessed where the pressures allow it, but this can also replace changes made to the
-     dive since it was first downloaded, so back up the dive log first. The guess is wrong for a sensor on
+     Checking this checkbox doesn't change the dives already in the dive log. To fix the gases of dives
+     downloaded earlier, download them again with _Also take cylinders_ checked, see the download options
+     above. The guess is wrong for a sensor on
      someone else's cylinder, e.g. a student's, so leave this unchecked if you monitor other divers'
      cylinders. It can also be wrong for a stage that is carried but never opened, if its regulator was
      charged before the dive, and for a stage that is carried open but not breathed, if it cools a lot in
