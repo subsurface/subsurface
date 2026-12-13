@@ -3762,11 +3762,13 @@ image::images/Pref_eqpmnt.jpg["FIGURE: Preferences: equipment",align="center"]
      dive computers, e.g. Shearwater ones, record the pressures of several cylinders, but not which gas each
      cylinder holds. Then _Subsurface_ matches the gases to the pressure sensors in the order the dive computer
      lists them, which is often wrong. If this checkbox is checked, _Subsurface_ instead guesses that each of
-     these sensors is on the gas that was in use while its pressure dropped: at least 20 bar, and at least
-     twice as much as on any other gas. Once a sensor is linked to a gas other than the one in the dive
-     computer's order, a sensor that can't be linked gets the deepest gas. Several sensors
+     these sensors is on the gas that was in use while its pressure dropped: at least 10 bar, and at least
+     twice as much as on any other gas. As a cylinder cools from the air to the water, what it loses on a gas
+     in the first 5 minutes of the dive only counts if it is at least 20 bar, e.g. a travel gas. Once a
+     sensor is linked to a gas other than the one in the dive computer's order, a sensor that can't be
+     linked gets the deepest gas. Several sensors
      can be on the same gas, e.g. a sidemount pair. If the dive computer marks two sensors as sidemount,
-     they count together as a pair, so that between them they must have dropped at least 20 bar, unless
+     they count together as a pair, so that between them they must have dropped at least 10 bar, unless
      either of them on its own dropped more on another gas. If it marks more than two, which of them make
      up a pair isn't known, so each counts on its own. The guess is only made
      for open circuit dives, when they are downloaded from a dive computer or imported from a dive computer
