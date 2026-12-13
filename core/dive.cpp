@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <limits.h>
 #include <memory>
+#include <optional>
 #include "dive.h"
 #include "gettext.h"
 #include "subsurface-string.h"
@@ -28,6 +29,7 @@
 #include "sample.h"
 #include "tag.h"
 #include "tanksensormapping.h"
+#include "tankgasguess.h"
 #include "trip.h"
 
 // For user visible text but still not translated
@@ -1980,6 +1982,171 @@ static bool near_gasmix(struct gasmix a, struct gasmix b)
 
 // AI-generated (Claude)
 /**
+ * @brief tanks_breathed_on_own_gasmix tells, for each cylinder of a dive, whether
+ * its pressure readings show that it was breathed on its own gas mix
+ * The gas mix a dive computer gives a tank is often just the one at the same
+ * position in its list of gas mixes, which says nothing about the tank. This
+ * applies guess_tank_gasmixes() to the first dive computer of the dive: a tank
+ * counts as breathed on its gas mix if it lost at least
+ * tank_gas_guess_minimum_use while that gas mix was in use, and at least twice
+ * what it lost on any other gas mix. The dive doesn't keep which tanks the dive
+ * computer flagged as sidemount, so if exactly two tanks with readings have the
+ * same gas mix, they count as a sidemount pair, whose losses count together, as
+ * when the dive was downloaded: if neither tank contradicts it, see
+ * guess_tank_gasmixes().
+ * The tank sensor mappings say which cylinder a pressure sensor is on, see
+ * sensor_cylinder().
+ * @param d The dive.
+ * @return For each cylinder of the dive, whether it was breathed on its gas mix.
+ */
+static std::vector<bool> tanks_breathed_on_own_gasmix(const struct dive &d)
+{
+	size_t n = d.cylinders.size();
+	std::vector<bool> res(n, false);
+	if (n == 0 || d.dcs.empty())
+		return res;
+	const divecomputer &dc = d.dcs[0];
+
+	// The distinct gas mixes, and the index of each cylinder's among them
+	std::vector<gasmix> gasmixes;
+	std::vector<int> cylinder_gasmix(n);
+	for (size_t i = 0; i < n; i++) {
+		auto it = std::find_if(gasmixes.begin(), gasmixes.end(),
+				       [&](const gasmix &g) { return same_gasmix(g, d.cylinders[i].gasmix); });
+		cylinder_gasmix[i] = static_cast<int>(it - gasmixes.begin());
+		if (it == gasmixes.end())
+			gasmixes.push_back(d.cylinders[i].gasmix);
+	}
+
+	std::vector<tank_gas_sample> samples;
+	samples.reserve(dc.samples.size());
+	gasmix_loop loop(d, dc);
+	for (const sample &s: dc.samples) {
+		tank_gas_sample ts;
+		ts.time = s.time.seconds;
+		int cyl = loop.cylinder_index_at(s.time.seconds).first;
+		ts.gasmix = cyl >= 0 && static_cast<size_t>(cyl) < n ? cylinder_gasmix[cyl] : -1;
+		ts.pressure.assign(n, 0);
+		for (int j = 0; j < MAX_SENSORS; j++) {
+			int sensor_cyl = sensor_cylinder(dc, s.sensor[j]);
+			if (sensor_cyl >= 0 && static_cast<size_t>(sensor_cyl) < n && s.pressure[j].mbar)
+				ts.pressure[sensor_cyl] = s.pressure[j].mbar;
+		}
+		samples.push_back(std::move(ts));
+	}
+
+	// The tanks with readings of each gas mix; a gas mix with exactly two is a
+	// sidemount pair, if only one gas mix has two
+	std::vector<bool> has_readings(n, false);
+	for (const tank_gas_sample &ts: samples) {
+		for (size_t i = 0; i < n; i++) {
+			if (ts.pressure[i])
+				has_readings[i] = true;
+		}
+	}
+	std::vector<int> tanks_per_gasmix(gasmixes.size(), 0);
+	for (size_t i = 0; i < n; i++) {
+		if (has_readings[i])
+			tanks_per_gasmix[cylinder_gasmix[i]]++;
+	}
+	std::vector<bool> sidemount(n, false);
+	if (std::count(tanks_per_gasmix.begin(), tanks_per_gasmix.end(), 2) == 1) {
+		int pair = static_cast<int>(std::find(tanks_per_gasmix.begin(), tanks_per_gasmix.end(), 2) - tanks_per_gasmix.begin());
+		for (size_t i = 0; i < n; i++)
+			sidemount[i] = has_readings[i] && cylinder_gasmix[i] == pair;
+	}
+
+	std::vector<int> guess = guess_tank_gasmixes(samples, sidemount, static_cast<unsigned int>(gasmixes.size()));
+	for (size_t i = 0; i < n; i++)
+		res[i] = guess[i] == cylinder_gasmix[i];
+	return res;
+}
+
+// AI-generated (Claude)
+/**
+ * @brief keep_unproven_tank_gasmixes gives a downloaded tank the gas mix that the
+ * existing dive has for it, if the download's gas mix for it isn't proven
+ * When the dive computer doesn't link a tank to a gas mix, the download may give
+ * it the gas mix at its position in the dive computer's list, see
+ * tanks_breathed_on_own_gasmix(). A tank of the download that has the readings of
+ * one of the existing dive (see same_tank_readings()), but another gas mix or use,
+ * keeps the existing gas mix and use, unless its pressure dropped while the
+ * download's gas mix was breathed. The download's gas mix then goes to a new
+ * cylinder without a tank, and its gas changes with it, so that the gas mixes
+ * breathed stay as the download has them. If the tank was the first cylinder and
+ * no gas change in the first 30 seconds says what was breathed at the start, a
+ * gas change to the new cylinder is added at the start.
+ * @param b The downloaded dive, which is changed.
+ * @param a The existing dive.
+ */
+static void keep_unproven_tank_gasmixes(struct dive &b, const struct dive &a)
+{
+	if (b.dcs.empty())
+		return;
+	auto replaced_dc = std::find_if(a.dcs.begin(), a.dcs.end(),
+					[&b](const divecomputer &dc) { return might_be_same_device(b.dcs[0], dc); });
+	if (replaced_dc == a.dcs.end())
+		return;
+
+	std::vector<bool> breathed = tanks_breathed_on_own_gasmix(b);
+	std::vector<bool> taken(a.cylinders.size(), false);
+	size_t n = b.cylinders.size();
+	for (size_t k = 0; k < n; k++) {
+		int idx = static_cast<int>(k);
+		if (breathed[k] || !cylinder_in_use(&b, idx))
+			continue;
+		std::pair<pressure_t, pressure_t> readings = sensor_pressure_range(b.dcs[0], idx);
+		if (!readings.first.mbar)
+			continue;
+		// The existing cylinder with the closest readings, e.g. of two
+		// transmitters whose readings are within 1 bar of each other
+		int match = -1;
+		int best = 0;
+		for (size_t i = 0; i < a.cylinders.size(); i++) {
+			std::pair<pressure_t, pressure_t> old_readings = sensor_pressure_range(*replaced_dc, static_cast<int>(i));
+			if (taken[i] || !cylinder_in_use(&a, static_cast<int>(i)) || !same_tank_readings(old_readings, readings))
+				continue;
+			int distance = tank_readings_distance(old_readings, readings);
+			if (match < 0 || distance < best) {
+				match = static_cast<int>(i);
+				best = distance;
+			}
+		}
+		if (match < 0)
+			continue;
+		taken[match] = true;
+		const cylinder_t &old_cyl = a.cylinders[match];
+		if (near_gasmix(old_cyl.gasmix, b.cylinders[k].gasmix) && old_cyl.cylinder_use == b.cylinders[k].cylinder_use)
+			continue;
+
+		cylinder_t gas_cyl;
+		gas_cyl.gasmix = b.cylinders[k].gasmix;
+		gas_cyl.cylinder_use = b.cylinders[k].cylinder_use;
+		// The switch depth was worked out for the gas mix, so it goes with it
+		gas_cyl.depth = b.cylinders[k].depth;
+		int gas_idx = static_cast<int>(b.cylinders.size());
+		b.cylinders.push_back(gas_cyl);
+		for (divecomputer &dc: b.dcs) {
+			bool start_known = false;
+			for (event &ev: dc.events) {
+				if (!ev.is_gaschange())
+					continue;
+				if (ev.time.seconds <= 30)
+					start_known = true;
+				if (ev.gas.index == idx)
+					ev.gas.index = gas_idx;
+			}
+			if (k == 0 && !start_known)
+				add_gas_switch_event(&b, &dc, 0, gas_idx);
+		}
+		b.cylinders[k].gasmix = old_cyl.gasmix;
+		b.cylinders[k].cylinder_use = old_cyl.cylinder_use;
+		b.cylinders[k].depth = old_cyl.depth;
+	}
+}
+
+// AI-generated (Claude)
+/**
  * @brief merge_cylinders_prefer_downloaded merges the cylinders of an existing
  * dive with those of a re-download of it, when the user asked to prefer the
  * downloaded data
@@ -1990,8 +2157,13 @@ static bool near_gasmix(struct gasmix a, struct gasmix b)
  * and end pressures entered by hand, if the download has no readings and no
  * pressures for the tank, e.g. for a stage without a transmitter. A size belongs to
  * a tank, so the first match is the cylinder with the same pressure readings, i.e.
- * the same transmitter: then the gas mix of the download wins, e.g. after an
- * earlier import put a tank on the wrong gas mix. The rest are matched by gas mix
+ * the same transmitter. If the gas mixes differ, the download's only wins if the
+ * tank's pressure dropped while it was breathed, see tanks_breathed_on_own_gasmix(),
+ * e.g. after an earlier import put a tank on the wrong gas mix. Otherwise the gas
+ * mix of the download may just be the one at the tank's position in the dive
+ * computer's list, so before this, keep_unproven_tank_gasmixes() gave the tank the
+ * existing gas mix, and the download's gas mix a cylinder of its own, and the tank
+ * is matched to the existing cylinder here. The rest are matched by gas mix
  * and use, first the same gas mix and then one within 1%, e.g. oxygen entered as
  * 100% and downloaded as 99%. If several downloaded cylinders could take an
  * existing one, the one with the closest readings is used, or else the first
@@ -1999,6 +2171,11 @@ static bool near_gasmix(struct gasmix a, struct gasmix b)
  * that will survive the merge (i.e. not the one being replaced by the download)
  * still refers to it. Everything else is assumed to be left over from an earlier
  * import and is dropped.
+ * A tank matched by its readings that is now on another gas mix or use passes on
+ * its type, but the dive computers that survive the merge keep referring to the
+ * existing cylinder, with its gas mix and use: a gas change to it on such a dive
+ * computer was to that gas mix, and a CCR needs its oxygen cylinder. So the existing cylinder is also kept if one
+ * of them refers to it, as if it had no match.
  * If the download has no cylinder information at all, the regular merge is used,
  * so that hand-entered cylinders are not lost.
  * @param res The merged dive, whose cylinders are set.
@@ -2029,12 +2206,15 @@ static void merge_cylinders_prefer_downloaded(struct dive &res, const struct div
 		res.cylinders.push_back(b.cylinders[i]);
 	}
 	std::vector<bool> matched(res.cylinders.size(), false);
+	// For each cylinder of a, the cylinder in res that took its type, or -1
+	std::vector<int> type_taken_by(a.cylinders.size(), -1);
 
 	// The readings of each cylinder, in the downloaded dive and in the dive
 	// computer of the existing dive that the download replaces
 	std::vector<std::pair<pressure_t, pressure_t>> new_readings;
 	for (size_t i: used_b)
 		new_readings.push_back(sensor_pressure_range(b.dcs[0], static_cast<int>(i)));
+	std::vector<bool> breathed_b = tanks_breathed_on_own_gasmix(b);
 	auto replaced_dc = std::find_if(a.dcs.begin(), a.dcs.end(),
 					[&b](const divecomputer &dc) { return might_be_same_device(b.dcs[0], dc); });
 
@@ -2059,7 +2239,8 @@ static void merge_cylinders_prefer_downloaded(struct dive &res, const struct div
 			if (matched[k])
 				continue;
 			const cylinder_t &cyl = res.cylinders[k];
-			bool match = pass == 0 ? same_tank_readings(old_readings, new_readings[k]) :
+			bool match = pass == 0 ? same_tank_readings(old_readings, new_readings[k]) &&
+					 (near_gasmix(old_cyl.gasmix, cyl.gasmix) || breathed_b[used_b[k]]) :
 				     old_cyl.cylinder_use == cyl.cylinder_use &&
 				     (pass == 1 ? same_gasmix(old_cyl.gasmix, cyl.gasmix) : near_gasmix(old_cyl.gasmix, cyl.gasmix));
 			if (!match)
@@ -2081,7 +2262,7 @@ static void merge_cylinders_prefer_downloaded(struct dive &res, const struct div
 	for (int pass = 0; pass < 3; pass++) {
 		for (size_t i = 0; i < a.cylinders.size(); i++) {
 			int idx = static_cast<int>(i);
-			if (mapping_a[i] >= 0 || !cylinder_in_use(&a, idx))
+			if (type_taken_by[i] >= 0 || !cylinder_in_use(&a, idx))
 				continue;
 			int j = find_match(idx, pass);
 			if (j < 0)
@@ -2101,7 +2282,12 @@ static void merge_cylinders_prefer_downloaded(struct dive &res, const struct div
 				target.end = old_cyl.end;
 			}
 			matched[j] = true;
-			mapping_a[i] = j;
+			type_taken_by[i] = j;
+			// A surviving dive computer can only use the new cylinder
+			// instead if it has the same gas mix and use, e.g. a CCR
+			// needs its oxygen cylinder.
+			if (near_gasmix(old_cyl.gasmix, target.gasmix) && old_cyl.cylinder_use == target.cylinder_use)
+				mapping_a[i] = j;
 		}
 	}
 
@@ -2629,17 +2815,27 @@ std::unique_ptr<dive> dive::create_merged_dive(const struct dive &a, const struc
 	res->tags = taglist_merge(a.tags, b.tags);
 	/* if we get dives without any gas / cylinder information in an import, make sure
 	 * that there is at leatst one entry in the cylinder map for that dive */
+	// AI-generated (Claude): when taking the downloaded cylinders, a tank whose
+	// downloaded gas mix isn't proven keeps the existing one, see
+	// keep_unproven_tank_gasmixes(). That changes a copy of the download, which
+	// the cylinders and the dive computers are then taken from.
+	std::optional<dive> b_kept;
+	if (prefer_downloaded) {
+		b_kept.emplace(b);
+		keep_unproven_tank_gasmixes(*b_kept, a);
+	}
+	const dive &b_cyl = b_kept ? *b_kept : b;
 	auto cylinders_map_a = std::make_unique<int[]>(std::max(size_t(1), a.cylinders.size()));
-	auto cylinders_map_b = std::make_unique<int[]>(std::max(size_t(1), b.cylinders.size()));
+	auto cylinders_map_b = std::make_unique<int[]>(std::max(size_t(1), b_cyl.cylinders.size()));
 	if (prefer_downloaded)
-		merge_cylinders_prefer_downloaded(*res, a, b, cylinders_map_a.get(), cylinders_map_b.get());
+		merge_cylinders_prefer_downloaded(*res, a, b_cyl, cylinders_map_a.get(), cylinders_map_b.get());
 	else
 		merge_cylinders(*res, a, b, cylinders_map_a.get(), cylinders_map_b.get());
 	merge_equipment(*res, a, b);
 	merge_temperatures(*res, a, b);
 	if (prefer_downloaded) {
 		/* If we prefer downloaded, do those first, and get rid of "might be same" computers */
-		join_dive_computers(*res, b, a, cylinders_map_b.get(), cylinders_map_a.get(), true);
+		join_dive_computers(*res, b_cyl, a, cylinders_map_b.get(), cylinders_map_a.get(), true);
 	} else if (offset && might_be_same_device(a.dcs[0], b.dcs[0])) {
 		interleave_dive_computers(*res, a, b, cylinders_map_a.get(), cylinders_map_b.get());
 	} else {

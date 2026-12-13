@@ -15,10 +15,14 @@ private slots:
 	void testReimportDoesNotReplaceUnchangedDives();
 	void testMergeWeights();
 	void testPreferDownloadedCylindersKeepsCcrOxygen();
+	void testPreferDownloadedCylindersKeepsGasChanges();
 	void testPreferDownloadedCylinders();
 	void testPreferDownloadedCylindersByTank();
+	void testPreferDownloadedCylindersTankWithoutEvidence();
+	void testPreferDownloadedCylindersUnprovenSidemount(); // AI-generated (Claude)
 	void testPreferDownloadedCylindersPressures(); // AI-generated (Claude)
 	void testPreferDownloadedCylindersClosestReadings(); // AI-generated (Claude)
+	void testPreferDownloadedCylindersSidemountPair(); // AI-generated (Claude)
 };
 
 #endif

@@ -5,12 +5,14 @@
 #include "core/divelog.h"
 #include "core/divesite.h"
 #include "core/equipment.h"
+#include "core/event.h"
 #include "core/tanksensormapping.h"
 #include "core/file.h"
 #include "core/trip.h"
 #include "core/pref.h"
 #include "core/sample.h"
 #include <QTextStream>
+#include <algorithm>
 
 void TestMerge::initTestCase()
 {
@@ -239,6 +241,101 @@ void TestMerge::testPreferDownloadedCylindersKeepsCcrOxygen()
 }
 
 // AI-generated (Claude)
+/**
+ * @brief testPreferDownloadedCylindersKeepsGasChanges checks that a re-download
+ * with "prefer downloaded" that puts a tank on another gas mix doesn't change
+ * the gas mix of a gas change to that tank on another dive computer
+ */
+void TestMerge::testPreferDownloadedCylindersKeepsGasChanges()
+{
+	auto make_cyl = [](int o2_percent, const char *description, int size_ml) {
+		cylinder_t cyl;
+		cyl.gasmix.o2.permille = o2_percent * 10;
+		cyl.type.description = description;
+		cyl.type.size.mliter = size_ml;
+		return cyl;
+	};
+	// Two samples with readings of a tank on sensor 0
+	auto add_samples = [](dive &d, divecomputer &dc, int start, int end) {
+		d.cylinders[0].sample_start.mbar = start;
+		d.cylinders[0].sample_end.mbar = end;
+		for (int i = 0; i < 2; i++) {
+			sample s;
+			s.time.seconds = i * 600;
+			s.depth.mm = 10000;
+			s.sensor[0] = 0;
+			s.pressure[0].mbar = i ? end : start;
+			dc.samples.push_back(s);
+		}
+	};
+
+	// Old dive: an earlier import put the tank with the transmitter on EAN50,
+	// and a second dive computer switched to EAN50, on that cylinder.
+	dive a;
+	a.dcs[0].model = "Perdix 2";
+	a.dcs[0].deviceid = 1234;
+	divecomputer other;
+	other.model = "Petrel";
+	other.deviceid = 5678;
+	other.when = 1700000000; // so that it isn't taken for the same data as the download
+	a.dcs.push_back(std::move(other));
+	a.cylinders.push_back(make_cyl(50, "AL80", 11100));
+	add_samples(a, a.dcs[0], 210000, 150000);
+	add_gas_switch_event(&a, &a.dcs[1], 30, 0);
+
+	// New download: the tank was breathed on air.
+	dive b;
+	b.dcs[0].model = "Perdix 2";
+	b.dcs[0].deviceid = 1234;
+	b.dcs[0].when = 1700000060;
+	b.cylinders.push_back(make_cyl(0, "", 0));
+	add_samples(b, b.dcs[0], 210000, 150000);
+
+	// The tank keeps its type and is on air now, and the other dive computer
+	// still switches to EAN50, on the existing cylinder.
+	auto merged = dive::create_merged_dive(a, b, 0, true);
+	QCOMPARE(static_cast<int>(merged->dcs.size()), 2);
+	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
+	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
+	QCOMPARE(merged->cylinders[0].type.description, std::string("AL80"));
+	const divecomputer &kept = merged->dcs[1];
+	QCOMPARE(kept.model, std::string("Petrel"));
+	auto gas_change = std::find_if(kept.events.begin(), kept.events.end(),
+				       [](const struct event &ev) { return ev.is_gaschange(); });
+	QVERIFY(gas_change != kept.events.end());
+	QCOMPARE(gas_change->gas.index, 1);
+	QCOMPARE(merged->cylinders[1].gasmix.o2.permille, 500);
+
+	// The same goes for a cylinder's use: a CCR keeps its oxygen cylinder,
+	// although the download has the tank as an open circuit one.
+	dive ccr_dive;
+	ccr_dive.dcs[0].model = "Perdix 2";
+	ccr_dive.dcs[0].deviceid = 1234;
+	divecomputer ccr;
+	ccr.model = "CCR controller";
+	ccr.deviceid = 5678;
+	ccr.divemode = CCR;
+	ccr.when = 1700000000;
+	ccr_dive.dcs.push_back(std::move(ccr));
+	ccr_dive.cylinders.push_back(make_cyl(100, "O2 3l", 3000));
+	ccr_dive.cylinders[0].cylinder_use = OXYGEN;
+	add_samples(ccr_dive, ccr_dive.dcs[0], 200000, 150000);
+
+	dive oc_download;
+	oc_download.dcs[0].model = "Perdix 2";
+	oc_download.dcs[0].deviceid = 1234;
+	oc_download.dcs[0].when = 1700000060;
+	oc_download.cylinders.push_back(make_cyl(99, "", 0));
+	add_samples(oc_download, oc_download.dcs[0], 200000, 150000);
+
+	auto ccr_merged = dive::create_merged_dive(ccr_dive, oc_download, 0, true);
+	QCOMPARE(static_cast<int>(ccr_merged->cylinders.size()), 2);
+	QCOMPARE(ccr_merged->cylinders[0].cylinder_use, OC_GAS);
+	QCOMPARE(ccr_merged->cylinders[0].type.description, std::string("O2 3l"));
+	QCOMPARE(ccr_merged->cylinders[1].cylinder_use, OXYGEN);
+}
+
+// AI-generated (Claude)
 // A re-download with "prefer downloaded" should take the cylinder list from
 // the download, keep the user's cylinder type on matching gases, and drop
 // leftover cylinders that only the replaced dive computer referred to.
@@ -383,6 +480,151 @@ void TestMerge::testPreferDownloadedCylindersByTank()
 
 // AI-generated (Claude)
 /**
+ * @brief testPreferDownloadedCylindersTankWithoutEvidence checks that a re-download
+ * with "prefer downloaded" doesn't move a cylinder's type to another gas mix by its
+ * tank readings, if the tank's pressure didn't drop on the downloaded gas mix
+ * The dive computer gives the tank the first gas mix in its list, EAN50, but the
+ * diver breathed air from it, so the gas mix is likely just positional.
+ */
+void TestMerge::testPreferDownloadedCylindersTankWithoutEvidence()
+{
+	auto make_cyl = [](int o2_permille, const char *description, int size_ml) {
+		cylinder_t cyl;
+		cyl.gasmix.o2.permille = o2_permille;
+		cyl.type.description = description;
+		cyl.type.size.mliter = size_ml;
+		return cyl;
+	};
+	// Two samples with readings of the first tank, on sensor 0
+	auto add_samples = [](dive &d, int start, int end) {
+		d.cylinders[0].sample_start.mbar = start;
+		d.cylinders[0].sample_end.mbar = end;
+		for (int i = 0; i < 2; i++) {
+			sample s;
+			s.time.seconds = i * 60;
+			s.depth.mm = 10000;
+			s.sensor[0] = 0;
+			s.pressure[0].mbar = i ? end : start;
+			d.dcs[0].samples.push_back(s);
+		}
+	};
+
+	// Old dive: air in the tank with the transmitter, and an EAN50 stage
+	dive a;
+	a.dcs[0].model = "Perdix 2";
+	a.dcs[0].deviceid = 1234;
+	a.cylinders.push_back(make_cyl(0, "D12", 12200));
+	a.cylinders.push_back(make_cyl(500, "AL80", 11100));
+	add_samples(a, 210000, 150000);
+	add_gas_switch_event(&a, &a.dcs[0], 30, 1);
+
+	// New download: the transmitter's tank on EAN50, the first gas mix of the
+	// dive computer, and air without a tank, breathed from the start
+	dive b;
+	b.dcs[0].model = "Perdix 2";
+	b.dcs[0].deviceid = 1234;
+	b.cylinders.push_back(make_cyl(500, "", 0));
+	b.cylinders.push_back(make_cyl(0, "", 0));
+	add_samples(b, 210000, 150000);
+	add_gas_switch_event(&b, &b.dcs[0], 0, 1);
+
+	// The tank keeps air and its type, as EAN50 isn't proven for it. EAN50 gets
+	// a cylinder of its own, which takes the stage's type, and air without a
+	// tank stays, as the download breathed it from the start.
+	auto merged = dive::create_merged_dive(a, b, 0, true);
+	QCOMPARE(static_cast<int>(merged->cylinders.size()), 3);
+	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
+	QCOMPARE(merged->cylinders[0].type.description, std::string("D12"));
+	QCOMPARE(merged->cylinders[0].type.size.mliter, 12200);
+	QCOMPARE(merged->cylinders[1].gasmix.o2.permille, 0);
+	QCOMPARE(merged->cylinders[1].type.description, std::string());
+	QCOMPARE(merged->cylinders[2].gasmix.o2.permille, 500);
+	QCOMPARE(merged->cylinders[2].type.description, std::string("AL80"));
+	QCOMPARE(merged->cylinders[2].type.size.mliter, 11100);
+	// The tank's readings stay on the tank
+	QCOMPARE(merged->dcs[0].samples[0].sensor[0], 0);
+}
+
+// AI-generated (Claude)
+/**
+ * @brief testPreferDownloadedCylindersUnprovenSidemount checks, with the numbers
+ * of a real dive, that a sidemount tank whose downloaded gas mix isn't proven
+ * keeps its gas mix and size, and that the download's gas changes go to a
+ * cylinder of their own
+ * The pair of 12.2 l tanks on air has transmitters T1 and T2, and the EAN50 stage
+ * has none. T1 dropped about as much while the dive computer was on EAN50 as on
+ * air, so the guess doesn't link it, and the download puts it on EAN50, the first
+ * gas mix of the dive computer.
+ */
+void TestMerge::testPreferDownloadedCylindersUnprovenSidemount()
+{
+	auto make_cyl = [](int o2_permille, int size_ml) {
+		cylinder_t cyl;
+		cyl.gasmix.o2.permille = o2_permille;
+		cyl.type.size.mliter = size_ml;
+		return cyl;
+	};
+	// T1: 210 bar, 40 bar on air until the switch to EAN50 at 33:30, then 50 bar
+	// more. T2: 209 bar, 140 bar on air, then nothing.
+	auto add_samples = [](dive &d) {
+		for (int t = 0; t <= 4400; t += 60) {
+			sample s;
+			s.time.seconds = t;
+			s.depth.mm = 20000;
+			int on_air = std::clamp(t - 440, 0, 2010 - 440);
+			int after = std::max(t - 2010, 0);
+			s.sensor[0] = 0;
+			s.pressure[0].mbar = 210000 - 40000 * on_air / (2010 - 440) - 50000 * after / (4400 - 2010);
+			s.sensor[1] = 1;
+			s.pressure[1].mbar = 209000 - 140000 * on_air / (2010 - 440);
+			d.dcs[0].samples.push_back(s);
+		}
+	};
+
+	// Old dive: as the diver fixed it
+	dive a;
+	a.dcs[0].model = "Perdix 2";
+	a.dcs[0].deviceid = 1234;
+	a.cylinders.push_back(make_cyl(0, 12200));
+	a.cylinders.push_back(make_cyl(0, 12200));
+	a.cylinders.push_back(make_cyl(500, 11100));
+	add_samples(a);
+	add_gas_switch_event(&a, &a.dcs[0], 2010, 2);
+
+	// New download: T1 on EAN50 by its position, T2 on air
+	dive b;
+	b.dcs[0].model = "Perdix 2";
+	b.dcs[0].deviceid = 1234;
+	b.cylinders.push_back(make_cyl(500, 0));
+	b.cylinders.push_back(make_cyl(0, 0));
+	b.cylinders[0].depth.mm = 21000; // the switch depth the download worked out for EAN50
+	add_samples(b);
+	add_gas_switch_event(&b, &b.dcs[0], 10, 0);
+	add_gas_switch_event(&b, &b.dcs[0], 440, 1);
+	add_gas_switch_event(&b, &b.dcs[0], 2010, 0);
+
+	auto merged = dive::create_merged_dive(a, b, 0, true);
+	QCOMPARE(static_cast<int>(merged->cylinders.size()), 3);
+	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
+	QCOMPARE(merged->cylinders[0].type.size.mliter, 12200);
+	QCOMPARE(merged->cylinders[1].gasmix.o2.permille, 0);
+	QCOMPARE(merged->cylinders[1].type.size.mliter, 12200);
+	QCOMPARE(merged->cylinders[2].gasmix.o2.permille, 500);
+	QCOMPARE(merged->cylinders[2].type.size.mliter, 11100);
+	// The switch depth goes with EAN50, and the tank on air has none
+	QCOMPARE(merged->cylinders[0].depth.mm, 0);
+	QCOMPARE(merged->cylinders[2].depth.mm, 21000);
+	// The switches to EAN50 go to the stage, the one to air to T2's tank
+	std::vector<std::pair<int, int>> switches;
+	for (const struct event &ev: merged->dcs[0].events) {
+		if (ev.is_gaschange())
+			switches.emplace_back(ev.time.seconds, ev.gas.index);
+	}
+	QCOMPARE(switches, (std::vector<std::pair<int, int>> { { 10, 2 }, { 440, 1 }, { 2010, 2 } }));
+}
+
+// AI-generated (Claude)
+/**
  * @brief testPreferDownloadedCylindersPressures checks that start and end
  * pressures entered by hand stay if the download has none for the tank, and that
  * the list of changes shows them if the download's readings replace them
@@ -463,6 +705,57 @@ void TestMerge::testPreferDownloadedCylindersClosestReadings()
 	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
 	QCOMPARE(merged->cylinders[0].type.description, std::string("T1 tank"));
 	QCOMPARE(merged->cylinders[1].type.description, std::string("T2 tank"));
+}
+
+// AI-generated (Claude)
+/**
+ * @brief testPreferDownloadedCylindersSidemountPair checks that the losses of a
+ * sidemount pair count together, as when the dive was downloaded
+ * Each tank lost 6 bar on air, too little on its own to prove that it was on air,
+ * but enough for the pair. An earlier import put the first tank on EAN50.
+ */
+void TestMerge::testPreferDownloadedCylindersSidemountPair()
+{
+	auto make_cyl = [](int o2_permille, const char *description) {
+		cylinder_t cyl;
+		cyl.gasmix.o2.permille = o2_permille;
+		cyl.type.description = description;
+		cyl.type.size.mliter = 12200;
+		return cyl;
+	};
+	auto add_samples = [](dive &d) {
+		for (int t: { 0, 600, 3600 }) {
+			sample s;
+			s.time.seconds = t;
+			s.depth.mm = 15000;
+			for (int j = 0; j < 2; j++) {
+				s.sensor[j] = j;
+				s.pressure[j].mbar = (t < 3600 ? 200000 : 194000) + j * 3000;
+			}
+			d.dcs[0].samples.push_back(s);
+		}
+	};
+
+	dive a;
+	a.dcs[0].model = "Perdix 2";
+	a.dcs[0].deviceid = 1234;
+	a.cylinders.push_back(make_cyl(500, "D12 left"));
+	a.cylinders.push_back(make_cyl(0, "D12 right"));
+	add_samples(a);
+
+	dive b;
+	b.dcs[0].model = "Perdix 2";
+	b.dcs[0].deviceid = 1234;
+	b.cylinders.push_back(make_cyl(0, ""));
+	b.cylinders.push_back(make_cyl(0, ""));
+	add_samples(b);
+
+	auto merged = dive::create_merged_dive(a, b, 0, true);
+	QCOMPARE(static_cast<int>(merged->cylinders.size()), 2);
+	QCOMPARE(merged->cylinders[0].gasmix.o2.permille, 0);
+	QCOMPARE(merged->cylinders[0].type.description, std::string("D12 left"));
+	QCOMPARE(merged->cylinders[1].gasmix.o2.permille, 0);
+	QCOMPARE(merged->cylinders[1].type.description, std::string("D12 right"));
 }
 
 QTEST_GUILESS_MAIN(TestMerge)
