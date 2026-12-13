@@ -150,14 +150,15 @@ int dive_getUniqID()
 	return maxId;
 }
 
-static void dc_cylinder_renumber(struct dive &dive, struct divecomputer &dc, const int mapping[]);
+static void dc_cylinder_renumber(struct dive &dive, struct divecomputer &dc, const int mapping[],
+				 const struct dive *source = nullptr);
 
 /* copy dive computer list and renumber the cylinders */
 static void copy_dc_renumber(struct dive &d, const struct dive &s, const int cylinders_map[])
 {
 	for (const divecomputer &dc: s.dcs) {
 		d.dcs.push_back(dc);
-		dc_cylinder_renumber(d, d.dcs.back(), cylinders_map);
+		dc_cylinder_renumber(d, d.dcs.back(), cylinders_map, &s);
 	}
 }
 
@@ -1532,7 +1533,52 @@ static void dc_tank_sensor_mappings_renumber(struct divecomputer &dc, const int 
 	}
 }
 
-static void dc_cylinder_renumber(struct dive &dive, struct divecomputer &dc, const int mapping[])
+// AI-generated (Claude)
+/**
+ * @brief has_explicit_start tells if a gas change at the start of a dive
+ * computer's data says which cylinder it starts on: one at the first sample, or
+ * in the first second, as gasmix_loop decides
+ * @param dc The dive computer.
+ * @return true if there is such a gas change.
+ */
+static bool has_explicit_start(const struct divecomputer &dc)
+{
+	event_loop loop("gaschange", dc);
+	const struct event *ev = loop.next();
+	return ev && ((!dc.samples.empty() && ev->time.seconds == dc.samples[0].time.seconds) || ev->time.seconds <= 1);
+}
+
+// AI-generated (Claude)
+/**
+ * @brief implicit_first_cylinder gives the cylinder a dive computer starts on
+ * when no gas change at the start says which: the diluent for a CCR, if the
+ * dive has one, else the first cylinder, as gasmix_loop does
+ * @param d The dive.
+ * @param dc The dive computer.
+ * @return The cylinder index.
+ */
+static int implicit_first_cylinder(const struct dive &d, const struct divecomputer &dc)
+{
+	return dc.divemode == CCR ? std::max(get_cylinder_idx_by_use(d, DILUENT), 0) : 0;
+}
+
+/**
+ * @brief dc_cylinder_renumber changes the cylinder indices of a dive computer's
+ * data after the cylinders of its dive changed
+ * If the cylinder the dive computer started on moved, a gas change to it is added
+ * at the start. Without the source dive, that is taken to be the first cylinder.
+ * With it, it is the cylinder the dive computer started on in the source dive,
+ * see implicit_first_cylinder(), and a gas change is only added if it isn't the
+ * one the dive computer starts on in the new dive anyway, and if no gas change at
+ * the start already says which cylinder it starts on: that gas change has been
+ * remapped with the others. (AI-generated (Claude))
+ * @param dive The dive with the new cylinders.
+ * @param dc The dive computer, which is changed.
+ * @param mapping For each cylinder of the source dive, its new index, or -1.
+ * @param source The dive the dive computer comes from, if known.
+ */
+static void dc_cylinder_renumber(struct dive &dive, struct divecomputer &dc, const int mapping[],
+				 const struct dive *source)
 {
 	dc_tank_sensor_mappings_renumber(dc, mapping);
 
@@ -1541,8 +1587,16 @@ static void dc_cylinder_renumber(struct dive &dive, struct divecomputer &dc, con
 		event_renumber(ev, mapping);
 
 	/* If the initial cylinder of a dive was remapped, add a gas change event to that cylinder */
-	if (mapping[0] > 0)
-		add_initial_gaschange(dive, dc, 0, mapping[0]);
+	if (!source) {
+		if (mapping[0] > 0)
+			add_initial_gaschange(dive, dc, 0, mapping[0]);
+		return;
+	}
+	if (source->cylinders.empty() || has_explicit_start(dc))
+		return;
+	int first = mapping[implicit_first_cylinder(*source, dc)];
+	if (first >= 0 && first != implicit_first_cylinder(dive, dc))
+		add_initial_gaschange(dive, dc, 0, first);
 }
 
 /*
@@ -2218,9 +2272,12 @@ static void record_cylinder_changes(const struct dive &res, const struct dive &a
  * keeps the existing gas mix and use, unless its pressure dropped while the
  * download's gas mix was breathed. The download's gas mix then goes to a new
  * cylinder without a tank, and its gas changes with it, so that the gas mixes
- * breathed stay as the download has them. If the tank was the first cylinder and
- * no gas change in the first 30 seconds says what was breathed at the start, a
- * gas change to the new cylinder is added at the start.
+ * breathed stay as the download has them. If a dive computer started on the tank
+ * without a gas change at the start saying so, e.g. on the first cylinder, or a
+ * CCR on its first diluent (see implicit_first_cylinder()), and the cylinder it
+ * starts on is then another one, a gas change to the cylinder with the download's
+ * starting gas mix is added at the start, unless the dive computer changes gas in
+ * the first 30 seconds, see add_initial_gaschange().
  * @param b The downloaded dive, which is changed.
  * @param a The existing dive.
  */
@@ -2236,6 +2293,15 @@ static void keep_unproven_tank_gasmixes(struct dive &b, const struct dive &a)
 	std::vector<bool> breathed = tanks_breathed_on_own_gasmix(b);
 	std::vector<bool> taken(a.cylinders.size(), false);
 	size_t n = b.cylinders.size();
+	// The cylinder each dive computer starts on without a gas change saying so,
+	// before the gas mixes and uses change, or -1
+	std::vector<int> start(b.dcs.size(), -1);
+	for (size_t i = 0; i < b.dcs.size(); i++) {
+		if (!has_explicit_start(b.dcs[i]) && static_cast<size_t>(implicit_first_cylinder(b, b.dcs[i])) < n)
+			start[i] = implicit_first_cylinder(b, b.dcs[i]);
+	}
+	// For each tank, the new cylinder its downloaded gas mix went to, or -1
+	std::vector<int> moved_to(n, -1);
 	for (size_t k = 0; k < n; k++) {
 		int idx = static_cast<int>(k);
 		if (breathed[k] || !cylinder_in_use(&b, idx))
@@ -2271,22 +2337,24 @@ static void keep_unproven_tank_gasmixes(struct dive &b, const struct dive &a)
 		gas_cyl.depth = b.cylinders[k].depth;
 		int gas_idx = static_cast<int>(b.cylinders.size());
 		b.cylinders.push_back(gas_cyl);
+		moved_to[k] = gas_idx;
 		for (divecomputer &dc: b.dcs) {
-			bool start_known = false;
 			for (event &ev: dc.events) {
-				if (!ev.is_gaschange())
-					continue;
-				if (ev.time.seconds <= 30)
-					start_known = true;
-				if (ev.gas.index == idx)
+				if (ev.is_gaschange() && ev.gas.index == idx)
 					ev.gas.index = gas_idx;
 			}
-			if (k == 0 && !start_known)
-				add_gas_switch_event(&b, &dc, 0, gas_idx);
 		}
 		b.cylinders[k].gasmix = old_cyl.gasmix;
 		b.cylinders[k].cylinder_use = old_cyl.cylinder_use;
 		b.cylinders[k].depth = old_cyl.depth;
+	}
+
+	for (size_t i = 0; i < b.dcs.size(); i++) {
+		if (start[i] < 0)
+			continue;
+		int want = moved_to[start[i]] >= 0 ? moved_to[start[i]] : start[i];
+		if (want != implicit_first_cylinder(b, b.dcs[i]))
+			add_initial_gaschange(b, b.dcs[i], 0, want);
 	}
 }
 

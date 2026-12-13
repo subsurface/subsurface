@@ -3,6 +3,7 @@
 #include "core/device.h"
 #include "core/dive.h" // for save_dives()
 #include "core/divelog.h"
+#include "core/divecomputer.h"
 #include "core/divesite.h"
 #include "core/equipment.h"
 #include "core/event.h"
@@ -249,6 +250,178 @@ void TestMerge::testPreferDownloadedCylindersKeepsCcrOxygen()
  * with "prefer downloaded" that puts a tank on another gas mix doesn't change
  * the gas mix of a gas change to that tank on another dive computer
  */
+// AI-generated (Claude)
+/**
+ * @brief testPreferDownloadedCylindersKeepsCcrStart checks that a CCR that
+ * survives the merge keeps its diluent, and still starts on it, when the
+ * cylinders are taken from a re-download of another dive computer and the
+ * cylinders before the diluent move
+ */
+void TestMerge::testPreferDownloadedCylindersKeepsCcrStart()
+{
+	auto make_cyl = [](int o2_percent, const char *description, enum cylinderuse use) {
+		cylinder_t cyl;
+		cyl.gasmix.o2.permille = o2_percent * 10;
+		cyl.type.description = description;
+		cyl.cylinder_use = use;
+		return cyl;
+	};
+
+	// Old dive: an OC computer, and a CCR without gas changes, which starts
+	// on its diluent
+	dive a;
+	a.dcs[0].model = "Perdix AI";
+	a.dcs[0].deviceid = 1234;
+	divecomputer ccr;
+	ccr.model = "CCR controller";
+	ccr.deviceid = 5678;
+	ccr.divemode = CCR;
+	ccr.when = 1700000000; // so that it isn't taken for the same data as the download
+	a.dcs.push_back(std::move(ccr));
+	a.cylinders.push_back(make_cyl(100, "O2 3l", OXYGEN));
+	a.cylinders.push_back(make_cyl(21, "Dil 3l", DILUENT));
+	a.cylinders.push_back(make_cyl(21, "AL80", OC_GAS));
+
+	// New download from the OC computer: only the bailout tank
+	dive b;
+	b.dcs[0].model = "Perdix AI";
+	b.dcs[0].deviceid = 1234;
+	b.dcs[0].when = 1700000060;
+	b.cylinders.push_back(make_cyl(21, "", OC_GAS));
+
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
+	QCOMPARE(static_cast<int>(merged->cylinders.size()), 3);
+	QCOMPARE(merged->cylinders[0].type.description, std::string("AL80"));
+	int diluent = get_cylinder_idx_by_use(*merged, DILUENT);
+	QVERIFY(diluent >= 0);
+	QCOMPARE(merged->cylinders[diluent].type.description, std::string("Dil 3l"));
+	QVERIFY(get_cylinder_idx_by_use(*merged, OXYGEN) >= 0);
+
+	// The CCR doesn't get a gas change to another cylinder at the start
+	auto ccr_it = std::find_if(merged->dcs.begin(), merged->dcs.end(),
+				   [](const divecomputer &dc) { return dc.divemode == CCR; });
+	QVERIFY(ccr_it != merged->dcs.end());
+	for (const struct event &ev: ccr_it->events)
+		QVERIFY(!ev.is_gaschange() || ev.gas.index == diluent);
+}
+
+// AI-generated (Claude)
+/**
+ * @brief testMergeKeepsExplicitCcrStart checks that merging doesn't give a dive
+ * computer a second gas change at the start if one already says which cylinder it
+ * starts on
+ * Two gas changes at the same time are saved in their order, but read back in
+ * the other order, so after reopening the log the dive computer would start on
+ * the added one.
+ */
+void TestMerge::testMergeKeepsExplicitCcrStart()
+{
+	auto make_cyl = [](int o2_percent, int he_percent, const char *description, enum cylinderuse use) {
+		cylinder_t cyl;
+		cyl.gasmix.o2.permille = o2_percent * 10;
+		cyl.gasmix.he.permille = he_percent * 10;
+		cyl.type.description = description;
+		cyl.cylinder_use = use;
+		return cyl;
+	};
+
+	// Old dive: an OC computer, and a CCR whose gas change at the start says it
+	// starts on its 15/46 diluent
+	dive a;
+	a.dcs[0].model = "Perdix AI";
+	a.dcs[0].deviceid = 1234;
+	divecomputer ccr;
+	ccr.model = "CCR controller";
+	ccr.deviceid = 5678;
+	ccr.divemode = CCR;
+	ccr.when = 1700000000; // so that it isn't taken for the same data as the download
+	a.dcs.push_back(std::move(ccr));
+	a.cylinders.push_back(make_cyl(100, 0, "O2 3l", OXYGEN));
+	a.cylinders.push_back(make_cyl(15, 46, "Dil 3l", DILUENT));
+	add_gas_switch_event(&a, &a.dcs[1], 0, 1);
+
+	// New download, with a diluent of its own, which comes first after the merge
+	dive b;
+	b.dcs[0].model = "Perdix AI";
+	b.dcs[0].deviceid = 1234;
+	b.dcs[0].when = 1700000060;
+	b.cylinders.push_back(make_cyl(21, 0, "", DILUENT));
+
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
+	auto ccr_it = std::find_if(merged->dcs.begin(), merged->dcs.end(),
+				   [](const divecomputer &dc) { return dc.divemode == CCR; });
+	QVERIFY(ccr_it != merged->dcs.end());
+	int at_start = 0;
+	for (const struct event &ev: ccr_it->events) {
+		if (ev.is_gaschange() && ev.time.seconds == 0)
+			at_start++;
+	}
+	QCOMPARE(at_start, 1);
+	QCOMPARE(merged->get_gasmix_at_time(*ccr_it, duration_t{ .seconds = 0 }).he.permille, 460);
+
+	// Read the events back as loading a log does, and check again
+	std::vector<struct event> events = std::move(ccr_it->events);
+	ccr_it->events.clear();
+	for (const struct event &ev: events)
+		add_event_to_dc(&*ccr_it, ev);
+	QCOMPARE(merged->get_gasmix_at_time(*ccr_it, duration_t{ .seconds = 0 }).he.permille, 460);
+}
+
+// AI-generated (Claude)
+/**
+ * @brief testPreferDownloadedCylindersUnprovenCcrDiluent checks that a CCR still
+ * starts on the downloaded diluent, if its tank keeps the existing gas mix
+ * A CCR without a gas change at the start starts on its first diluent, here not
+ * the first cylinder. The tank with the transmitter has the readings of the
+ * existing diluent, but no pressure drop proves the downloaded gas mix for it, so
+ * it keeps the existing one, and the downloaded one gets a cylinder of its own.
+ */
+void TestMerge::testPreferDownloadedCylindersUnprovenCcrDiluent()
+{
+	auto make_cyl = [](int o2_percent, int he_percent, enum cylinderuse use) {
+		cylinder_t cyl;
+		cyl.gasmix.o2.permille = o2_percent * 10;
+		cyl.gasmix.he.permille = he_percent * 10;
+		cyl.cylinder_use = use;
+		return cyl;
+	};
+	// The diluent tank's readings, on sensor 0: 5 bar, too little to prove a gas
+	auto add_samples = [](divecomputer &dc) {
+		for (int i = 0; i < 2; i++) {
+			sample s;
+			s.time.seconds = i * 1800;
+			s.depth.mm = 30000;
+			s.sensor[0] = 1;
+			s.pressure[0].mbar = i ? 195000 : 200000;
+			dc.samples.push_back(s);
+		}
+	};
+
+	dive a;
+	a.dcs[0].model = "Perdix 2";
+	a.dcs[0].deviceid = 1234;
+	a.dcs[0].divemode = CCR;
+	a.cylinders.push_back(make_cyl(100, 0, OXYGEN));
+	a.cylinders.push_back(make_cyl(21, 35, DILUENT));
+	add_samples(a.dcs[0]);
+
+	dive b;
+	b.dcs[0].model = "Perdix 2";
+	b.dcs[0].deviceid = 1234;
+	b.dcs[0].divemode = CCR;
+	b.cylinders.push_back(make_cyl(100, 0, OXYGEN));
+	b.cylinders.push_back(make_cyl(10, 50, DILUENT));
+	add_samples(b.dcs[0]);
+
+	auto merged = dive::create_merged_dive(a, b, 0, true, true);
+	QCOMPARE(static_cast<int>(merged->cylinders.size()), 3);
+	QCOMPARE(merged->cylinders[1].gasmix.he.permille, 350);
+	QCOMPARE(merged->cylinders[2].gasmix.he.permille, 500);
+	struct gasmix start = merged->get_gasmix_at_time(merged->dcs[0], duration_t{ .seconds = 0 });
+	QCOMPARE(start.o2.permille, 100);
+	QCOMPARE(start.he.permille, 500);
+}
+
 void TestMerge::testPreferDownloadedCylindersKeepsGasChanges()
 {
 	auto make_cyl = [](int o2_percent, const char *description, int size_ml) {
