@@ -14,6 +14,10 @@ private slots:
 	void ctrlClickOpensUrl_data();
 	void ctrlClickOpensUrl();
 	void plainClickDoesNotOpenUrl();
+	// AI-generated (Claude)
+	void highlighterMarksLinks();
+	void highlighterKeepsText();
+	void highlighterFollowsPalette();
 private:
 	QList<QUrl> openedUrls;
 };

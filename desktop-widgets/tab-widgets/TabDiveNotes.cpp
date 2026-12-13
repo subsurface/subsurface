@@ -88,6 +88,9 @@ TabDiveNotes::TabDiveNotes(MainTab *parent) : TabBase(parent),
 
 	// enable URL clickability in notes:
 	new TextHyperlinkEventFilter(ui.notes); //destroyed when ui.notes is destroyed
+	// AI-generated (Claude)
+	// and show the URLs as links; destroyed with the notes' document
+	new LinkHighlighter(ui.notes);
 
 	ui.diveTripLocation->hide();
 }

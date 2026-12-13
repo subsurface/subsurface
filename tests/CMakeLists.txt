@@ -283,6 +283,8 @@ TEST(TestQPrefUnits testqPrefUnits.cpp)
 TEST(TestQPrefUpdateManager testqPrefUpdateManager.cpp)
 TEST(TestOstcFirmware testostcfirmware.cpp)
 TEST(TestformatDiveGasString testformatDiveGasString.cpp)
+# AI-generated (Claude)
+TEST(TestFindUrls testfindurls.cpp)
 TEST(TestFormatNotes testformatnotes.cpp)
 TEST(TestRuler testruler.cpp)
 TEST(TestMobileCylinderEdit testmobilecylinderedit.cpp)
@@ -363,6 +365,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestQPrefUpdateManager
 	TestOstcFirmware
 	TestformatDiveGasString
+	TestFindUrls
 	TestFormatNotes
 	TestQML
 	TestRuler

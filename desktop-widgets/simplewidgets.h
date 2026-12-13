@@ -13,6 +13,7 @@ struct dive;
 #include <QGroupBox>
 #include <QDialog>
 #include <QTextEdit>
+#include <QSyntaxHighlighter>
 
 #include "ui_renumber.h"
 #include "ui_setpoint.h"
@@ -130,6 +131,26 @@ private:
 	QWidget const *const scrollView;
 
 	Q_DISABLE_COPY(TextHyperlinkEventFilter)
+};
+
+// AI-generated (Claude)
+// Shows the web addresses in a text edit as links, in the link colour of its
+// palette and underlined, and follows changes of the palette, for example
+// when the system switches between light and dark mode. Only the display
+// changes: the text and its formatting, as toHtml() and toPlainText() give
+// them, stay as they are.
+class LinkHighlighter : public QSyntaxHighlighter {
+	Q_OBJECT
+public:
+	explicit LinkHighlighter(QTextEdit *txtEdit);
+	bool eventFilter(QObject *target, QEvent *evt) override;
+protected:
+	void highlightBlock(const QString &text) override;
+private:
+	void updateLinkFormat();
+
+	QTextEdit const *const textEdit;
+	QTextCharFormat linkFormat;
 };
 
 #endif // SIMPLEWIDGETS_H
