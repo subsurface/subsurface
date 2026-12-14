@@ -1537,24 +1537,20 @@ void TestParse::importFitSampleTimeline()
 	constexpr unsigned int start = 1000000000;
 	std::vector<unsigned char> body;
 
-	// DEVICE_INFO before the profile. The backwards case has a device
-	// timestamp weeks after the session, followed by normal dive times.
-	append_definition(body, 0, 23, {{253, 4, FIT_UINT32}});
-	begin_data_record(body, 0);
-	append_u32le(body, start + (outOfOrder ? 2400000 : 0));
-
-	// RECORD: timestamp and depth in mm.
-	append_definition(body, 1, 20, {{253, 4, FIT_UINT32}, {92, 4, FIT_UINT32}});
+	// AI-generated (OpenAI)
+	// RECORD: timestamp and depth in mm. Move the last sample before the
+	// second (but not before the dive start) in the backwards case.
+	append_definition(body, 0, 20, {{253, 4, FIT_UINT32}, {92, 4, FIT_UINT32}});
 	for (unsigned int i = 0; i < 3; ++i) {
-		begin_data_record(body, 1);
-		append_u32le(body, start + i * 10);
+		begin_data_record(body, 0);
+		append_u32le(body, start + (outOfOrder && i == 2 ? 5 : i * 10));
 		append_u32le(body, i < 2 ? 5000 : 0);
 	}
 
 	// SESSION: start time and synthetic GPS coordinates. A rejected
 	// import must not leave behind the site created by the header parser.
-	append_definition(body, 2, 18, {{2, 4, FIT_UINT32}, {3, 4, FIT_SINT32}, {4, 4, FIT_SINT32}});
-	begin_data_record(body, 2);
+	append_definition(body, 1, 18, {{2, 4, FIT_UINT32}, {3, 4, FIT_SINT32}, {4, 4, FIT_SINT32}});
+	begin_data_record(body, 1);
 	append_u32le(body, start);
 	append_u32le(body, 0x10000000);
 	append_u32le(body, 0x20000000);
