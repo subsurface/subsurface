@@ -12,6 +12,7 @@
 #include "core/parse.h"
 #include "core/pref.h"
 #include "core/qthelper.h"
+#include "core/sample.h"
 #include "core/subsurface-string.h"
 #include "core/trip.h"
 #include "core/xmlparams.h"
@@ -1356,6 +1357,20 @@ constexpr unsigned char FIT_ENUM = 0x00;
 constexpr unsigned char FIT_UINT8 = 0x02;
 constexpr unsigned char FIT_UINT16 = 0x84;
 
+// AI-generated (OpenAI)
+std::string wrap_fit_body(const std::vector<unsigned char> &body)
+{
+	std::vector<unsigned char> file;
+	append_u8(file, 12);					// header size
+	append_u8(file, 0x10);					// protocol version
+	append_u16le(file, 0);					// profile version (ignored by this parser)
+	append_u32le(file, (unsigned int)body.size());	// data size
+	file.insert(file.end(), {'.', 'F', 'I', 'T'});
+	file.insert(file.end(), body.begin(), body.end());
+	append_u16le(file, fit_crc16(file.data(), file.size()));
+	return std::string(reinterpret_cast<const char *>(file.data()), file.size());
+}
+
 // AI-generated (Claude)
 // Builds a minimal, hand-constructed Garmin FIT buffer carrying exactly the
 // messages that libdivecomputer's src/garmin_parser.c decodes into
@@ -1416,18 +1431,7 @@ std::string build_garmin_fit_buffer(const std::vector<unsigned char> &gas_o2_per
 		append_u8(body, used);
 	}
 
-	std::vector<unsigned char> file;
-	append_u8(file, 12);					// header size
-	append_u8(file, 0x10);					// protocol version
-	append_u16le(file, 0);					// profile version (ignored by this parser)
-	append_u32le(file, (unsigned int)body.size());	// data size
-	file.insert(file.end(), {'.', 'F', 'I', 'T'});
-	file.insert(file.end(), body.begin(), body.end());
-
-	uint16_t crc = fit_crc16(file.data(), file.size());
-	append_u16le(file, crc);
-
-	return std::string(reinterpret_cast<const char *>(file.data()), file.size());
+	return wrap_fit_body(body);
 }
 
 } // namespace
@@ -1515,6 +1519,72 @@ void TestParse::importGarminFitExcludedOverridesGasmix()
 	QCOMPARE(divelog.dives[0]->cylinders.size(), 2u);
 	QCOMPARE(divelog.dives[0]->cylinders[0].cylinder_use, OC_GAS);
 	QCOMPARE(divelog.dives[0]->cylinders[1].cylinder_use, NOT_USED);
+}
+
+// AI-generated (OpenAI)
+void TestParse::importFitSampleTimeline_data()
+{
+	QTest::addColumn<bool>("outOfOrder");
+	QTest::newRow("chronological") << false;
+	QTest::newRow("backwards") << true;
+}
+
+void TestParse::importFitSampleTimeline()
+{
+	QFETCH(bool, outOfOrder);
+	constexpr unsigned char FIT_UINT32 = 0x86;
+	constexpr unsigned char FIT_SINT32 = 0x85;
+	constexpr unsigned int start = 1000000000;
+	std::vector<unsigned char> body;
+
+	// DEVICE_INFO before the profile. The backwards case has a device
+	// timestamp weeks after the session, followed by normal dive times.
+	append_definition(body, 0, 23, {{253, 4, FIT_UINT32}});
+	begin_data_record(body, 0);
+	append_u32le(body, start + (outOfOrder ? 2400000 : 0));
+
+	// RECORD: timestamp and depth in mm.
+	append_definition(body, 1, 20, {{253, 4, FIT_UINT32}, {92, 4, FIT_UINT32}});
+	for (unsigned int i = 0; i < 3; ++i) {
+		begin_data_record(body, 1);
+		append_u32le(body, start + i * 10);
+		append_u32le(body, i < 2 ? 5000 : 0);
+	}
+
+	// SESSION: start time and synthetic GPS coordinates. A rejected
+	// import must not leave behind the site created by the header parser.
+	append_definition(body, 2, 18, {{2, 4, FIT_UINT32}, {3, 4, FIT_SINT32}, {4, 4, FIT_SINT32}});
+	begin_data_record(body, 2);
+	append_u32le(body, start);
+	append_u32le(body, 0x10000000);
+	append_u32le(body, 0x20000000);
+
+	struct divelog log;
+	const auto *existingSite = log.sites.create("Existing site");
+	static std::vector<std::string> errors;
+	errors.clear();
+	set_error_cb([](std::string s) { errors.push_back(std::move(s)); });
+	int ret = fit_file_import(wrap_fit_body(body), &log);
+	set_error_cb(&TestBase::failOnError);
+	QVERIFY(log.sites.get_by_name("Existing site") == existingSite);
+	if (outOfOrder) {
+		QCOMPARE(ret, -1);
+		QVERIFY(log.dives.empty());
+		QCOMPARE(log.sites.size(), 1u);
+		QCOMPARE(errors.size(), 1u);
+		QVERIFY(errors[0].find("sample timestamps are not in chronological order") != std::string::npos);
+	} else {
+		QCOMPARE(ret, 1);
+		QVERIFY(errors.empty());
+		QCOMPARE(log.dives.size(), 1u);
+		QCOMPARE(log.sites.size(), 2u);
+		QVERIFY(log.dives[0]->dive_site);
+		QVERIFY(log.dives[0]->dive_site->has_gps_location());
+		const auto &samples = log.dives[0]->dcs[0].samples;
+		QVERIFY(!samples.empty());
+		QCOMPARE(samples.front().time.seconds, 1);
+		QCOMPARE(samples.front().depth.mm, 5000);
+	}
 }
 #endif
 
