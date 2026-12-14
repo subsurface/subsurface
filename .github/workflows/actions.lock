@@ -14,9 +14,6 @@ workflows:
         - 'tonyhallett/artifacts-url-comments@v1.1.0'
     '.github/workflows/check-divecomputer-lists.yml':
         - 'actions/checkout@v7.0.1'
-    '.github/workflows/claude-review.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'anthropics/claude-code-action@v1.0.294'
     '.github/workflows/codeql-analysis.yml':
         - 'actions/checkout@v7.0.1'
         - 'github/codeql-action@v4.39.5'
@@ -133,13 +130,6 @@ dependencies:
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
-    'anthropics/claude-code-action@v1.0.294':
-        ref: 'v1.0.294'
-        commit: 'sha1-8691f69327002595490e21392d8cf8d0308763df'
-        owner_id: 76263028
-        repo_id: 986421638
-        uses:
-            - 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6'
     'canonical/actions@release':
         ref: 'release'
         commit: 'sha1-369aa83db4b62bdf1cb4240f651f11f0eb9fac11'
