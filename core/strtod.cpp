@@ -80,8 +80,11 @@ static double strtod_flags(const char *str, const char **ptr, bool no_comma)
 			c = *p++;
 			if (c < '0' || c > '9')
 				break;
-			exponent *= 10;
-			exponent += c - '0';
+			/* Anything above 308 is clamped below: stop growing before the int overflows */
+			if (exponent < 1000) {
+				exponent *= 10;
+				exponent += c - '0';
+			}
 		}
 
 		/* We're not going to bother playing games */
