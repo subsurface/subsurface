@@ -13,6 +13,7 @@ Q_IMPORT_PLUGIN(QGeoServiceProviderFactoryGooglemaps)
 #endif
 
 #include "qt-models/maplocationmodel.h"
+#include "qt-models/osmdivesitemodel.h"
 class MapLocation;
 struct dive_site;
 
@@ -21,6 +22,7 @@ class MapWidgetHelper : public QObject {
 	Q_OBJECT
 	Q_PROPERTY(QObject *map MEMBER m_map)
 	Q_PROPERTY(MapLocationModel *model MEMBER m_mapLocationModel NOTIFY modelChanged)
+	Q_PROPERTY(OsmDiveSiteModel *osmModel MEMBER m_osmDiveSiteModel CONSTANT)
 	Q_PROPERTY(bool editMode MEMBER m_editMode NOTIFY editModeChanged)
 	Q_PROPERTY(QString pluginObject READ pluginObject NOTIFY pluginObjectChanged)
 	Q_PROPERTY(bool showCentreCrosshair READ showCentreCrosshair CONSTANT)
@@ -46,6 +48,7 @@ private:
 	void updateEditMode();
 	QObject *m_map;
 	MapLocationModel *m_mapLocationModel;
+	OsmDiveSiteModel *m_osmDiveSiteModel;
 	qreal m_smallCircleRadius;
 	bool m_editMode;
 

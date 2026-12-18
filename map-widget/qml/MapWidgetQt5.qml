@@ -60,6 +60,42 @@ Item {
 				mapHelper.calculateSmallCircleRadius(map.center)
 		}
 
+		// AI-generated (Claude)
+		// Dive sites from OpenStreetMap, drawn under the user's own sites: a
+		// dot if the site has a name, a ring if not. Hovering over one, or
+		// clicking it, shows osmCard below.
+		MapItemView {
+			id: osmItemView
+			model: mapHelper.osmModel
+			delegate: MapQuickItem {
+				id: osmSite
+				property bool named: model.name !== ""
+				anchorPoint.x: osmDot.width / 2
+				anchorPoint.y: osmDot.height / 2
+				coordinate: model.coordinate
+				z: -1
+				sourceItem: Rectangle {
+					id: osmDot
+					width: 10; height: 10; radius: 5
+					color: osmSite.named ? "#1769aa" : "white"
+					border.color: osmSite.named ? "white" : "#1769aa"
+					border.width: osmSite.named ? 1 : 2
+					MouseArea {
+						anchors.fill: parent
+						anchors.margins: -4
+						hoverEnabled: true
+						onContainsMouseChanged: {
+							if (containsMouse)
+								osmCard.show(model.coordinate, model.name, model.details, model.url, false)
+							else
+								osmCard.leave()
+						}
+						onClicked: osmCard.show(model.coordinate, model.name, model.details, model.url, true)
+					}
+				}
+			}
+		}
+
 		MapItemView {
 			id: mapItemView
 			model: mapHelper.model
@@ -109,6 +145,89 @@ Item {
 							color: model.isSelected ? "white" : "lightgrey"
 						}
 					}
+				}
+			}
+		}
+
+		// AI-generated (Claude)
+		// One card for the OpenStreetMap site under the mouse, or the one last
+		// clicked: its name, what it is, and a link that opens its page. It is
+		// declared after the user's own sites so it is drawn over them.
+		MapQuickItem {
+			id: osmCard
+			property string name: ""
+			property string details: ""
+			property string url: ""
+			property bool pinned: false
+			property bool hovered: false
+			property bool onLeft: false
+			visible: url !== "" && (pinned || hovered || osmCardArea.containsMouse)
+			// Beside the dot: to its right, or to its left near the map's right edge.
+			anchorPoint.x: onLeft ? osmCardBox.width + 9 : -9
+			anchorPoint.y: osmCardBox.height / 2
+			z: 10
+
+			// Show a site's card; a click pins it, a second click on the same site unpins it.
+			function show(coordinate, name, details, url, pin) {
+				if (url !== osmCard.url)
+					osmCard.pinned = pin
+				else if (pin)
+					osmCard.pinned = !osmCard.pinned
+				// Always refresh the content: a new extract can change a site under the same URL.
+				osmCard.coordinate = coordinate
+				osmCard.name = name
+				osmCard.details = details
+				osmCard.url = url
+				osmCard.onLeft = map.fromCoordinate(coordinate, false).x + 9 + osmCardBox.width > map.width
+				osmCard.hovered = true
+				osmCardLeaveTimer.stop()
+			}
+			// The mouse left the dot: hide the card soon, unless it moved onto the card.
+			function leave() {
+				osmCardLeaveTimer.restart()
+			}
+			Timer {
+				id: osmCardLeaveTimer
+				interval: 300
+				onTriggered: osmCard.hovered = false
+			}
+
+			sourceItem: Rectangle {
+				id: osmCardBox
+				width: osmCardText.width + 12
+				height: osmCardText.height + 8
+				radius: 3
+				color: "white"
+				border.color: "#1769aa"
+				Column {
+					id: osmCardText
+					x: 6; y: 4
+					Text {
+						// Names come from OpenStreetMap: show any markup in them as text.
+						textFormat: Text.PlainText
+						text: osmCard.name !== "" ? osmCard.name : qsTr("Dive site without a name")
+						font.pointSize: 9.0
+						font.bold: true
+					}
+					Text {
+						visible: osmCard.details !== ""
+						textFormat: Text.PlainText
+						text: osmCard.details
+						font.pointSize: 9.0
+					}
+					Text {
+						text: qsTr("Open in OpenStreetMap")
+						font.pointSize: 9.0
+						font.underline: true
+						color: "#1769aa"
+					}
+				}
+				MouseArea {
+					id: osmCardArea
+					anchors.fill: parent
+					hoverEnabled: true
+					cursorShape: Qt.PointingHandCursor
+					onClicked: Qt.openUrlExternally(osmCard.url)
 				}
 			}
 		}
