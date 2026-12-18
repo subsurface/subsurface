@@ -149,6 +149,17 @@ if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 	endif()
 	set(TEST_OSTC4_DIALOG TestOstc4Dialog)
 
+	add_executable(TestPreferencesDialog testpreferencesdialog.cpp)
+	target_link_libraries(TestPreferencesDialog subsurface_desktop_preferences subsurface_models_desktop
+		subsurface_interface subsurface_generated_ui subsurface_profile ${SUBSURFACE_MAPWIDGET}
+		subsurface_backend_shared subsurface_commands subsurface_corelib subsurface_stats
+		RESOURCE_LIBRARY ${QT_TEST_LIBRARIES} ${SUBSURFACE_LINK_LIBRARIES})
+	add_test(NAME TestPreferencesDialog COMMAND $<TARGET_FILE:TestPreferencesDialog>)
+	if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+		set_tests_properties(TestPreferencesDialog PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+	endif()
+	set(TEST_PREFERENCES_DIALOG TestPreferencesDialog)
+
 	add_executable(TestTextHyperlinkEventFilter testtexthyperlinkeventfilter.cpp testtexthyperlinkeventfilter.h)
 	target_link_libraries(TestTextHyperlinkEventFilter subsurface_generated_ui subsurface_interface
 		subsurface_profile ${SUBSURFACE_MAPWIDGET} subsurface_backend_shared
@@ -322,6 +333,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestOstc4Settings
 	${TEST_BT_DEVICE_POWER_DIALOG}
 	${TEST_OSTC4_DIALOG}
+	${TEST_PREFERENCES_DIALOG}
 	${TEST_TEXT_HYPERLINK_EVENT_FILTER}
 	${TEST_REGRESSION_RENDERING}
 	TestProfile
