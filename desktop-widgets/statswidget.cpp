@@ -49,7 +49,8 @@ void ChartItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &opt
 	if (!icon.isNull()) {
 		rect.translate(0, topSpace);
 		painter->drawPixmap(rect.topLeft(), icon);
-		rect.translate(icon.size().width() + iconSpace, (icon.size().height() - fm.height()) / 2);
+		QSize iconSize = icon.size() / icon.devicePixelRatio(); // logical size
+		rect.translate(iconSize.width() + iconSpace, (iconSize.height() - fm.height()) / 2);
 	}
 
 	painter->drawText(rect, name);

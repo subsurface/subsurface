@@ -32,6 +32,7 @@
 #endif
 
 #include <QMessageBox>
+#include <QApplication>
 #include <QInputDialog>
 #include <QWheelEvent>
 #include <QMenu>
@@ -1188,6 +1189,17 @@ void ProfileWidget2::updateDurationLine(PictureEntry &e)
 	}
 }
 
+// AI-generated (Claude): scale in device pixels, otherwise the thumbnail is
+// upscaled and blurry on screens with a scale factor (e.g. 150%).
+static QPixmap profileThumbnail(const QImage &img)
+{
+	qreal dpr = qApp->devicePixelRatio();
+	int size = lrint(Thumbnailer::defaultThumbnailSize() * dpr);
+	QPixmap res = QPixmap::fromImage(img.scaled(size, size, Qt::KeepAspectRatio));
+	res.setDevicePixelRatio(dpr);
+	return res;
+}
+
 // This function is called asynchronously by the thumbnailer if a thumbnail
 // was fetched from disk or freshly calculated.
 void ProfileWidget2::updateThumbnail(QString filenameIn, QImage thumbnail, duration_t duration)
@@ -1202,8 +1214,7 @@ void ProfileWidget2::updateThumbnail(QString filenameIn, QImage thumbnail, durat
 	// or its timestamp is outside of the profile.
 	if (it != pictures.end()) {
 		// Replace the pixmap of the thumbnail with the newly calculated one.
-		int size = Thumbnailer::defaultThumbnailSize();
-		it->thumbnail->setPixmap(QPixmap::fromImage(thumbnail.scaled(size, size, Qt::KeepAspectRatio)));
+		it->thumbnail->setPixmap(profileThumbnail(thumbnail));
 
 		// If the duration changed, update the line
 		if (duration.seconds != it->duration.seconds) {
@@ -1221,11 +1232,9 @@ ProfileWidget2::PictureEntry::PictureEntry(offset_t offsetIn, const std::string 
 	thumbnail(new DivePictureItem)
 {
 	QGraphicsScene *scene = profile->scene();
-	int size = Thumbnailer::defaultThumbnailSize();
 	scene->addItem(thumbnail.get());
 	thumbnail->setVisible(prefs.show_pictures_in_profile);
-	QImage img = Thumbnailer::instance()->fetchThumbnail(QString::fromStdString(filename), synchronous).scaled(size, size, Qt::KeepAspectRatio);
-	thumbnail->setPixmap(QPixmap::fromImage(img));
+	thumbnail->setPixmap(profileThumbnail(Thumbnailer::instance()->fetchThumbnail(QString::fromStdString(filename), synchronous)));
 	thumbnail->setFileUrl(QString::fromStdString(filename));
 	connect(thumbnail.get(), &DivePictureItem::removePicture, profile, &ProfileWidget2::removePicture);
 }

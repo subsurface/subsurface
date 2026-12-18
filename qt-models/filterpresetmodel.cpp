@@ -43,7 +43,7 @@ QVariant FilterPresetModel::data(const QModelIndex &index, int role) const
 		break;
 	case Qt::SizeHintRole:
 		if (index.column() == REMOVE)
-			return trashIcon().size();
+			return trashIcon().size() / trashIcon().devicePixelRatio();
 		break;
 	case Qt::ToolTipRole:
 		if (index.column() == REMOVE)

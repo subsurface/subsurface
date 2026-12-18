@@ -3,6 +3,7 @@
 #include "core/metrics.h"
 #include <QSvgRenderer>
 #include <QMouseEvent>
+#include <QApplication>
 #include "desktop-widgets/simplewidgets.h"
 
 QImage StarWidget::activeStar;
@@ -52,8 +53,8 @@ void StarWidget::paintEvent(QPaintEvent*)
 	QPixmap selected = QPixmap::fromImage(starActive());
 	QPixmap inactive = QPixmap::fromImage(starInactive());
 	const IconMetrics& metrics = defaultIconMetrics();
-	int dx = (metrics.sz_small - inactive.width()) / 2;
-	int dy = (metrics.sz_small - inactive.height()) / 2;
+	int dx = (metrics.sz_small - qRound(inactive.width() / inactive.devicePixelRatio())) / 2;
+	int dy = (metrics.sz_small - qRound(inactive.height() / inactive.devicePixelRatio())) / 2;
 
 	for (int i = 0; i < current; i++)
 		p.drawPixmap(i * metrics.sz_small + metrics.spacing, 0, selected);
@@ -78,7 +79,8 @@ void StarWidget::setCurrentStars(int value)
 
 static QImage grayImage(const QImage &coloredImg)
 {
-	QImage img = coloredImg;
+	// AI-generated (Claude): unpremultiplied, so qRgba() below can keep the edge alpha
+	QImage img = coloredImg.convertToFormat(QImage::Format_ARGB32);
 	for (int i = 0; i < img.width(); ++i) {
 		for (int j = 0; j < img.height(); ++j) {
 			QRgb rgb = img.pixel(i, j);
@@ -86,7 +88,7 @@ static QImage grayImage(const QImage &coloredImg)
 				continue;
 
 			int gray = qGray(rgb) * 2 / 5 + 40;
-			img.setPixel(i, j, qRgb(gray, gray, gray));
+			img.setPixel(i, j, qRgba(gray, gray, gray, qAlpha(rgb)));
 		}
 	}
 
@@ -98,19 +100,27 @@ StarWidget::StarWidget(QWidget *parent) : QWidget(parent, QFlag(0)),
 	readOnly(false)
 {
 	int dim = defaultIconMetrics().sz_small;
+	// AI-generated (Claude): render the stars in device pixels, otherwise they
+	// are upscaled and blurry on screens with a scale factor (e.g. 150%).
+	qreal dpr = qApp->devicePixelRatio();
 
 	if (activeStar.isNull()) {
 		QSvgRenderer render(QString(":star-icon"));
-		QPixmap renderedStar(dim, dim);
+		QPixmap renderedStar(qRound(dim * dpr), qRound(dim * dpr));
+		renderedStar.setDevicePixelRatio(dpr);
 
 		renderedStar.fill(Qt::transparent);
 		QPainter painter(&renderedStar);
 
 		render.render(&painter, QRectF(0, 0, dim, dim));
 		activeStar = renderedStar.toImage();
+		activeStar.setDevicePixelRatio(dpr);
 	}
-	if (inactiveStar.isNull())
-		inactiveStar = grayImage(activeStar.scaled(dim / 2, dim / 2, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+	if (inactiveStar.isNull()) {
+		int half = qRound(dim * dpr / 2);
+		inactiveStar = grayImage(activeStar.scaled(half, half, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+		inactiveStar.setDevicePixelRatio(dpr);
+	}
 	setFocusPolicy(Qt::StrongFocus);
 }
 
