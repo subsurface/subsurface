@@ -24,6 +24,7 @@ struct DivePixmaps;
 class DivePlannerPointsModel;
 class DiveProfileItem;
 class DiveReportedCeiling;
+class DiveSacItem;
 class DiveTemperatureItem;
 class DiveTextItem;
 class PartialPressureGasItem;
@@ -58,14 +59,15 @@ private:
 	PartialPressureGasItem *createPPGas(DataAccessor accessor, color_index_t color, color_index_t colorAlert,
 					    const double *thresholdSettingsMin, const double *thresholdSettingsMax);
 	template <int ACT, int MAX> void addTissueItems(double dpr);
-	void updateVisibility(bool diveHasHeartBeat, bool simplified); // Update visibility of non-interactive chart features according to preferences
-	void updateAxes(bool diveHasHeartBeat, bool simplified); // Update axes according to preferences
+	void updateVisibility(bool diveHasHeartBeat, bool diveHasSac, bool simplified); // Update visibility of non-interactive chart features according to preferences
+	void updateAxes(bool diveHasHeartBeat, bool diveHasSac, bool simplified); // Update axes according to preferences
 
 	friend class ProfileWidget2; // For now, give the ProfileWidget full access to the objects on the scene
 	double dpr; // Device Pixel Ratio. A DPR of one corresponds to a "standard" PC screen.
 	bool printMode;
 	bool isGrayscale;
 	bool empty; // The profile currently shows nothing.
+	bool sacHeartBeatShared = false; // SAC and heart rate are shown in one graph.
 	int maxtime;
 	int maxdepth;
 
@@ -78,6 +80,7 @@ private:
 	DiveCartesianAxis *cylinderPressureAxis;
 	DiveCartesianAxis *heartBeatAxis;
 	DiveCartesianAxis *percentageAxis;
+	DiveCartesianAxis *sacAxis;
 	std::vector<AbstractProfilePolygonItem *> profileItems;
 	DiveProfileItem *diveProfileItem;
 	DiveTemperatureItem *temperatureItem;
@@ -98,6 +101,7 @@ private:
 	DiveTextItem *decoModelParameters;
 	std::vector<DiveCalculatedTissue *> allTissues;
 	DiveHeartrateItem *heartBeatItem;
+	DiveSacItem *sacItem;
 	DivePercentageItem *percentageItem;
 	TankItem *tankItem;
 	std::shared_ptr<const DivePixmaps> pixmaps;
