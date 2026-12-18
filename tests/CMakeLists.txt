@@ -44,6 +44,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
 			NAME InstallTestsDataAndDependencies
 			COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_CURRENT_BINARY_DIR} --target install
 			)
+		set_tests_properties(InstallTestsDataAndDependencies PROPERTIES FIXTURES_SETUP WindowsTestStaging)
 	endif()
 endif()
 
@@ -148,6 +149,29 @@ if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 		set_tests_properties(TestOstc4Dialog PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 	endif()
 	set(TEST_OSTC4_DIALOG TestOstc4Dialog)
+
+	add_executable(TestPreferencesDialog testpreferencesdialog.cpp)
+	target_link_libraries(TestPreferencesDialog subsurface_desktop_preferences subsurface_models_desktop
+		subsurface_interface subsurface_generated_ui subsurface_profile ${SUBSURFACE_MAPWIDGET}
+		subsurface_backend_shared subsurface_commands subsurface_corelib subsurface_stats
+		RESOURCE_LIBRARY ${QT_TEST_LIBRARIES} ${SUBSURFACE_LINK_LIBRARIES})
+	# AI-generated (Claude)
+	if(CMAKE_SYSTEM_NAME STREQUAL "Windows" AND CMAKE_CROSSCOMPILING)
+		install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER} -DSUBSURFACE_TARGET=TestPreferencesDialog -DSUBSURFACE_SOURCE=${SUBSURFACE_SOURCE} -DSTAGING=${WINDOWS_STAGING_TESTS} -P ${CMAKE_SOURCE_DIR}/cmake/Modules/dlllist.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})")
+		if(WINE_PROGRAM)
+			add_test(NAME TestPreferencesDialog COMMAND "${WINE_PROGRAM}" "$<TARGET_FILE:TestPreferencesDialog>"
+				WORKING_DIRECTORY ${WINDOWS_STAGING_TESTS})
+			set_tests_properties(TestPreferencesDialog PROPERTIES
+				ENVIRONMENT "WINEPATH=${WINDOWS_STAGING_TESTS};WINEDEBUG=-all"
+				FIXTURES_REQUIRED WindowsTestStaging)
+		endif()
+	else()
+		add_test(NAME TestPreferencesDialog COMMAND $<TARGET_FILE:TestPreferencesDialog>)
+		if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+			set_tests_properties(TestPreferencesDialog PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+		endif()
+	endif()
+	set(TEST_PREFERENCES_DIALOG TestPreferencesDialog)
 
 	add_executable(TestTextHyperlinkEventFilter testtexthyperlinkeventfilter.cpp testtexthyperlinkeventfilter.h)
 	target_link_libraries(TestTextHyperlinkEventFilter subsurface_generated_ui subsurface_interface
@@ -322,6 +346,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestOstc4Settings
 	${TEST_BT_DEVICE_POWER_DIALOG}
 	${TEST_OSTC4_DIALOG}
+	${TEST_PREFERENCES_DIALOG}
 	${TEST_TEXT_HYPERLINK_EVENT_FILTER}
 	${TEST_REGRESSION_RENDERING}
 	TestProfile
