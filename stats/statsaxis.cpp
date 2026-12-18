@@ -8,7 +8,7 @@
 #include "zvalues.h"
 #include "core/pref.h"
 #include "core/subsurface-time.h"
-#include <math.h> // for lrint
+#include <math.h> // for lrint, llrint
 #include <numeric>
 #include <array> // for std::array
 #include <QFontMetrics>
@@ -527,15 +527,58 @@ void HistogramAxis::updateLabels()
 static const double seconds_in_day = 86400.0;
 static timestamp_t double_to_timestamp(double d)
 {
-	return timestamp_t{ lrint(d * seconds_in_day) };
+	// llrint(), not lrint(): long is 32-bit on Windows, so lrint() overflows
+	// for timestamps from 2038-01-19 03:14:08 UTC onwards.
+	return timestamp_t{ llrint(d * seconds_in_day) };
+}
+
+// AI-generated (Claude)
+// Days since 1970-01-01 for (year, month, day), month counted from 0.
+// Gives the same values as date_to_double(), but uses plain calendar
+// arithmetic instead of utc_mktime(). The extra boundary after the last bin can be
+// in the year 2100, which utc_mktime() rejects by returning 0.
+// Algorithm: days_from_civil() from
+// http://howardhinnant.github.io/date_algorithms.html
+static double axis_date_to_double(int year, int month, int day)
+{
+	int y = month < 2 ? year - 1 : year;
+	int era = (y >= 0 ? y : y - 399) / 400;
+	int yoe = y - era * 400;				// [0, 399]
+	int mp = month < 2 ? month + 10 : month - 2;		// March = 0
+	int doy = (153 * mp + 2) / 5 + day - 1;
+	int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+	return era * 146097.0 + doe - 719468.0;
+}
+
+// AI-generated (Claude)
+// Turn days since 1970-01-01 into (year, month, day), month counted from 0.
+// The inverse of axis_date_to_double(). This does not use utc_mkdate(),
+// which treats a timestamp of 0 as "no date" and returns year 0. A single
+// dive on 1970-01-02 widens the range to start at exactly 1970-01-01 00:00,
+// and the axis would then start at year 0.
+// Algorithm: civil_from_days() from
+// http://howardhinnant.github.io/date_algorithms.html
+static std::array<int, 3> double_to_day(double d)
+{
+	// Round to the second first, like utc_mkdate(double_to_timestamp(d)).
+	timestamp_t t = double_to_timestamp(d);
+	int64_t z = t / 86400 - (t % 86400 < 0 ? 1 : 0) + 719468;
+	int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+	int doe = (int)(z - era * 146097);					// [0, 146096]
+	int yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;	// [0, 399]
+	int doy = doe - (365 * yoe + yoe / 4 - yoe / 100);			// [0, 365]
+	int mp = (5 * doy + 2) / 153;						// March = 0
+	int day = doy - (153 * mp + 2) / 5 + 1;					// [1, 31]
+	int month = mp < 10 ? mp + 2 : mp - 10;					// January = 0
+	int year = (int)(yoe + era * 400) + (month < 2 ? 1 : 0);
+	return { year, month, day };
 }
 
 // Turn double to (year, month) pair
 static std::pair<int, int> double_to_month(double d)
 {
-	struct tm tm;
-	utc_mkdate(double_to_timestamp(d), &tm);
-	return { tm.tm_year, tm.tm_mon };
+	auto ymd = double_to_day(d);
+	return { ymd[0], ymd[1] };
 }
 
 // Increase (year, month) pair by one month
@@ -547,24 +590,24 @@ static void inc(std::pair<int, int> &ym)
 	}
 }
 
-static std::array<int, 3> double_to_day(double d)
-{
-	struct tm tm;
-	utc_mkdate(double_to_timestamp(d), &tm);
-	return { tm.tm_year, tm.tm_mon, tm.tm_mday };
-}
-
-// This is trashy: to increase a day, turn into timestamp and back.
-// This surely can be done better.
+// AI-generated (Claude)
+// Increase (year, month, day) by one day using plain calendar arithmetic.
+// Going through utc_mktime() would return 0 ("no date") once the date
+// leaves its supported range, sending the axis loop back to the year
+// 2000 and never terminating.
 static void inc(std::array<int, 3> &ymd)
 {
-	struct tm tm = { 0 };
-	tm.tm_year = ymd[0];
-	tm.tm_mon = ymd[1];
-	tm.tm_mday = ymd[2] + 1;
-	timestamp_t t = utc_mktime(&tm);
-	utc_mkdate(t, &tm);
-	ymd = { tm.tm_year, tm.tm_mon, tm.tm_mday };
+	static const int mdays[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+	int year = ymd[0];
+	bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+	int days_in_month = mdays[ymd[1]] + (ymd[1] == 1 && leap ? 1 : 0);
+	if (++ymd[2] > days_in_month) {
+		ymd[2] = 1;
+		if (++ymd[1] >= 12) {
+			ymd[1] = 0;
+			++ymd[0];
+		}
+	}
 }
 
 // Use heuristics to determine the preferred day/month format:
@@ -588,7 +631,7 @@ static std::pair<bool, char> day_format()
 // some tuning. However, it should ensure that no crazy number of bins is generated.
 // Ultimately, this should be replaced by a better and dynamic scheme
 // From and to are given in days since "epoch".
-static std::vector<HistogramAxisEntry> timeRangeToBins(double from, double to)
+std::vector<HistogramAxisEntry> timeRangeToBins(double from, double to)
 {
 	// from and two are given in days since the "Unix epoch".
 	// The lowest precision we do is two days.
@@ -599,19 +642,21 @@ static std::vector<HistogramAxisEntry> timeRangeToBins(double from, double to)
 	}
 
 	std::vector<HistogramAxisEntry> res;
+	// Year and month boundaries are at 00:00 on the 1st, so that the
+	// boundary after the last bin is after every dive in that bin.
 	if (to - from > 2.0 * 356.0) {
 		// For two years or more, do year based bins
-		int year_from = utc_year(double_to_timestamp(from));
-		int year_to = utc_year(double_to_timestamp(to)) + 1;
+		int year_from = double_to_day(from)[0];
+		int year_to = double_to_day(to)[0] + 1;
 		for (int year = year_from; year <= year_to; ++year)
-			res.push_back({ QString::number(year), date_to_double(year, 0, 0), true });
+			res.push_back({ QString::number(year), axis_date_to_double(year, 0, 1), true });
 	} else if (to - from > 2.0 * 30.0) {
 		// For two months or more, do month based bins
 		auto year_month_from = double_to_month(from);
 		auto year_month_to = double_to_month(to);
 		inc(year_month_to);
 		for (auto act = year_month_from; act <= year_month_to; inc(act)) {
-			double val = date_to_double(act.first, act.second, 0);
+			double val = axis_date_to_double(act.first, act.second, 1);
 			if (act.second == 0)
 				res.push_back({ QString::number(act.first), val, true });
 			else
@@ -629,7 +674,7 @@ static std::vector<HistogramAxisEntry> timeRangeToBins(double from, double to)
 		// Attention: In a histogramm axis, we must add one more entries than
 		// histogram bins. The entries are the values *between* the histograms.
 		for (auto act = day_from; act <= day_to; inc(act)) {
-			double val = date_to_double(act[0], act[1], act[2]);
+			double val = axis_date_to_double(act[0], act[1], act[2]);
 			if (act[1] == 0 && act[2] == 1) {
 				res.push_back({ QString::number(act[0]), val, true });
 			} else if (act[2] == 1) {

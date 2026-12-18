@@ -115,6 +115,10 @@ private:
 	int preferred_step;
 };
 
+// Bin boundaries of a DateAxis. from and to are days since 1970-01-01.
+// Not static, so that the regression tests can call it.
+std::vector<HistogramAxisEntry> timeRangeToBins(double from, double to);
+
 class DateAxis : public HistogramAxis {
 public:
 	DateAxis(StatsView &view, const QString &title, double from, double to, bool horizontal);
