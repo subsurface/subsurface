@@ -70,7 +70,27 @@
            </property>
           </widget>
          </item>
-         <item row="10" column="0">
+         <item row="9" column="0">
+          <layout class="QHBoxLayout" name="preferDownloadedCylindersLayout">
+           <property name="leftMargin">
+            <number>20</number>
+           </property>
+           <item>
+            <widget class="QCheckBox" name="preferDownloadedCylinders">
+             <property name="enabled">
+              <bool>false</bool>
+             </property>
+             <property name="text">
+              <string>Also take cylinders</string>
+             </property>
+             <property name="toolTip">
+              <string>Replace the cylinders and gases of the dives downloaded again with those of the download, keeping the cylinder sizes entered for them, instead of adding the downloaded cylinders to the existing ones. Use it to fix dives whose cylinders an earlier download got wrong. The changed cylinders are listed in a text file.</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </item>
+         <item row="11" column="0">
           <widget class="QCheckBox" name="logToFile">
            <property name="text">
             <string>Save libdivecomputer logfile</string>
@@ -84,14 +104,14 @@
            </property>
           </widget>
          </item>
-         <item row="12" column="0">
+         <item row="13" column="0">
           <widget class="QCheckBox" name="bluetoothMode">
            <property name="text">
             <string>Choose Bluetooth download mode</string>
            </property>
           </widget>
          </item>
-         <item row="12" column="1">
+         <item row="13" column="1">
           <widget class="QToolButton" name="chooseBluetoothDevice">
            <property name="toolTip">
             <string>Select a remote Bluetooth device.</string>
@@ -108,7 +128,7 @@
            </property>
           </widget>
          </item>
-         <item row="11" column="1">
+         <item row="12" column="1">
           <widget class="QToolButton" name="chooseDumpFile">
            <property name="text">
             <string>...</string>
@@ -122,7 +142,7 @@
            </property>
           </widget>
          </item>
-         <item row="10" column="1">
+         <item row="11" column="1">
           <widget class="QToolButton" name="chooseLogFile">
            <property name="text">
             <string>...</string>
@@ -136,14 +156,14 @@
            </property>
           </widget>
          </item>
-         <item row="9" column="0">
+         <item row="10" column="0">
           <widget class="QCheckBox" name="createNewTrip">
            <property name="text">
             <string>Download into new trip</string>
            </property>
           </widget>
          </item>
-         <item row="11" column="0">
+         <item row="12" column="0">
           <widget class="QCheckBox" name="dumpToFile">
            <property name="text">
             <string>Save libdivecomputer dumpfile</string>
@@ -317,7 +337,7 @@
 
           </layout>
          </item>
-         <item row="13" column="0">
+         <item row="14" column="0">
           <widget class="QCheckBox" name="syncDiveComputerTime">
            <property name="text">
             <string>Sync dive computer time</string>

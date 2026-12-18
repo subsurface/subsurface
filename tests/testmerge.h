@@ -14,6 +14,20 @@ private slots:
 	void testMergeBackwards();
 	void testReimportDoesNotReplaceUnchangedDives();
 	void testMergeWeights();
+	void testWriteCylinderChanges(); // AI-generated (Claude)
+	void testPreferDownloadedCylindersKeepsCcrOxygen();
+	void testPreferDownloadedCylindersKeepsCcrStart(); // AI-generated (Claude)
+	void testMergeKeepsExplicitCcrStart(); // AI-generated (Claude)
+	void testPreferDownloadedCylindersUnprovenCcrDiluent(); // AI-generated (Claude)
+	void testPreferDownloadedCylindersKeepsGasChanges();
+	void testPreferDownloadedCylinders();
+	void testPreferDownloadedCylindersByTank();
+	void testPreferDownloadedCylindersTankWithoutEvidence();
+	void testPreferDownloadedCylindersUnprovenSidemount(); // AI-generated (Claude)
+	void testPreferDownloadedCylindersImportFlag();
+	void testPreferDownloadedCylindersPressures(); // AI-generated (Claude)
+	void testPreferDownloadedCylindersClosestReadings(); // AI-generated (Claude)
+	void testPreferDownloadedCylindersSidemountPair(); // AI-generated (Claude)
 };
 
 #endif
