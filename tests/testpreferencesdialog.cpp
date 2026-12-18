@@ -35,6 +35,7 @@ private slots:
 	void fittedFrame();
 	void openAndReopen_data();
 	void openAndReopen();
+	void reopenOnAnotherScreen();
 	void applyCancelAndSave();
 
 private:
@@ -241,6 +242,37 @@ void TestPreferencesDialog::openAndReopen()
 		}
 		dialog.close();
 	}
+}
+
+// AI-generated (Claude)
+void TestPreferencesDialog::reopenOnAnotherScreen()
+{
+	QWidget invoker;
+	invoker.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&invoker));
+	QScreen *first = invoker.windowHandle()->screen();
+	QScreen *second = nullptr;
+	for (QScreen *screen : first->virtualSiblings()) {
+		if (screen != first && !screen->geometry().intersects(first->geometry())) {
+			second = screen;
+			break;
+		}
+	}
+	if (!second)
+		QSKIP("Requires two non-overlapping screens on the same virtual desktop");
+
+	PreferencesDialog dialog;
+	dialog.showFor(&invoker);
+	QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+	QCOMPARE(dialog.windowHandle()->screen(), first);
+	dialog.close();
+
+	invoker.move(second->availableGeometry().center());
+	QTRY_COMPARE(invoker.windowHandle()->screen(), second);
+	dialog.showFor(&invoker);
+	QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+	QTRY_COMPARE(dialog.windowHandle()->screen(), second);
+	QTRY_VERIFY(second->availableGeometry().intersected(second->geometry()).contains(dialog.frameGeometry()));
 }
 
 void TestPreferencesDialog::applyCancelAndSave()

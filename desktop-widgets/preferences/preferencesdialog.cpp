@@ -117,15 +117,15 @@ void PreferencesDialog::showFor(QWidget *invokingWindow)
 {
 	if (!isVisible()) {
 		QWindow *invoker = invokingWindow->window()->windowHandle();
-		const bool firstOpen = !windowHandle();
-		QScreen *screen = windowHandle() ? windowHandle()->screen() : nullptr;
+		QScreen *previousScreen = windowHandle() ? windowHandle()->screen() : nullptr;
+		QScreen *screen = invoker ? invoker->screen() : nullptr;
 		if (!screen)
-			screen = invoker ? invoker->screen() : QGuiApplication::primaryScreen();
+			screen = previousScreen ? previousScreen : QGuiApplication::primaryScreen();
 
 		create();
 		if (screen) {
 			windowHandle()->setScreen(screen);
-			fitToScreen(screen, firstOpen);
+			fitToScreen(screen, screen != previousScreen);
 		}
 		fitAfterMapping = true;
 	}
