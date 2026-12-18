@@ -28,6 +28,7 @@ public:
 	// is kept sorted - isn't necessarily the last one.
 	int add();
 	void remove(int row);
+	bool canRemove(int row) const;
 
 signals:
 	// Emitted after setData() applies a DESCRIPTION (rename) edit. Lets

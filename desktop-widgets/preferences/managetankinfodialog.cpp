@@ -7,6 +7,7 @@
 #include <QAbstractItemView>
 #include <QHeaderView>
 #include <QItemSelectionModel>
+#include <QMessageBox>
 
 ManageTankInfoDialog::ManageTankInfoDialog(const QString &trackedName, QWidget *parent) : QDialog(parent),
 	ui(new Ui::ManageTankInfoDialog),
@@ -72,6 +73,13 @@ void ManageTankInfoDialog::removeSelected()
 	QModelIndex index = ui->tankTypes->currentIndex();
 	if (!index.isValid())
 		return;
+	// AI-generated (Claude): explain instead of silently ignoring the click
+	if (!model->canRemove(index.row())) {
+		QMessageBox::information(this, tr("Cylinder type cannot be removed"),
+			tr("This cylinder type is only listed because of dives in the current dive log, so it cannot be removed here. "
+			   "It disappears once no dive uses it and the dive log is opened again."));
+		return;
+	}
 	model->remove(index.row());
 }
 
