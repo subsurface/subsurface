@@ -5,6 +5,7 @@
 #include "core/color.h"
 
 #include <cmath>
+#include <QIcon>
 
 DivePixmaps::~DivePixmaps()
 {
@@ -12,7 +13,9 @@ DivePixmaps::~DivePixmaps()
 
 static QPixmap createPixmap(const char *name, int size)
 {
-	return QPixmap(QString(name)).scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+	// AI-generated (Claude): QIcon renders at the device pixel ratio (SVGs at
+	// full resolution), a scaled QPixmap is blurry on scaled screens (e.g. 150%).
+	return QIcon(QString(name)).pixmap(size, size);
 }
 
 DivePixmaps::DivePixmaps(int dpr) : dpr(dpr)

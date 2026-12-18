@@ -49,7 +49,7 @@ void DiveEventItem::setupPixmap(const struct gasmix lastgasmix, divemode_t lastd
 			setPixmap(pixmaps.onCCRLoop);
 	} else if (ev.type == SAMPLE_EVENT_BOOKMARK) {
 		setPixmap(pixmaps.bookmark);
-		setOffset(QPointF(0.0, -pixmap().height()));
+		setOffset(QPointF(0.0, -pixmap().height() / pixmap().devicePixelRatio()));
 	} else if (ev.is_gaschange()) {
 		auto [mix, divemode] = dive->get_gasmix_from_event(ev, dc);
 		struct icd_data icd_data;
