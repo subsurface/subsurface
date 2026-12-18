@@ -10,12 +10,15 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QProcess>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QStackedWidget>
+#include <QStandardPaths>
 #include <QStyle>
 #include <QTemporaryDir>
 #include <QTest>
@@ -36,6 +39,7 @@ private slots:
 	void openAndReopen_data();
 	void openAndReopen();
 	void reopenOnAnotherScreen();
+	void refitAfterLateFrameMargins();
 	void applyCancelAndSave();
 
 private:
@@ -273,6 +277,52 @@ void TestPreferencesDialog::reopenOnAnotherScreen()
 	QVERIFY(QTest::qWaitForWindowExposed(&dialog));
 	QTRY_COMPARE(dialog.windowHandle()->screen(), second);
 	QTRY_VERIFY(second->availableGeometry().intersected(second->geometry()).contains(dialog.frameGeometry()));
+}
+
+// AI-generated (Claude)
+void TestPreferencesDialog::refitAfterLateFrameMargins()
+{
+	if (QApplication::platformName() != QStringLiteral("xcb"))
+		QSKIP("Requires Qt XCB");
+	const QString xprop = QStandardPaths::findExecutable(QStringLiteral("xprop"));
+	if (xprop.isEmpty())
+		QSKIP("Requires xprop to simulate a late frame extents update");
+	QProcess wmSupport;
+	wmSupport.start(xprop, {QStringLiteral("-root"), QStringLiteral("_NET_SUPPORTED")});
+	QVERIFY(wmSupport.waitForFinished());
+	if (!wmSupport.readAllStandardOutput().contains("_NET_FRAME_EXTENTS"))
+		QSKIP("Requires a window manager that advertises _NET_FRAME_EXTENTS");
+
+	QWidget invoker;
+	invoker.show();
+	PreferencesDialog dialog;
+	dialog.showFor(&invoker);
+	QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+	QTRY_VERIFY(!dialog.fitAfterMapping);
+	QTest::qWait(300); // Let the initial post-paint fit finish before changing the property.
+
+	QWindow *window = dialog.windowHandle();
+	QScreen *screen = window->screen();
+	const QRect workArea = screen->availableGeometry().intersected(screen->geometry());
+	const int initialHeight = dialog.height();
+	const int bottomMargin = qRound((workArea.height() - initialHeight / 2) * window->devicePixelRatio());
+	const auto property = QStringLiteral("_NET_FRAME_EXTENTS");
+	QSignalSpy heights(window, &QWindow::heightChanged);
+	QVERIFY(dialog.frameMarginsTimer.isActive());
+	// Change only this test window's reported extents, not the actual decorations.
+	QCOMPARE(QProcess::execute(xprop, {QStringLiteral("-id"), QString::number(window->winId()),
+					  QStringLiteral("-f"), property, QStringLiteral("32c"),
+					  QStringLiteral("-set"), property,
+					  QStringLiteral("0, 0, 0, %1").arg(bottomMargin)}), 0);
+	const int expectedMargin = qRound(bottomMargin / window->devicePixelRatio());
+	QTRY_COMPARE(window->frameMargins().bottom(), expectedMargin);
+	const int expectedHeight = workArea.height() - expectedMargin;
+	QVERIFY(expectedHeight < initialHeight);
+	// The window manager can write its real extents back when the window
+	// resizes, so check that the late update caused the expected resize.
+	QTRY_VERIFY(heights.contains({expectedHeight}));
+	dialog.close();
+	QVERIFY(!dialog.frameMarginsTimer.isActive());
 }
 
 void TestPreferencesDialog::applyCancelAndSave()

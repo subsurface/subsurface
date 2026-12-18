@@ -26,7 +26,6 @@
 #include <QGuiApplication>
 #include <QScreen>
 #include <QScrollArea>
-#include <QTimer>
 #include <QWindow>
 
 namespace {
@@ -107,6 +106,15 @@ PreferencesDialog::PreferencesDialog()
 		pagesStack, &QStackedWidget::setCurrentIndex);
 	connect(buttonBox, &QDialogButtonBox::clicked,
 		this, &PreferencesDialog::buttonClicked);
+
+	// AI-generated (Claude)
+	// Qt's XCB backend updates its cached frame margins when the window
+	// manager reports new extents, but exposes no frame-margins signal.
+	connect(&frameMarginsTimer, &QTimer::timeout, this, [this] {
+		QWindow *window = windowHandle();
+		if (window && window->frameMargins() != fittedMargins)
+			fitToScreen(window->screen(), false);
+	});
 }
 
 PreferencesDialog::~PreferencesDialog()
@@ -128,6 +136,8 @@ void PreferencesDialog::showFor(QWidget *invokingWindow)
 			fitToScreen(screen, screen != previousScreen);
 		}
 		fitAfterMapping = true;
+		if (QGuiApplication::platformName() == QStringLiteral("xcb"))
+			frameMarginsTimer.start(250);
 	}
 	show();
 	raise();
@@ -154,6 +164,7 @@ void PreferencesDialog::fitToScreen(QScreen *screen, bool centre)
 		return;
 
 	const QMargins margins = windowHandle()->frameMargins();
+	fittedMargins = margins;
 	const QSize preferredSize = sizeHint();
 	QPoint position = frameGeometry().topLeft();
 	if (centre) {
@@ -180,6 +191,12 @@ void PreferencesDialog::paintEvent(QPaintEvent *event)
 		});
 	}
 	QDialog::paintEvent(event);
+}
+
+void PreferencesDialog::hideEvent(QHideEvent *event)
+{
+	frameMarginsTimer.stop();
+	QDialog::hideEvent(event);
 }
 
 void PreferencesDialog::buttonClicked(QAbstractButton* btn)

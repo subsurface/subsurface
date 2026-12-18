@@ -3,6 +3,8 @@
 #define PREFERENCES_WIDGET_H
 
 #include <QDialog>
+#include <QMargins>
+#include <QTimer>
 
 class AbstractPreferencesWidget;
 class QListWidget;
@@ -27,6 +29,7 @@ private:
 				 const QMargins &frameMargins);
 	void fitToScreen(QScreen *screen, bool centre);
 	void paintEvent(QPaintEvent *event) override;
+	void hideEvent(QHideEvent *event) override;
 	void cancelRequested();
 	void applyRequested(bool closeIt);
 	void buttonClicked(QAbstractButton *btn);
@@ -35,6 +38,8 @@ private:
 	QStackedWidget *pagesStack;
 	QDialogButtonBox *buttonBox;
 	bool fitAfterMapping = false;
+	QMargins fittedMargins;
+	QTimer frameMarginsTimer;
 };
 
 #endif
