@@ -4,24 +4,27 @@
 # Publish a summary of a pull request's test builds to its Artifacts tab:
 # download links for the builds that succeeded, and links to the failed jobs
 # for the ones that did not. There is one artifact per pull request, named
-# ARTIFACT_NAME, replaced on each push. Publishing it posts no comment and
-# sends no notification.
+# ARTIFACT_NAME, updated as the builds progress. Publishing it posts no
+# comment and sends no notification.
 #
 # Pull request artifacts are a GitHub public preview (December 2026); readers
 # enable them under Feature preview. Only publish_artifact depends on it.
+# Each version is tied to the commit it describes. After a push, the
+# Artifacts tab marks the previous commit's summary as outdated ("1 commit
+# behind") until a version for the new head is published.
 #
 # Run by .github/workflows/artifact-links.yml each time one of the build
-# workflows in BUILDS finishes. Whichever commit that run built, it
-# summarises the pull request's current head commit, and does nothing until
-# all of that commit's builds have finished. So a late result from an older
-# push cannot publish stale downloads, and it cannot lose the newer commit's
-# summary either (GitHub may drop a queued run of this workflow in favour of
-# a later one).
+# workflows in BUILDS starts or finishes. Whichever commit that run built, it
+# summarises the pull request's current head commit: the builds that have
+# finished, and the ones still running. So the new commit's summary appears
+# as soon as its first build starts, a late result from an older push cannot
+# publish stale downloads, and nothing is lost when GitHub drops a queued run
+# of this workflow in favour of a later one.
 #
 # Environment:
 #   GH_TOKEN     token that can read Actions runs and write PR artifacts
 #   REPO         owner/name of the base repository
-#   HEAD_SHA     commit the finished workflow run built (only logged)
+#   HEAD_SHA     commit the triggering workflow run built (only logged)
 #   HEAD_OWNER   owner of the repository the pull request comes from
 #   HEAD_BRANCH  branch the pull request comes from
 #   DRY_RUN      if 1, print the summary instead of publishing it
@@ -66,20 +69,23 @@ log() {
 }
 
 # Print "<number><TAB><head sha>" for the open pull request from
-# HEAD_OWNER:HEAD_BRANCH, or nothing if there is none. The pull request is
-# looked up by branch because GitHub leaves it out of the workflow_run event
-# when it comes from a fork.
+# HEAD_OWNER:HEAD_BRANCH into master, or nothing if there is none. The pull
+# request is looked up by branch because GitHub leaves it out of the
+# workflow_run event when it comes from a fork. The build workflows only run
+# for pull requests into master, so a pull request from the same branch into
+# another base is not the one that was built.
 find_pr() {
 	gh api -X GET "repos/$REPO/pulls" \
-		-f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" -f per_page=1 \
+		-f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" -f base=master -f per_page=1 \
 		--jq '.[0] | select(. != null) | "\(.number)\t\(.head.sha)"'
 }
 
 # Print a JSON array holding, for each workflow in BUILDS that ran for SHA,
 # its most recent pull_request run from this pull request's branch (another
-# branch can be at the same commit), with .path stripped of any "@ref". A workflow that was never
-# triggered for this commit (for example the documentation workflow, which
-# only runs when certain paths change) is simply absent.
+# branch can be at the same commit), with .path stripped of any "@ref". A
+# workflow with no run for this commit is simply absent: for example the
+# documentation workflow, which only runs when certain paths change, or a
+# workflow that is disabled or has not started yet.
 fetch_runs() {
 	local paths
 	paths=$(printf '%s\n' "${BUILDS[@]}" | cut -d'|' -f1 | jq -R . | jq -s .)
@@ -96,6 +102,13 @@ fetch_runs() {
 # for a maintainer to approve it (first-time contributors) has not.
 all_finished() {
 	jq -e 'all(.[]; .status == "completed" and .conclusion != "action_required")' >/dev/null
+}
+
+# Succeed if the run in the JSON object $1 is waiting for a maintainer to
+# approve it. GitHub reports that as a status on some runs and as a
+# conclusion on others.
+awaiting_approval() {
+	jq -e '.status == "action_required" or .conclusion == "action_required"' <<<"$1" >/dev/null
 }
 
 # Print a link to each artifact of run $1 that has not expired, with its
@@ -129,11 +142,19 @@ table_row() {
 	local runs=$1 path=$2 label=$3 run id url conclusion downloads details result
 	run=$(jq -c --arg p "$path" 'map(select(.path == $p))[0] // empty' <<<"$runs")
 	if [[ -z $run ]]; then
-		printf '| %s | not built | not triggered by the files this change touches |\n' "$label"
+		printf '| %s | not built | no run found for this commit |\n' "$label"
 		return
 	fi
 	id=$(jq -r .id <<<"$run")
 	url=$(jq -r .html_url <<<"$run")
+	if awaiting_approval "$run"; then
+		printf '| %s | waiting | a maintainer needs to approve the [run](%s) |\n' "$label" "$url"
+		return
+	fi
+	if [[ $(jq -r .status <<<"$run") != completed ]]; then
+		printf '| %s | building | [run](%s) |\n' "$label" "$url"
+		return
+	fi
 	conclusion=$(jq -r .conclusion <<<"$run")
 	# Fetch the details on their own lines, so that a failed API call stops
 	# the script instead of leaving the cell empty. Whatever the result, list
@@ -159,6 +180,9 @@ build_body() {
 	printf '### Test builds for [`%s`](https://github.com/%s/pull/%s/commits/%s)\n\n' \
 		"${SHA:0:7}" "$REPO" "$pr" "$SHA"
 	printf 'These are unmerged test builds of this pull request, for trying out the change. Use them at your own risk. Downloading needs a GitHub login.\n\n'
+	if ! all_finished <<<"$runs"; then
+		printf 'Some builds have not finished yet. This summary is updated as each one finishes.\n\n'
+	fi
 	printf '| Platform | Result | Downloads or details |\n|---|---|---|\n'
 	for entry in "${BUILDS[@]}"; do
 		table_row "$runs" "${entry%%|*}" "${entry#*|}"
@@ -173,8 +197,8 @@ publish_artifact() {
 		-f type=generic -f commit_oid="$SHA" -f body="$body" >/dev/null
 }
 
-# Find the pull request, check its head commit's builds have all finished,
-# then publish that commit's summary.
+# Find the pull request, then publish its head commit's summary, whether or
+# not all of that commit's builds have finished.
 main() {
 	: "${REPO:?}" "${HEAD_SHA:?}" "${HEAD_OWNER:?}" "${HEAD_BRANCH:?}"
 	local pr_line pr_now runs body
@@ -194,11 +218,6 @@ main() {
 		log "No test builds ran for ${SHA:0:7}; nothing to summarise."
 		return
 	fi
-	if ! all_finished <<<"$runs"; then
-		log "Builds for ${SHA:0:7} are still running; the last one to finish will publish."
-		return
-	fi
-
 	body=$(build_body "$pr" "$runs")
 	if [[ ${DRY_RUN:-0} == 1 ]]; then
 		printf '%s\n' "$body"

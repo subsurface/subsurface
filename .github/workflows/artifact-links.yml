@@ -2,10 +2,11 @@ name: Publish test build summary to pull request
 
 # AI-generated (Claude)
 #
-# Once all the workflows below have finished for a pull request's head
-# commit, publishes a summary to the pull request's Artifacts tab, with
-# download links for the test builds and links to any failed jobs. It posts
-# no comment. See scripts/ci-build-summary.sh for the details.
+# Each time one of the workflows below starts or finishes for a pull
+# request, publishes a summary of the pull request's head commit to its
+# Artifacts tab: download links for the test builds, links to any failed
+# jobs, and which builds are still running. It posts no comment. See
+# scripts/ci-build-summary.sh for the details.
 #
 # GitHub runs workflow_run workflows from the copy on the default branch, so
 # changes to this file or the script only take effect once merged.
@@ -21,6 +22,7 @@ on:
       - Android Qt 6
       - Mac
     types:
+      - requested
       - completed
 
 permissions: read-all
@@ -32,7 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     # One summary job at a time per pull request branch, so two builds
-    # finishing together cannot both publish. GitHub may drop a queued job in
+    # starting or finishing together cannot publish out of order. GitHub may drop a queued job in
     # favour of a newer one; that loses nothing, because every job summarises
     # the pull request's current head, whichever run triggered it. Runs for
     # pushes to master are skipped by the `if`, and their group name (this
