@@ -14,12 +14,13 @@
 # behind") until a version for the new head is published.
 #
 # Run by .github/workflows/artifact-links.yml each time one of the build
-# workflows in BUILDS starts or finishes. Whichever commit that run built, it
-# summarises the pull request's current head commit: the builds that have
-# finished, and the ones still running. So the new commit's summary appears
-# as soon as its first build starts, a late result from an older push cannot
-# publish stale downloads, and nothing is lost when GitHub drops a queued run
-# of this workflow in favour of a later one.
+# workflows in BUILDS starts (including a rerun) or finishes. Whichever
+# commit that run built, it summarises the pull request's current head
+# commit: the builds that have finished, and the ones still running. So the
+# new commit's summary appears as soon as its first build starts, a late
+# result from an older push cannot publish stale downloads, and nothing is
+# lost when GitHub drops a queued run of this workflow in favour of a later
+# one.
 #
 # Environment:
 #   GH_TOKEN     token that can read Actions runs and write PR artifacts
