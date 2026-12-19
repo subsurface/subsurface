@@ -21,8 +21,10 @@ on:
       - Windows MSVC
       - Android Qt 6
       - Mac
+    # in_progress rather than requested, because GitHub sends in_progress
+    # for a rerun as well as for a new run, but sends requested only once.
     types:
-      - requested
+      - in_progress
       - completed
 
 permissions: read-all
