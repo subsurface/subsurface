@@ -1,7 +1,19 @@
-name: Add artifact links to pull request
+name: Publish test build summary to pull request
+
+# AI-generated (Claude)
+#
+# Each time one of the workflows below starts or finishes for a pull
+# request, publishes a summary of the pull request's head commit to its
+# Artifacts tab: download links for the test builds, links to any failed
+# jobs, and which builds are still running. It posts no comment. See
+# scripts/ci-build-summary.sh for the details.
+#
+# GitHub runs workflow_run workflows from the copy on the default branch, so
+# changes to this file or the script only take effect once merged.
 
 on:
   workflow_run:
+    # Keep in step with BUILDS in scripts/ci-build-summary.sh.
     workflows:
       - Publish the Documentation
       - Ubuntu 20.04 / Qt 5 for AppImage
@@ -9,30 +21,48 @@ on:
       - Windows MSVC
       - Android Qt 6
       - Mac
+    # in_progress rather than requested, because GitHub sends in_progress
+    # for a rerun as well as for a new run, but sends requested only once.
     types:
+      - in_progress
       - completed
 
 permissions: read-all
 
 jobs:
-  artifacts-url-comments:
-    name: Add artifact links to PR and issues
+  build-summary:
+    name: Summarise test builds
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-24.04
 
+    # One summary job at a time per pull request branch, so two builds
+    # starting or finishing together cannot publish out of order. GitHub may drop a queued job in
+    # favour of a newer one; that loses nothing, because every job summarises
+    # the pull request's current head, whichever run triggered it. Runs for
+    # pushes to master are skipped by the `if`, and their group name (this
+    # repository's own master branch) is never a pull request's.
+    concurrency:
+      group: build-summary-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+
     permissions:
-      issues: write
+      contents: read
       pull-requests: write
       actions: read
 
     steps:
-    - name: Add artifact links to PR and issues
-      if: github.event.workflow_run.event == 'pull_request'
-      uses: tonyhallett/artifacts-url-comments@v1.1.0
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    # This checks out the default branch, never the pull request's code.
+    - name: checkout the summary script
+      uses: actions/checkout@v7.0.1
       with:
-        prefix: "**Artifacts:**"
-        suffix: "_**WARNING:** Use at your own risk._"
-        format: name
-        addTo: pull
-        errorNoArtifacts: false
+        persist-credentials: false
+        sparse-checkout: .github/workflows/scripts
+
+    - name: publish the summary
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        REPO: ${{ github.repository }}
+        HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+        HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      run: .github/workflows/scripts/ci-build-summary.sh
