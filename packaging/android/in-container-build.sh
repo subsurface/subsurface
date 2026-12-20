@@ -94,9 +94,19 @@ MC_HASH=$(cat \
 	| sha256sum | awk '{print $1}')
 
 # AI-generated (Claude)
-# Determine whether mobilecomponents.sh needs to run. Rebuild if:
-#   - the stamp file is missing or its hash doesn't match (inputs changed)
-#   - the stamp matches but required outputs are missing (partial/failed build)
+# rcc lists the paths from the same manifest used to generate qrc_icons.cpp.
+check_mobile_icons() {
+	local icons icon
+	icons=$("${QT_HOST_PATH}/libexec/rcc" --list "${SUBSURFACE_SOURCE}/mobile-widgets/3rdparty/icons.qrc") || return 1
+	while IFS= read -r icon; do
+		if [ ! -f "$icon" ]; then
+			echo "Missing mobile icon: $icon" >&2
+			return 1
+		fi
+	done <<< "$icons"
+}
+
+# Rebuild on changed inputs or missing outputs, even if the stamp matches.
 MC_NEEDS_REBUILD=0
 MC_REBUILD_REASON=""
 if [ ! -f "${MC_STAMP}" ] || [ "$(cat "${MC_STAMP}" 2>/dev/null)" != "${MC_HASH}" ]; then
@@ -105,9 +115,12 @@ if [ ! -f "${MC_STAMP}" ] || [ "$(cat "${MC_STAMP}" 2>/dev/null)" != "${MC_HASH}
 elif [ ! -f "${SUBSURFACE_SOURCE}/mobile-widgets/3rdparty/ECM/cmake/ECMConfig.cmake" ]; then
 	MC_NEEDS_REBUILD=1
 	MC_REBUILD_REASON="ECM output missing"
-elif [ ! -f "${ANDROID_INSTALL_PREFIX}/lib/libKF6Kirigami.so" ]; then
+elif [ ! -f "${ANDROID_INSTALL_PREFIX}/lib/libKirigami.so" ]; then
 	MC_NEEDS_REBUILD=1
 	MC_REBUILD_REASON="Kirigami output missing"
+elif ! check_mobile_icons; then
+	MC_NEEDS_REBUILD=1
+	MC_REBUILD_REASON="icon resources missing"
 fi
 
 if [ "${MC_NEEDS_REBUILD}" = "1" ]; then
@@ -122,6 +135,7 @@ if [ "${MC_NEEDS_REBUILD}" = "1" ]; then
 		-DANDROID_ABI="${ANDROID_BUILD_ABI}" \
 		-DANDROID_PLATFORM="${ANDROID_PLATFORM}" \
 		-DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384"
+	check_mobile_icons
 	echo "${MC_HASH}" > "${MC_STAMP}"
 else
 	echo "=== Skipping mobilecomponents.sh (cache complete and unchanged) ==="
