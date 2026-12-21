@@ -1711,6 +1711,78 @@ list becomes a repository of useful information outside of the dive list.
 At the top left of the dive sites management panel is a button "Purge unused dive sites". Selecting this button
 deletes all the dive sites that do not have associated dives.
 
+[[S_CommunitySites]]
+=== Community dive sites
+
+Besides your own dive sites, the *Dive Map* can show dive sites that other divers have
+recorded. By default these come from OpenStreetMap, the free map of the world that anyone
+can edit: each day its dive sites are published as a single file, and _Subsurface_ fetches
+that file (or just the part that changed since the last time). They are drawn as small
+dots under your own sites, in a color for each source. Hovering over a dot, or clicking it,
+shows a card with the site's name, what it is (for example "Wreck, 28 m") and a link to its
+page.
+
+Fetching a source only reads from it. Nothing about your dives or your sites is sent.
+The sources, their colors and how often they are fetched are set in the
+xref:S_Pref_divesites[Dive sites preferences].
+
+==== Using a community site for a dive
+
+There are two ways to use a community site for the dives that are selected in the
+*Dive List*:
+
+* On the *Dive Map*, click the site's dot. If the site can be logged as a dive site and isn't
+  already the dive's site, the card has a button "Use this site for this dive".
+* In the *Notes* tab, type part of the site's name in the *Location* field. After your own
+  sites, the list offers matching community sites, each with a dot in its source's color
+  and, if the dive has a position, how far it is from the dive.
+
+Either way, _Subsurface_ uses your own site that is already linked to the community site.
+If you have none, it makes a new site with the community site's name and position, linked
+to it. If the dive already has a site of yours and you use the button on the map,
+_Subsurface_ asks whether your site is the community site. If you say it is, your site is
+linked to it and keeps its name, position and notes. Otherwise the dive gets a new site.
+Either step can be undone with _Edit -> Undo_. As with other edits of several dives (see
+_Editing several selected dives simultaneously_), the site changes for the selected dives
+that had the same site as the current dive.
+
+Only places that are dive sites in their own right can be chosen. A place where divers get
+in, or a thing to see during a dive, is shown on the map but can't be a dive's site.
+
+==== The link to a community site
+
+A linked site keeps a short reference to the community site, such as `osm:node/3338691785`
+for a point in OpenStreetMap. It is shown in the *Community site* field when you edit the
+dive site, and the *Open* button beside it opens the community site's page. To link a site
+by hand, paste the OpenStreetMap point into that field, as `node/3338691785` or as its
+openstreetmap.org address. Clear the field to remove the link. A community site can be
+linked to only one of your sites: if another of your sites has the link, _Subsurface_ asks
+before moving it. When you merge dive sites, the site they are merged into keeps its own
+link; if it has none, it takes the link of the merged sites, unless they have two different
+ones.
+
+The link is saved with your dive log, in both the local file and the cloud storage. Older
+versions of _Subsurface_ ignore it, and drop it if they save the log.
+
+==== Adding one of your sites to OpenStreetMap
+
+If one of your sites isn't in OpenStreetMap yet, you can add it. Edit the dive site and click
+*Add to OpenStreetMap...* beside the *Community site* field. The site needs coordinates.
+
+_Subsurface_ first lists exactly what it would pass to the web page that adds the site:
+the site's name, its position, the depth of your deepest dive there and the date of your
+last dive there. Untick anything you would rather not pass on. These values are all that
+_Subsurface_ puts in the page's address: nothing else from your log goes with them. Your
+browser then fetches the page as it would any other. Clicking *Open in the browser* opens
+the page, OSM-divespot, with those values filled in. You can change any of them there.
+
+Saving on that page needs an OpenStreetMap account, and makes the site public under the
+Open Database License. When it is saved, the page shows the new point's number, such as
+`node/12345678`, with a button to copy it. Paste it into the *Community site* field in
+_Subsurface_ and your site is linked straight away. The new site is in the next daily
+extract of OpenStreetMap's dive sites, and so on the *Dive Map* of anyone who shows
+community sites once their copy is next fetched.
+
 [[S_LoadImage]]
 === Adding photographs or videos to dives
 
@@ -3901,6 +3973,56 @@ a click on the *Dive Map panel* at the bottom right of the _Subsurface_ window, 
 the name of the closest known location. This function only works if _Subsurface_ has an
 Internet connection. The preference of the dive site name can be configured, e.g. _Country/State/City_
 or _City/State/Country_.
+
+[[S_Pref_divesites]]
+=== Dive sites
+
+This panel sets where the community dive sites on the *Dive Map* come from (see
+xref:S_CommunitySites[Community dive sites]). Untick *Show community dive sites on the map*
+to hide them all; _Subsurface_ then fetches nothing.
+
+Each line of the table is one source: a file of dive sites, kept in a git repository.
+_Subsurface_ keeps a copy of each source and fetches only what has changed. For each source:
+
+* *Show* turns the source on or off.
+* *Name* is shown on the sites from that source. A source you haven't named goes by the
+  name its file gives, shown in grey, once it has been fetched; type a name to use your own.
+* *Short name* is the name the source's file gives itself, such as `osm`: letters, digits,
+  dots, dashes and underscores. The links to its
+  sites in your log start with it, so it comes from the file and can't be changed here, and
+  renaming a source doesn't break them. A source whose file gives no short name, or one
+  that a source higher in the list already has, is still shown, but its sites can't be used
+  for a dive. The order of the list decides, so until every source of sites above it has
+  been fetched, a source's sites can't be used for a dive either. The line under the table
+  says so.
+* *Color* is the color of its dots. Click it, or press Enter on it, to choose another.
+* *Kind* is _Sites_ for dive sites, or _Hints_ for places that still need adding to
+  OpenStreetMap. Hints are drawn as rings; their card links to the page that adds them.
+  They can't be used for a dive.
+* *Address*, *Branch* and *File* say where the source is.
+* *Last fetched* shows when it was last fetched, or that the last fetch failed. The line
+  under the table says why.
+
+The first source is the daily extract of OpenStreetMap's dive sites. A second, turned off by
+default, gives hints for sites that are known elsewhere but aren't in OpenStreetMap yet.
+As in the cylinders table, the + at the top right of the table adds a source and the bin
+at the start of a row removes it; *Restore the default sources* puts the list back as it was.
+
+Under *Fetching*, choose whether every source is fetched when _Subsurface_ starts and how
+many hours to wait between fetches. A source whose fetch failed is tried again after an
+hour, then after two, four and so on, but never waiting longer than that. With _only when
+asked_, a source is fetched only once when it is new, when _Subsurface_ starts if you chose
+that, and when you ask. *Save and fetch now* saves this panel, then fetches every source
+that is turned on, as long as community sites are shown, and starts those waits again from
+an hour.
+
+A source is only read, never trusted. Its file can be at most 16 MB, and a fetch that brings
+more than 256 MB or is still bringing data after five minutes is stopped; the copy from the
+last good fetch is kept. A server that stops sending altogether isn't stopped by this, but
+after ten minutes _Subsurface_ stops waiting for it and counts the fetch as failed, and the
+sites already fetched stay on the map. A local copy that grows past 1 GB is deleted and fetched again. A site's page
+opens only if it is a web page, and its card names the site it opens. If two sites in a
+source share an id, the first is used.
 
 [[S_Pref_cloud]]
 === Cloud
