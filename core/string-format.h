@@ -23,7 +23,8 @@ QStringList formatFirstGas(const dive *d);
 QString formatGas(const dive *d);
 QStringList formatFullCylinderList();
 QStringList formatCylinders(const dive *d);
-QString formatCylinderSummary(const dive *d); // for example "2×AL80, 7.0L"
+QStringList formatCylinderSummaryEntries(const dive *d); // for example ["2×AL80 (Air)", "7.0L (EAN32)"]
+QString formatCylinderSummary(const dive *d); // comma-separated entries
 int countSummaryCylinders(const dive *d);
 QString formatSumWeight(const dive *d);
 QString formatWeightList(const dive *d);
