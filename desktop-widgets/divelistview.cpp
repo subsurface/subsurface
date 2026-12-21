@@ -1054,9 +1054,13 @@ void DiveListView::selectDiveByNo(int diveNo)
 		}
 	}
 	for (auto &d : divelog.dives) {
-	if (d && d->number == diveNo) {
-		fprintf(stderr, "Requested dive number %d is hidden by the current filter\n", diveNo);
-		return;
+		if (d && d->number == diveNo) {
+			if (d->invalid && !prefs.display_invalid_dives) {
+				fprintf(stderr, "Requested dive number %d is invalid and hidden. Enable 'Display invalid dives' to select it.\n", diveNo);
+			} else {
+				fprintf(stderr, "Requested dive number %d is hidden by the current filter\n", diveNo);
+			}
+        return;
 		}
 	}
 	fprintf(stderr, "Requested dive number %d does not exist\n", diveNo);
