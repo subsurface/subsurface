@@ -542,8 +542,10 @@ bool CommunitySiteModel::parse(const QByteArray &json, const CommunitySiteSource
 			id = idValue.toString();
 		}
 		// An id with white space or control characters in it wouldn't come
-		// back the same from a saved log, so makes no link.
-		if (!usableId(id))
+		// back the same from a saved log, so makes no link. An OpenStreetMap
+		// link must name an OpenStreetMap object, as "node/123": a file
+		// credited to OpenStreetMap may have other ids.
+		if (!usableId(id) || (osm && community_ref_osm_url(("osm:" + id).toStdString()).empty()))
 			id.clear();
 
 		Site site;
@@ -552,6 +554,10 @@ bool CommunitySiteModel::parse(const QByteArray &json, const CommunitySiteSource
 				      maxNameChars);
 		site.colour = colour;
 		site.ref = id.isEmpty() || prefix.isEmpty() ? QString() : prefix + ":" + id;
+		// AI-generated (Claude): only a link that reads back the same from a
+		// saved log, e.g. not "OSM:node/1", which reads back as "osm:node/1".
+		if (!site.ref.isEmpty() && QString::fromStdString(community_ref_from_text(site.ref.toStdString())) != site.ref)
+			site.ref.clear();
 		site.hint = source.hints;
 		if (site.hint) {
 			// Somewhere a diver could add to OpenStreetMap: link to the page

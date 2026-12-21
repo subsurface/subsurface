@@ -21,6 +21,8 @@ private slots:
 	void testWaitsLongerAfterEachFailure();
 	void testReadsNothingBeforeTheFirstFetch();
 	void testKeepsSourcesInTheSettings();
+	void testReadsPastedLinks();
+	void testKeepsTheLinkInTheLog();
 	void testShowsOnlyWhatIsInView();
 };
 

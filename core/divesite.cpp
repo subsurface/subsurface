@@ -39,6 +39,16 @@ dive_site *dive_site_table::get_by_name(const std::string &name) const
 	return get_by_predicate(*this, [&name](const auto &ds) { return ds->name == name; });
 }
 
+// AI-generated (Claude)
+// The first site linked to the community site ref, e.g. "osm:node/123", or
+// nullptr if none is. An empty ref finds nothing.
+dive_site *dive_site_table::get_by_ref(const std::string &ref) const
+{
+	if (ref.empty())
+		return nullptr;
+	return get_by_predicate(*this, [&ref](const auto &ds) { return ds->ref == ref; });
+}
+
 /* there could be multiple sites at the same GPS fix - return the first one */
 dive_site *dive_site_table::get_by_gps(const location_t *loc) const
 {
@@ -157,6 +167,7 @@ bool dive_site::is_empty() const
 	return name.empty() &&
 	       description.empty() &&
 	       notes.empty() &&
+	       ref.empty() &&
 	       !has_location(&location);
 }
 
@@ -187,7 +198,10 @@ static bool same(const struct dive_site &a, const struct dive_site &b)
 	return a.name == b.name
 	    && a.location == b.location
 	    && a.description == b.description
-	    && a.notes == b.notes;
+	    && a.notes == b.notes
+	    // AI-generated (Claude): a site imported without a link, e.g. from
+	    // a log saved before it was linked, is still the site that has one.
+	    && (a.ref == b.ref || b.ref.empty());
 }
 
 dive_site *dive_site_table::get_same(const struct dive_site &site) const
@@ -195,12 +209,18 @@ dive_site *dive_site_table::get_same(const struct dive_site &site) const
 	return get_by_predicate(*this, [site](const auto &ds) { return same(*ds, site); });
 }
 
+// Merge site b into this one, keeping what this one has and filling in what it
+// lacks.
 void dive_site::merge(dive_site &b)
 {
 	if (!has_location(&location)) location = b.location;
 	merge_string(name, b.name);
 	merge_string(notes, b.notes);
 	merge_string(description, b.description);
+	// A site can only be one community site, so keep this one's link if it
+	// has one. "(a) or (b)" would link to neither.
+	if (ref.empty())
+		ref = b.ref;
 
 	if (taxonomy.empty())
 		taxonomy = std::move(b.taxonomy);

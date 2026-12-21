@@ -5,6 +5,7 @@
 
 #include <git2.h>
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstring>
 
@@ -261,4 +262,123 @@ std::string community_sites_read(const std::string &localdir, const std::string 
 	git_blob_free(blob);
 	git_repository_free(repo);
 	return text;
+}
+
+// The links below are read with loops rather than std::regex, for the same
+// reason as the short name: they come from a paste, a file or the log, and
+// the regex's stack use grows with their length.
+// Whether c is an ASCII digit, whatever the locale.
+static bool is_digit(char c)
+{
+	return c >= '0' && c <= '9';
+}
+
+// Whether c is white space, as a paste may start or end with.
+static bool is_space(char c)
+{
+	return std::isspace(static_cast<unsigned char>(c)) != 0;
+}
+
+// text in lower case, ASCII only, as OpenStreetMap's types are.
+static std::string lower(std::string text)
+{
+	for (char &c: text)
+		c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+	return text;
+}
+
+// Whether text, from pos on, starts with prefix, case ignored. If it does,
+// pos moves past it.
+static bool skip_prefix(const std::string &text, size_t &pos, const char *prefix)
+{
+	size_t n = strlen(prefix);
+	if (text.size() - pos < n || lower(text.substr(pos, n)) != prefix)
+		return false;
+	pos += n;
+	return true;
+}
+
+// "node/123", "way/123" or "relation/123" at pos, case ignored, as
+// "node/123". If tail is true, anything may follow after a "/", "?" or "#".
+// The number loses any zeros in front, so "node/0123" is the extract's
+// "node/123", and OpenStreetMap's numbers fit in 64 bits, so 19 digits at most.
+static std::string osm_object(const std::string &text, size_t pos, bool tail)
+{
+	std::string type;
+	for (const char *t: { "node/", "way/", "relation/" }) {
+		if (skip_prefix(text, pos, t)) {
+			type = t;
+			break;
+		}
+	}
+	if (type.empty())
+		return std::string();
+	size_t digits = pos;
+	while (pos < text.size() && is_digit(text[pos]))
+		pos++;
+	if (pos == digits)
+		return std::string();
+	if (pos < text.size() && !(tail && (text[pos] == '/' || text[pos] == '?' || text[pos] == '#')))
+		return std::string();
+	while (digits < pos && text[digits] == '0')
+		digits++;
+	if (digits == pos || pos - digits > 19)
+		return std::string();
+	return type + text.substr(digits, pos - digits);
+}
+
+// Read the link a diver pasted. OpenStreetMap forms come first, because
+// "https://www.openstreetmap.org/node/123" also looks like "source:id".
+std::string community_ref_from_text(const std::string &textIn)
+{
+	size_t first = 0, last = textIn.size();
+	while (first < last && is_space(textIn[first]))
+		first++;
+	while (last > first && is_space(textIn[last - 1]))
+		last--;
+	std::string text = textIn.substr(first, last - first);
+	if (text.empty())
+		return std::string();
+	if (std::all_of(text.begin(), text.end(), is_digit)) {
+		std::string object = osm_object("node/" + text, 0, false);
+		return object.empty() ? std::string() : "osm:" + object;
+	}
+	// "osm:node/1", "openstreetmap.org/node/1", with "http(s)://" and "www."
+	// if the diver likes, or just "node/1".
+	size_t pos = 0;
+	if (!skip_prefix(text, pos, "osm:")) {
+		size_t url = pos;
+		if (!skip_prefix(text, url, "https://"))
+			skip_prefix(text, url, "http://");
+		skip_prefix(text, url, "www.");
+		if (skip_prefix(text, url, "openstreetmap.org/"))
+			pos = url;
+	}
+	std::string object = osm_object(text, pos, true);
+	if (!object.empty())
+		return object.size() <= static_cast<size_t>(community_id_max) ? "osm:" + object : std::string();
+	// Another source's link: a short name as the model reads it, a colon and
+	// an id, with no space anywhere. "osm:" that isn't an OpenStreetMap link
+	// is a mistake, not another source.
+	size_t colon = text.find(':');
+	if (colon == std::string::npos || colon + 1 == text.size() ||
+	    colon > static_cast<size_t>(community_short_name_max) || text.size() - colon - 1 > static_cast<size_t>(community_id_max) ||
+	    std::any_of(text.begin(), text.end(), is_space) ||
+	    !community_short_name_valid(text.substr(0, colon)) ||
+	    text.find("://") != std::string::npos || lower(text.substr(0, 4)) == "osm:")
+		return std::string();
+	return text;
+}
+
+// The OpenStreetMap page of an "osm:" link.
+std::string community_ref_osm_url(const std::string &ref)
+{
+	if (ref.compare(0, 4, "osm:") != 0)
+		return std::string();
+	std::string object = osm_object(ref, 4, false);
+	// Refs are stored in lower case; one that isn't, or is too long, wasn't
+	// made here.
+	if (object.empty() || object != ref.substr(4) || object.size() > static_cast<size_t>(community_id_max))
+		return std::string();
+	return "https://www.openstreetmap.org/" + object;
 }

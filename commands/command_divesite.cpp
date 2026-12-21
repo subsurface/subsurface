@@ -235,6 +235,46 @@ void EditDiveSiteNotes::undo()
 	redo();
 }
 
+// AI-generated (Claude)
+// Remember the link to set; the undo text says whether it links or unlinks.
+EditDiveSiteRef::EditDiveSiteRef(dive_site *dsIn, const std::string &ref) : ds(dsIn),
+	value(ref)
+{
+	if (!ref.empty()) {
+		for (const auto &site: divelog.sites) {
+			if (site.get() != ds && site->ref == ref)
+				others.push_back(site.get());
+		}
+		otherValues.resize(others.size());
+	}
+	setText(ref.empty() ? Command::Base::tr("Unlink dive site from the community site")
+			    : Command::Base::tr("Link dive site to a community site"));
+}
+
+// Nothing to do if the site already has this link and no other site has it.
+bool EditDiveSiteRef::workToBeDone()
+{
+	return value != ds->ref || !others.empty();
+}
+
+// Swap the link in, taking it from the other sites that have it, and tell
+// the frontend. Swapping both values makes undo the same as redo.
+void EditDiveSiteRef::redo()
+{
+	for (size_t i = 0; i < others.size(); ++i) {
+		swap(others[i]->ref, otherValues[i]);
+		emit diveListNotifier.diveSiteChanged(others[i], LocationInformationModel::REF);
+	}
+	swap(ds->ref, value);
+	emit diveListNotifier.diveSiteChanged(ds, LocationInformationModel::REF); // Inform frontend of changed dive site.
+}
+
+// Undo and redo do the same.
+void EditDiveSiteRef::undo()
+{
+	redo();
+}
+
 EditDiveSiteCountry::EditDiveSiteCountry(dive_site *dsIn, const QString &country) : ds(dsIn),
 	value(country.toStdString())
 {
@@ -330,6 +370,8 @@ bool MergeDiveSites::workToBeDone()
 	return !sitesToRemove.empty();
 }
 
+// Move the other sites' dives to the site and remove the others; the site
+// takes their link if it has none.
 void MergeDiveSites::redo()
 {
 	// First, remove all dive sites
@@ -348,10 +390,41 @@ void MergeDiveSites::redo()
 		}
 	}
 	emit diveListNotifier.divesChanged(divesChanged, DiveField::DIVESITE);
+
+	// AI-generated (Claude)
+	// Keep a community link: a site without one takes the link of the
+	// sites merged into it, if they have just one between them. With two
+	// different links there's no telling which is right, so it takes none.
+	if (ds->ref.empty()) {
+		std::string ref;
+		bool conflict = false;
+		for (const std::unique_ptr<dive_site> &site: sitesToAdd) {
+			if (site->ref.empty() || site->ref == ref)
+				continue;
+			conflict = !ref.empty();
+			ref = site->ref;
+			if (conflict)
+				break;
+		}
+		if (!ref.empty() && !conflict) {
+			ds->ref = ref;
+			tookRef = true;
+			emit diveListNotifier.diveSiteChanged(ds, LocationInformationModel::REF);
+		}
+	}
 }
 
+// Put the other sites back with their dives, and the site's link as it was.
 void MergeDiveSites::undo()
 {
+	// AI-generated (Claude)
+	// Give back the link taken in redo() before its site returns.
+	if (tookRef) {
+		ds->ref.clear();
+		tookRef = false;
+		emit diveListNotifier.diveSiteChanged(ds, LocationInformationModel::REF);
+	}
+
 	// Remember which dives changed so that we can send a single dives-edited signal
 	QVector<dive *> divesChanged;
 

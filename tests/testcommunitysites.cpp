@@ -2,6 +2,12 @@
 // AI-generated (Claude)
 #include "testcommunitysites.h"
 #include "core/communitysites.h"
+#include "core/dive.h"
+#include "core/divelist.h"
+#include "core/divelog.h"
+#include "core/divesite.h"
+#include "core/file.h"
+#include "core/git-access.h"
 #include "core/pref.h"
 #include "qt-models/communitysitemodel.h"
 
@@ -142,6 +148,31 @@ void TestCommunitySites::testSkipsUnusableFeatures()
 		"]}"));
 	QCOMPARE(model.rowCount(), 1);
 	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("Dive4life"));
+
+	// Ids that couldn't come back the same from a saved log make no link, and
+	// nor does an OpenStreetMap id that names no OpenStreetMap object. Names
+	// lose the spaces around them, and long names and credits are cut.
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"attribution\":\"" + QByteArray(1000, 'c') + " OpenStreetMap\",\"features\":["
+		"{\"id\":\"node/1 \",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"name\":\" Blue Hole \"}},"
+		"{\"id\":\"site-17\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"name\":\"" + QByteArray(1000, 'n') + "\"}},"
+		"{\"id\":\"node/2\",\"geometry\":{\"coordinates\":[1,1]}}"
+		"]}"));
+	QCOMPARE(model.rowCount(), 3);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleRef).toString(), QString());
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("Blue Hole"));
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleRef).toString(), QString());
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleUrl).toString(), QString());
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleName).toString().size(), 200);
+	QCOMPARE(role(model, 2, CommunitySiteModel::RoleRef).toString(), QString("osm:node/2"));
+	QCOMPARE(model.attribution().size(), 300);
+	// A color that isn't one gives the default.
+	CommunitySiteSource odd { "Odd", "https://example.com/x.git", "main", "sites.geojson", "#fff", false, true };
+	QVERIFY(model.loadFromJson("{\"type\":\"FeatureCollection\",\"features\":[{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[1,1]}}]}", odd));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleColour).toString(), QString("#ffffff"));
+	odd.colour = "not a color";
+	QVERIFY(model.loadFromJson("{\"type\":\"FeatureCollection\",\"features\":[{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[1,1]}}]}", odd));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleColour).toString(), QString("#1769aa"));
 }
 
 // Broken or unexpected files are refused, and the sites already shown stay.
@@ -440,6 +471,127 @@ void TestCommunitySites::testKeepsSourcesInTheSettings()
 	qPrefCommunitySites::set_fetch_period_hours(600000);
 	QCOMPARE(qPrefCommunitySites::fetch_period_hours(), 168);
 	qPrefCommunitySites::set_fetch_period_hours(24);
+}
+
+// What a diver pastes into the site's Community site field: OpenStreetMap's
+// forms become "osm:" links; another source's link is kept; anything else
+// is refused.
+void TestCommunitySites::testReadsPastedLinks()
+{
+	QCOMPARE(community_ref_from_text("node/3338691785"), std::string("osm:node/3338691785"));
+	QCOMPARE(community_ref_from_text("  3338691785 "), std::string("osm:node/3338691785"));
+	QCOMPARE(community_ref_from_text("osm:way/42"), std::string("osm:way/42"));
+	QCOMPARE(community_ref_from_text("https://www.openstreetmap.org/node/3338691785#map=19/-33.91/151.26"),
+		 std::string("osm:node/3338691785"));
+	QCOMPARE(community_ref_from_text("openstreetmap.org/Node/12/history"), std::string("osm:node/12"));
+	QCOMPARE(community_ref_from_text("top-secret:site/3"), std::string("top-secret:site/3"));
+	QCOMPARE(community_ref_from_text("dive-sites.net:site/3"), std::string("dive-sites.net:site/3"));
+	QCOMPARE(community_ref_from_text(std::string(100000, 'a') + ":1"), std::string());
+	QCOMPARE(community_ref_from_text("Gordons Bay"), std::string());
+	QCOMPARE(community_ref_from_text("osm:node/abc"), std::string());
+	QCOMPARE(community_ref_from_text("https://example.com/node/12"), std::string());
+	QCOMPARE(community_ref_from_text(""), std::string());
+	QCOMPARE(community_ref_from_text("OSM:Way/42"), std::string("osm:way/42"));
+	// Zeros in front go, as the extract has none; OpenStreetMap's numbers
+	// have 19 digits at most, and none is 0.
+	QCOMPARE(community_ref_from_text("0123"), std::string("osm:node/123"));
+	QCOMPARE(community_ref_from_text("node/007"), std::string("osm:node/7"));
+	QCOMPARE(community_ref_from_text("node/0"), std::string());
+	QCOMPARE(community_ref_from_text(std::string(20, '9')), std::string());
+	QCOMPARE(community_ref_from_text("http://openstreetmap.org/relation/7?x=1"), std::string("osm:relation/7"));
+	QCOMPARE(community_ref_from_text("node/12abc"), std::string());
+	QCOMPARE(community_ref_from_text("node/"), std::string());
+	QCOMPARE(community_ref_from_text("osm:foo"), std::string());
+	QCOMPARE(community_ref_from_text("top-secret:"), std::string());
+	QCOMPARE(community_ref_from_text("top secret:site/3"), std::string());
+	QCOMPARE(community_ref_from_text("top-secret:" + std::string(100000, '1')), std::string());
+	// Long pastes are read in a loop, so no length of them can overflow the stack.
+	QCOMPARE(community_ref_from_text(std::string(1000000, '1')), std::string());
+	QCOMPARE(community_ref_from_text("osm:node/" + std::string(1000000, '1')), std::string());
+	QCOMPARE(community_ref_from_text("https://www.openstreetmap.org/node/1/" + std::string(1000000, 'x')), std::string("osm:node/1"));
+
+	QCOMPARE(community_ref_osm_url("osm:node/12"), std::string("https://www.openstreetmap.org/node/12"));
+	QCOMPARE(community_ref_osm_url("top-secret:site/3"), std::string());
+	QCOMPARE(community_ref_osm_url("osm:Node/12"), std::string());
+	QCOMPARE(community_ref_osm_url("osm:node/12/x"), std::string());
+	QCOMPARE(community_ref_osm_url("osm:node/012"), std::string());
+	QCOMPARE(community_ref_osm_url("osm:node/" + std::string(100000, '1')), std::string());
+}
+
+// A dive log with one site linked to OpenStreetMap, and one dive there.
+static const char linkedLog[] =
+	"<divelog program='subsurface' version='3'>\n"
+	"<divesites>\n"
+	"<site uuid='4a5b6c7d' name='Gordons Bay' gps='-33.915000 151.262000' ref='osm:node/3338691785'>\n"
+	"</site>\n"
+	"</divesites>\n"
+	"<dives>\n"
+	"<dive number='1' divesiteid='4a5b6c7d' date='2024-03-09' time='10:00:00' duration='45:00 min'>\n"
+	"<divecomputer model='Test'>\n"
+	"<depth max='12.5 m' mean='8.0 m' />\n"
+	"</divecomputer>\n"
+	"</dive>\n"
+	"</dives>\n"
+	"</divelog>\n";
+
+// The link survives saving and loading, as XML and in git; two sites that
+// differ only in their link aren't the same site; a merge keeps one link.
+void TestCommunitySites::testKeepsTheLinkInTheLog()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	std::string xml = dir.filePath("linked.ssrf").toStdString();
+	{
+		QFile file(QString::fromStdString(xml));
+		QVERIFY(file.open(QIODevice::WriteOnly));
+		file.write(linkedLog);
+	}
+	clear_dive_file_data();
+	QCOMPARE(parse_file(xml.c_str(), &divelog), 0);
+	QCOMPARE(divelog.sites.size(), (size_t)1);
+	QCOMPARE(divelog.sites[0]->ref, std::string("osm:node/3338691785"));
+	QCOMPARE(divelog.sites.get_by_ref("osm:node/3338691785"), divelog.sites[0].get());
+	QVERIFY(divelog.sites.get_by_ref("") == nullptr);
+
+	std::string resaved = dir.filePath("resaved.ssrf").toStdString();
+	QCOMPARE(save_dives(resaved.c_str()), 0);
+	clear_dive_file_data();
+	QCOMPARE(parse_file(resaved.c_str(), &divelog), 0);
+	QCOMPARE(divelog.sites[0]->ref, std::string("osm:node/3338691785"));
+
+	std::string repo = dir.filePath("repo").toStdString();
+	git_repository *gitRepo = nullptr;
+	QCOMPARE(git_repository_init(&gitRepo, repo.c_str(), false), 0);
+	git_repository_free(gitRepo);
+	// A local repository with no remote to sync with.
+	git_local_only = true;
+	QCOMPARE(save_dives((repo + "[test]").c_str()), 0);
+	clear_dive_file_data();
+	QCOMPARE(parse_file((repo + "[test]").c_str(), &divelog), 0);
+	git_local_only = false;
+	QCOMPARE(divelog.sites.size(), (size_t)1);
+	QCOMPARE(divelog.sites[0]->ref, std::string("osm:node/3338691785"));
+
+	dive_site twin(divelog.sites[0]->name, divelog.sites[0]->location);
+	twin.ref = divelog.sites[0]->ref;
+	QCOMPARE(divelog.sites.get_same(twin), divelog.sites[0].get());
+	twin.ref = "osm:node/1";
+	QVERIFY(divelog.sites.get_same(twin) == nullptr);
+	// A copy saved before the site was linked is still the same site.
+	twin.ref.clear();
+	QCOMPARE(divelog.sites.get_same(twin), divelog.sites[0].get());
+
+	dive_site a("Gordons Bay"), b("Gordons Bay"), c("Gordons Bay");
+	b.ref = "osm:node/1";
+	c.ref = "osm:node/2";
+	a.merge(b);
+	QCOMPARE(a.ref, std::string("osm:node/1"));
+	a.merge(c);
+	QCOMPARE(a.ref, std::string("osm:node/1"));
+	dive_site onlyLinked;
+	onlyLinked.ref = "osm:node/3";
+	QVERIFY(!onlyLinked.is_empty());
+	clear_dive_file_data();
 }
 
 // The map gets only the sites in its view, and only one per few pixels.

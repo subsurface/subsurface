@@ -81,6 +81,7 @@ Qt::ItemFlags LocationInformationModel::flags(const QModelIndex &index) const
 	return QAbstractItemModel::flags(index);
 }
 
+// One value of a dive site for any of the dive site models, by column and role.
 QVariant LocationInformationModel::getDiveSiteData(const struct dive_site &ds, int column, int role)
 {
 	switch(role) {
@@ -94,6 +95,7 @@ QVariant LocationInformationModel::getDiveSiteData(const struct dive_site &ds, i
 		case DESCRIPTION: return QString::fromStdString(ds.description);
 		case NOTES: return QString::fromStdString(ds.notes);
 		case TAXONOMY: return "TODO";
+		case REF: return QString::fromStdString(ds.ref);
 		}
 	break;
 	case Qt::ToolTipRole:

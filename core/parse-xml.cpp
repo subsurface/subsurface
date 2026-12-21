@@ -1436,6 +1436,8 @@ static void try_to_fill_dive_site(struct parser_state *state, const char *name, 
 		return;
 	if (MATCH("notes", utf8_string_std, &ds->notes))
 		return;
+	if (MATCH("ref", utf8_string_std, &ds->ref))
+		return;
 	if (MATCH("gps", gps_location, ds.get()))
 		return;
 	if (MATCH("cat.geo", get_index, &state->taxonomy_category))

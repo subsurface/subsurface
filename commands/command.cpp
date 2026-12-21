@@ -114,6 +114,13 @@ void editDiveSiteNotes(dive_site *ds, const QString &value)
 	execute(new EditDiveSiteNotes(ds, value));
 }
 
+// AI-generated (Claude)
+// Link a site to a community site, or unlink it with an empty value.
+void editDiveSiteRef(dive_site *ds, const std::string &value)
+{
+	execute(new EditDiveSiteRef(ds, value));
+}
+
 void editDiveSiteCountry(dive_site *ds, const QString &value)
 {
 	execute(new EditDiveSiteCountry(ds, value));
@@ -250,6 +257,15 @@ int editDiveSite(struct dive_site *newValue, bool currentDiveOnly)
 int editDiveSiteNew(const QString &newName, bool currentDiveOnly)
 {
 	return execute_edit(new EditDiveSiteNew(newName, currentDiveOnly));
+}
+
+// AI-generated (Claude)
+// Make a new site from a community site, linked to it by ref, and use it for
+// the dives; one undo step. The caller first looks for a site already linked
+// to ref and uses that instead, so two sites never share a link.
+int editDiveSiteNewLinked(const QString &newName, location_t location, const std::string &ref, bool currentDiveOnly)
+{
+	return execute_edit(new EditDiveSiteNew(newName, location, ref, currentDiveOnly));
 }
 
 int editTags(const QStringList &newList, bool currentDiveOnly)

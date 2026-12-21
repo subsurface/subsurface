@@ -618,12 +618,14 @@ static void save_filter_presets(struct membuffer *b)
 	put_format(b, "</filterpresets>\n");
 }
 
+// Write one <site> element, with its notes and geo tags.
 static void save_one_dive_site(struct membuffer *b, const struct dive_site &ds, bool anonymize)
 {
 	put_format(b, "<site uuid='%8x'", ds.uuid);
 	show_utf8_blanked(b, ds.name.c_str(), " name='", "'", 1, anonymize);
 	put_location(b, &ds.location, " gps='", "'");
 	show_utf8_blanked(b, ds.description.c_str(), " description='", "'", 1, anonymize);
+	show_utf8_blanked(b, ds.ref.c_str(), " ref='", "'", 1, anonymize);
 	put_format(b, ">\n");
 	show_utf8_blanked(b, ds.notes.c_str(), "  <notes>", " </notes>\n", 0, anonymize);
 	for (const auto &t: ds.taxonomy) {

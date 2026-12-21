@@ -7,6 +7,7 @@
 #include "command_base.h"
 
 #include <QVector>
+#include <vector>
 
 struct DiveAndLocation {
 	struct dive *d;
@@ -116,6 +117,25 @@ private:
 	std::string value; // Value to be set
 };
 
+// AI-generated (Claude)
+// Link a site to a community site, e.g. "osm:node/123", or unlink it with an
+// empty ref. A community site is linked to at most one site: if other sites
+// have the link (a log saved elsewhere can hold it twice), it moves from all
+// of them to this one, in the same undo step.
+class EditDiveSiteRef : public Base {
+public:
+	EditDiveSiteRef(dive_site *ds, const std::string &ref);
+private:
+	bool workToBeDone() override;
+	void undo() override;
+	void redo() override;
+
+	dive_site *ds;
+	std::string value; // Value to be set
+	std::vector<dive_site *> others; // The sites that had the link before
+	std::vector<std::string> otherValues; // Their values to be set: empty, then the link again on undo
+};
+
 class EditDiveSiteCountry : public Base {
 public:
 	EditDiveSiteCountry(dive_site *ds, const QString &country);
@@ -168,6 +188,7 @@ private:
 
 	// For undo
 	std::vector<std::unique_ptr<dive_site>> sitesToAdd;
+	bool tookRef = false; // AI-generated (Claude): ds took a merged site's community link
 };
 
 class ApplyGPSFixes : public Base {
