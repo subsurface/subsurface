@@ -85,6 +85,9 @@ Item {
 								 map.toCoordinate(Qt.point(map.width, map.height), false),
 								 map.width, map.height)
 				viewKnown = true
+				// A card that the move took near the edge changes sides.
+				if (communityCard.visible)
+					communityCard.updateSide()
 			}
 		}
 
@@ -164,6 +167,9 @@ Item {
 						visible: map.zoomLevel >= map.textVisibleZoom
 						Text {
 							id: mapItemTextShadow
+							// AI-generated (Claude): a site's name, perhaps from a community
+							// source, is never read as markup, which could load a remote image.
+							textFormat: Text.PlainText
 							x: mapItemText.x + 2; y: mapItemText.y + 2
 							text: mapItemText.text
 							font.pointSize: mapItemText.font.pointSize
@@ -171,6 +177,7 @@ Item {
 						}
 						Text {
 							id: mapItemText
+							textFormat: Text.PlainText
 							text: model.name
 							font.pointSize: 11.0
 							color: model.isSelected ? "white" : "lightgrey"
@@ -183,8 +190,9 @@ Item {
 		// AI-generated (Claude)
 		// One card for the community site under the mouse, or the one last
 		// clicked: its name, what it is, and a link that opens its page (or, for
-		// a place still to map, the page that maps it). It is declared after the
-		// user's own sites so it is drawn over them.
+		// a place still to map, the page that maps it). On the desktop, a dive
+		// site can also be chosen for the selected dives from here. It is
+		// declared after the user's own sites so it is drawn over them.
 		MapQuickItem {
 			id: communityCard
 			property string name: ""
@@ -193,22 +201,57 @@ Item {
 			property string linkText: ""
 			property string colour: "#1769aa"
 			property string ref: ""
+			property bool pickable: false
+			// The user's own site linked to this one, if any; whether it is the
+			// current dive's site; and how many dives are selected. Read again
+			// whenever the log changes, e.g. after the button below linked it.
+			property string logbookName: { mapHelper.logRevision; return mapHelper.logbookSiteName(ref) }
+			property bool isDiveSite: { mapHelper.logRevision; return mapHelper.isCurrentDiveSite(ref) }
+			property int diveCount: { mapHelper.logRevision; return mapHelper.selectedDiveCount() }
 			property bool pinned: false
 			property bool hovered: false
 			property bool onLeft: false
-			visible: ref !== "" && (pinned || hovered || communityCardArea.containsMouse)
-			// Beside the dot: to its right, or to its left near the map's right edge.
-			anchorPoint.x: onLeft ? communityCardBox.width + 9 : -9
-			anchorPoint.y: communityCardBox.height / 2
+			property real anchorX: -9
+			// Long names wrap rather than make the card wider than the map.
+			property real maxTextWidth: Math.max(120, map.width - 40)
+			property real anchorY: 0
+			// A site has been shown. The site as read now, which a fetch or a
+			// change of sources can change or take away; a site without a ref
+			// can't be looked up, so its card closes when the sites are read
+			// again, in case its source has gone.
+			property bool hasSite: false
+			property int sitesRevision: mapHelper.communityModel.sitesRevision
+			onSitesRevisionChanged: if (ref === "") close()
+			// The rows shown changed, e.g. as the map moved: the dot under the
+			// mouse has gone with them, without saying the mouse left it.
+			property int rowsRevision: mapHelper.communityModel.rowsRevision
+			onRowsRevisionChanged: if (!pinned) hovered = false
+			property var live: { mapHelper.logRevision; return ref !== "" ? mapHelper.communitySite(ref) : null }
+			property bool available: ref === "" || (live !== null && live.ref !== undefined)
+			onLiveChanged: if (live !== null && live.ref !== undefined) fill(live)
+			visible: hasSite && available && (pinned || hovered || communityCardArea.containsMouse || communityUseArea.containsMouse)
+			// Beside the dot: to its right, or to its left near the map's right
+			// edge; level with it, but never past the map's top or bottom.
+			anchorPoint.x: anchorX
+			anchorPoint.y: anchorY
 			z: 10
 
-			// Show a site's card; a click pins it, a second click on the same site unpins it.
+			// Show a site's card; a click pins it, a second click on the same site
+			// unpins it. Sites without a ref can't be told apart, so each is new.
+			// Hovering over another dot shows that site and unpins this one, on
+			// purpose: the card always belongs to the last dot pointed at.
 			function show(site, pin) {
-				if (site.ref !== communityCard.ref)
+				if (!communityCard.hasSite || site.ref === "" || site.ref !== communityCard.ref)
 					communityCard.pinned = pin
 				else if (pin)
 					communityCard.pinned = !communityCard.pinned
-				// Always refresh the content: a new fetch can change a site under the same ref.
+				fill(site)
+				communityCard.hasSite = true
+				communityCard.hovered = true
+				communityCardLeaveTimer.stop()
+			}
+			// Show what is known about a site, from its dot or as read again.
+			function fill(site) {
 				communityCard.coordinate = site.coordinate
 				communityCard.name = site.name
 				communityCard.details = site.details
@@ -216,9 +259,21 @@ Item {
 				communityCard.linkText = site.linkText
 				communityCard.colour = site.colour
 				communityCard.ref = site.ref
-				communityCard.onLeft = map.fromCoordinate(site.coordinate, false).x + 9 + communityCardBox.width > map.width
-				communityCard.hovered = true
-				communityCardLeaveTimer.stop()
+				communityCard.pickable = site.pickable
+				communityCard.updateSide()
+			}
+			// Put the card to the left of the dot if it wouldn't fit on the
+			// right, and move it to keep it all on the map where it can.
+			function updateSide() {
+				var dot = map.fromCoordinate(communityCard.coordinate, false)
+				var width = communityCardBox.width
+				var height = communityCardBox.height
+				communityCard.onLeft = dot.x + 9 + width > map.width
+				var left = communityCard.onLeft ? dot.x - 9 - width : dot.x + 9
+				left = Math.max(0, Math.min(left, map.width - width))
+				communityCard.anchorX = dot.x - left
+				var top = Math.max(0, Math.min(dot.y - height / 2, map.height - height))
+				communityCard.anchorY = dot.y - top
 			}
 			// The mouse left the dot: hide the card soon, unless it moved onto the card.
 			function leave() {
@@ -234,6 +289,9 @@ Item {
 				id: communityCardBox
 				width: communityCardText.width + 12
 				height: communityCardText.height + 8
+				// What the card says, and so its width, changes with the log.
+				onWidthChanged: communityCard.updateSide()
+				onHeightChanged: communityCard.updateSide()
 				radius: 3
 				color: "white"
 				border.color: communityCard.colour
@@ -244,6 +302,10 @@ Item {
 						// Names come from other people: show any markup in them as text.
 						textFormat: Text.PlainText
 						text: communityCard.name !== "" ? communityCard.name : qsTr("Dive site without a name")
+						width: Math.min(implicitWidth, communityCard.maxTextWidth)
+						wrapMode: Text.Wrap
+						maximumLineCount: 3
+						elide: Text.ElideRight
 						font.pointSize: 9.0
 						font.bold: true
 					}
@@ -251,7 +313,19 @@ Item {
 						visible: communityCard.details !== ""
 						textFormat: Text.PlainText
 						text: communityCard.details
+						width: Math.min(implicitWidth, communityCard.maxTextWidth)
+						wrapMode: Text.Wrap
 						font.pointSize: 9.0
+					}
+					Text {
+						visible: communityCard.logbookName !== ""
+						textFormat: Text.PlainText
+						text: communityCard.isDiveSite ? qsTr("This dive's site (“%1”)").arg(communityCard.logbookName)
+									       : qsTr("In your log as “%1”").arg(communityCard.logbookName)
+						width: Math.min(implicitWidth, communityCard.maxTextWidth)
+						wrapMode: Text.Wrap
+						font.pointSize: 9.0
+						font.italic: true
 					}
 					Text {
 						visible: communityCard.url !== ""
@@ -260,14 +334,49 @@ Item {
 						font.pointSize: 9.0
 						font.underline: true
 						color: "#1769aa"
+						MouseArea {
+							anchors.fill: parent
+							cursorShape: Qt.PointingHandCursor
+							onClicked: Qt.openUrlExternally(communityCard.url)
+						}
+					}
+					// Hidden when the current dive already has this site: a site
+					// edit changes only the selected dives that share the current
+					// dive's site, so the button would change nothing.
+					Rectangle {
+						id: communityUseButton
+						visible: mapHelper.canUseCommunitySites && communityCard.pickable &&
+							 communityCard.diveCount > 0 && !communityCard.isDiveSite
+						width: communityUseText.width + 12
+						height: communityUseText.height + 6
+						radius: 3
+						color: communityUseArea.pressed ? Qt.darker(communityCard.colour, 1.3) : communityCard.colour
+						Text {
+							id: communityUseText
+							x: 6; y: 3
+							textFormat: Text.PlainText
+							text: communityCard.diveCount === 1 ? qsTr("Use this site for this dive")
+											    : qsTr("Use this site for the %n selected dives", "", communityCard.diveCount)
+							font.pointSize: 9.0
+							color: "white"
+						}
+						MouseArea {
+							id: communityUseArea
+							anchors.fill: parent
+							hoverEnabled: true
+							cursorShape: Qt.PointingHandCursor
+							onClicked: mapHelper.useCommunitySite(communityCard.ref)
+						}
 					}
 				}
+				// Keeps the card open while the mouse is over it. It sits under
+				// the link and the button (z: -1), so they get the clicks.
 				MouseArea {
 					id: communityCardArea
 					anchors.fill: parent
 					hoverEnabled: true
-					cursorShape: communityCard.url !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
-					onClicked: if (communityCard.url !== "") Qt.openUrlExternally(communityCard.url)
+					acceptedButtons: Qt.NoButton
+					z: -1
 				}
 			}
 		}

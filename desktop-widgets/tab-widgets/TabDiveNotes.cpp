@@ -14,6 +14,10 @@
 #include "desktop-widgets/simplewidgets.h"
 #include "qt-models/diveplannermodel.h"
 #include "commands/command.h"
+#ifdef MAP_SUPPORT
+#include "desktop-widgets/communitysitechoice.h"
+#include "qt-models/communitysitemodel.h"
+#endif
 
 #include <QCompleter>
 #include <QMessageBox>
@@ -384,6 +388,8 @@ void TabDiveNotes::on_tagWidget_editingFinished()
 	divesEdited(Command::editTags(ui.tagWidget->getBlockStringList(), false));
 }
 
+// Set the selected dives' site from the location field: none, a site of the
+// user's, a community site, or a new site with the name typed.
 void TabDiveNotes::on_location_diveSiteSelected()
 {
 	if (ignoreInput || !parent.currentDive)
@@ -397,6 +403,16 @@ void TabDiveNotes::on_location_diveSiteSelected()
 	}
 
 	struct dive_site *newDs = ui.location->currDiveSite();
+#ifdef MAP_SUPPORT
+	// AI-generated (Claude): a community site gets a site linked to it. One
+	// no source has any more, e.g. after a fetch while the list was open,
+	// gets a new site with the name only, as one typed would.
+	const CommunitySiteModel::Site *site = newDs ? nullptr : CommunitySiteModel::instance()->find(ui.location->currCommunityRef());
+	if (site && site->pickable) {
+		divesEdited(CommunitySiteChoice::setForSelectedDives(name, site->coordinate, site->ref));
+		return;
+	}
+#endif
 	if (!newDs)
 		divesEdited(Command::editDiveSiteNew(name, false));
 	else

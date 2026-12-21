@@ -553,6 +553,7 @@ bool CommunitySiteModel::parse(const QByteArray &json, const CommunitySiteSource
 		site.name = shortened((tags.contains("name") ? tags.value("name").toString() : properties.value("name").toString()).trimmed(),
 				      maxNameChars);
 		site.colour = colour;
+		site.sourceName = source.name;
 		site.ref = id.isEmpty() || prefix.isEmpty() ? QString() : prefix + ":" + id;
 		// AI-generated (Claude): only a link that reads back the same from a
 		// saved log, e.g. not "OSM:node/1", which reads back as "osm:node/1".
@@ -791,6 +792,34 @@ bool CommunitySiteModel::loadFromJson(const QByteArray &json, const CommunitySit
 		emit attributionChanged();
 	}
 	return true;
+}
+
+// The site with this ref. A linear search: it's called for a click, a
+// card or a site's page, not for every dot.
+const CommunitySiteModel::Site *CommunitySiteModel::find(const QString &ref, bool hints) const
+{
+	if (ref.isEmpty())
+		return nullptr;
+	for (const Site &site: sites) {
+		if (site.ref == ref && (hints || !site.hint))
+			return &site;
+	}
+	return nullptr;
+}
+
+// Every site a diver could choose for a dive whose name contains text, for
+// the site search, which ranks them all before offering the best few.
+std::vector<const CommunitySiteModel::Site *> CommunitySiteModel::pickableMatching(const QString &text) const
+{
+	std::vector<const Site *> found;
+	QString wanted = text.trimmed();
+	if (wanted.isEmpty())
+		return found;
+	for (const Site &site: sites) {
+		if (site.pickable && !site.ref.isEmpty() && site.name.contains(wanted, Qt::CaseInsensitive))
+			found.push_back(&site);
+	}
+	return found;
 }
 
 // A site's position, name, details, colour and links, for the map's QML.

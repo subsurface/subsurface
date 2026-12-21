@@ -354,6 +354,9 @@ void TestCommunitySites::testHintsLinkToTheMappingPage()
 	QCOMPARE(query.queryItemValue("lat"), QString("47.688000"));
 	QCOMPARE(query.queryItemValue("lon"), QString("9.281000"));
 	QCOMPARE(query.queryItemValue("name", QUrl::FullyDecoded), QString("Krebsgarten & Co"));
+	// A hint is never what a log's link finds, only the map's card.
+	QVERIFY(!model.find("dive-sites.net:dive-sites.net/2175915"));
+	QVERIFY(model.find("dive-sites.net:dive-sites.net/2175915", true));
 }
 
 // Each fetch brings a branch's latest file into the local copy. Two branches
@@ -605,6 +608,8 @@ void TestCommunitySites::testShowsOnlyWhatIsInView()
 	model.setView(QGeoCoordinate(-33.5, 151.0), QGeoCoordinate(-34.0, 151.6), 800, 600);
 	QCOMPARE(model.rowCount(), 1);
 	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("SS Duckenfield"));
+	QVERIFY(model.find("osm:node/429831145")); // still found by its link
+	QVERIFY(model.find("osm:way/1531265022")); // even out of view
 
 	// The whole world, and a view across the date line with neither.
 	model.setView(QGeoCoordinate(80, -180), QGeoCoordinate(-80, 180), 800, 600);

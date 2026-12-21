@@ -153,6 +153,8 @@ set(SUBSURFACE_INTERFACE
 )
 if(MAPSUPPORT)
 	LIST(APPEND SUBSURFACE_INTERFACE
+		communitysitechoice.cpp
+		communitysitechoice.h
 		mapwidget.cpp
 		mapwidget.h
 	)

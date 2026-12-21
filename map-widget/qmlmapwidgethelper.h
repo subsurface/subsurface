@@ -6,6 +6,7 @@
 #include "core/subsurface-qt/divelistnotifier.h"
 #include <QObject>
 #include <QGeoCoordinate>
+#include <QVariantMap>
 
 #if defined(Q_OS_IOS) || defined(Q_OS_ANDROID)
 #include <QtPlugin>
@@ -26,6 +27,12 @@ class MapWidgetHelper : public QObject {
 	Q_PROPERTY(bool editMode MEMBER m_editMode NOTIFY editModeChanged)
 	Q_PROPERTY(QString pluginObject READ pluginObject NOTIFY pluginObjectChanged)
 	Q_PROPERTY(bool showCentreCrosshair READ showCentreCrosshair CONSTANT)
+	// Whether the map's card offers to use a community site for the selected
+	// dives. The desktop turns it on; it handles communitySiteChosen.
+	Q_PROPERTY(bool canUseCommunitySites MEMBER m_canUseCommunitySites NOTIFY canUseCommunitySitesChanged)
+	// Goes up whenever the selection, the dives' sites or a site changes, so
+	// that QML bindings that ask about them are evaluated again.
+	Q_PROPERTY(int logRevision READ logRevision NOTIFY logRevisionChanged)
 
 public:
 	explicit MapWidgetHelper(QObject *parent = NULL);
@@ -39,10 +46,16 @@ public:
 	Q_INVOKABLE void updateCurrentDiveSiteCoordinatesFromMap(struct dive_site *ds, QGeoCoordinate coord);
 	Q_INVOKABLE void selectVisibleLocations();
 	Q_INVOKABLE void selectedLocationChanged(struct dive_site *ds);
+	Q_INVOKABLE QVariantMap communitySite(const QString &ref) const;
+	Q_INVOKABLE QString logbookSiteName(const QString &ref) const;
+	Q_INVOKABLE bool isCurrentDiveSite(const QString &ref) const;
+	Q_INVOKABLE int selectedDiveCount() const;
+	Q_INVOKABLE void useCommunitySite(const QString &ref);
 	void setSelected(const std::vector<dive_site *> divesites);
 	QString pluginObject();
 	bool editMode() const;
 	bool showCentreCrosshair() const;
+	int logRevision() const;
 
 private:
 	void updateEditMode();
@@ -51,6 +64,9 @@ private:
 	CommunitySiteModel *m_communitySiteModel;
 	qreal m_smallCircleRadius;
 	bool m_editMode;
+	bool m_canUseCommunitySites = false;
+	int m_logRevision = 0;
+	void bumpLogRevision();
 
 private slots:
 	void diveSiteChanged(struct dive_site *ds, int field);
@@ -61,6 +77,10 @@ signals:
 	void selectedDivesChanged(const QList<int> &list);
 	void coordinatesChanged(struct dive_site *ds, const location_t &);
 	void pluginObjectChanged();
+	void canUseCommunitySitesChanged();
+	void logRevisionChanged();
+	// The diver chose the community site ref, e.g. "osm:node/123", for the selected dives.
+	void communitySiteChosen(const QString &ref);
 };
 
 #endif

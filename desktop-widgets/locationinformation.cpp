@@ -18,18 +18,27 @@
 #include "core/settings/qPrefUnit.h"
 #include "core/string-format.h"
 #include "commands/command.h"
+#ifdef MAP_SUPPORT
+#include "qt-models/communitysitemodel.h"
+#endif
 
 #include <QShowEvent>
 #include <QItemSelectionModel>
 #include <qmessagebox.h>
 #include <cstdlib>
+#include <unordered_map>
 #include <cmath>
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
 #include <QDesktopWidget>
 #endif
 #include <QFileDialog>
+#include <QPainter>
+#include <QRegularExpression>
 #include <QScrollBar>
+#include <algorithm>
 
+// The dive site edit panel: its fields, the "Done" action and the list of
+// nearby sites.
 LocationInformationWidget::LocationInformationWidget(QWidget *parent) : QGroupBox(parent), diveSite(nullptr), closeDistance(0)
 {
 	ui.setupUi(this);
@@ -393,6 +402,8 @@ void DiveLocationFilterProxyModel::setCurrentLocation(location_t loc)
 	sort(LocationInformationModel::NAME);
 }
 
+// Which rows the site search shows: the "new site" rows only once something is
+// typed, then sites whose name contains the text.
 bool DiveLocationFilterProxyModel::filterAcceptsRow(int source_row, const QModelIndex&) const
 {
 	// We don't want to show the first two entries (add dive site with that name)
@@ -403,14 +414,23 @@ bool DiveLocationFilterProxyModel::filterAcceptsRow(int source_row, const QModel
 	if (source_row == 0)
 		return true;
 
+	// Community sites were chosen by name already.
+	if (source_row >= static_cast<const DiveLocationModel *>(sourceModel())->firstCommunityRow())
+		return true;
+
 	QString sourceString = sourceModel()->index(source_row, LocationInformationModel::NAME).data(Qt::DisplayRole).toString();
 	return sourceString.contains(filter, Qt::CaseInsensitive);
 }
 
+// Order the user's sites by distance from the dive, or by name; the special
+// rows keep their places.
 bool DiveLocationFilterProxyModel::lessThan(const QModelIndex &source_left, const QModelIndex &source_right) const
 {
-	// The first two entries are special - we never want to change their order
-	if (source_left.row() <= 1 || source_right.row() <= 1)
+	// The first two entries are special - we never want to change their order.
+	// Nor do community sites, which come last, in the order they were offered.
+	int firstCommunity = static_cast<const DiveLocationModel *>(sourceModel())->firstCommunityRow();
+	if (source_left.row() <= 1 || source_right.row() <= 1 ||
+	    source_left.row() >= firstCommunity || source_right.row() >= firstCommunity)
 		return source_left.row() < source_right.row();
 
 	// If there is a current location, sort by that - otherwise use the provided column
@@ -434,12 +454,31 @@ void DiveLocationModel::resetModel()
 	endResetModel();
 }
 
+// The two "new site" rows, then the user's sites, then any community sites.
 QVariant DiveLocationModel::data(const QModelIndex &index, int role) const
 {
 	static const QIcon plusIcon(":list-add-icon");
 
-	if (index.row() < 0 || index.row() >= (int)divelog.sites.size() + 2)
+	if (index.row() < 0 || index.row() >= rowCount())
 		return QVariant();
+
+	// AI-generated (Claude)
+	if (index.row() >= firstCommunityRow()) {
+		const CommunityRow &row = community[index.row() - firstCommunityRow()];
+		if (index.column() == LocationInformationModel::DIVESITE)
+			return QVariant::fromValue<dive_site *>(nullptr);
+		switch (role) {
+		case Qt::DisplayRole:
+			return row.name;
+		case Qt::ToolTipRole:
+			return row.detail;
+		case Qt::DecorationRole:
+			return row.icon;
+		case LocationInformationModel::COMMUNITY_REF_ROLE:
+			return row.ref;
+		}
+		return QVariant();
+	}
 
 	if (index.row() <= 1) { // two special cases.
 		if (index.column() == LocationInformationModel::DIVESITE)
@@ -465,9 +504,33 @@ int DiveLocationModel::columnCount(const QModelIndex&) const
 	return LocationInformationModel::COLUMNS;
 }
 
+// The two "new site" rows, the user's sites, then any community sites.
 int DiveLocationModel::rowCount(const QModelIndex&) const
 {
+	return firstCommunityRow() + (int)community.size();
+}
+
+// AI-generated (Claude)
+// The row of the first community site, just after the user's own sites.
+int DiveLocationModel::firstCommunityRow() const
+{
 	return (int)divelog.sites.size() + 2;
+}
+
+// AI-generated (Claude)
+// Offer these community sites after the user's own, if they changed.
+void DiveLocationModel::setCommunityRows(std::vector<CommunityRow> rows)
+{
+	// Typing usually leaves them as they were; then keep the list, and the
+	// row chosen in it, as it is.
+	if (std::equal(rows.begin(), rows.end(), community.begin(), community.end(),
+		       [](const CommunityRow &a, const CommunityRow &b) {
+			       return a.ref == b.ref && a.name == b.name && a.detail == b.detail && a.colour == b.colour;
+		       }))
+		return;
+	beginResetModel();
+	community = std::move(rows);
+	endResetModel();
 }
 
 Qt::ItemFlags DiveLocationModel::flags(const QModelIndex &index) const
@@ -567,8 +630,13 @@ void DiveLocationLineEdit::focusOutEvent(QFocusEvent *ev)
 		QLineEdit::focusOutEvent(ev);
 }
 
+// A site was chosen from the list: remember it, put its name in the field and
+// say so.
 void DiveLocationLineEdit::itemActivated(const QModelIndex &index)
 {
+	// E.g. Tab with nothing chosen in the list, or after the list was refilled.
+	if (!index.isValid())
+		return;
 	QModelIndex idx = index;
 	if (index.column() == LocationInformationModel::DIVESITE)
 		idx = index.model()->index(index.row(), LocationInformationModel::NAME);
@@ -578,6 +646,9 @@ void DiveLocationLineEdit::itemActivated(const QModelIndex &index)
 	dive_site *ds = index.model()->index(index.row(), LocationInformationModel::DIVESITE)
 			    .data().value<dive_site *>();
 	currDs = ds;
+	// A community site: the dive gets a site linked to it.
+	currRef = idx.data(LocationInformationModel::COMMUNITY_REF_ROLE).toString();
+	currRefName = idx.data().toString();
 	setText(idx.data().toString());
 	if (view->isVisible())
 		view->hide();
@@ -599,6 +670,8 @@ static struct dive_site *get_dive_site_name_start_which_str(const QString &str)
 	return nullptr;
 }
 
+// Fill the list for what has been typed: the "new site" rows, the user's
+// matching sites and any matching community sites, and show it.
 void DiveLocationLineEdit::setTemporaryDiveSiteName(const QString &name)
 {
 	// This function fills the first two entries with potential names of
@@ -622,7 +695,11 @@ void DiveLocationLineEdit::setTemporaryDiveSiteName(const QString &name)
 			i1_name = closestName;
 	}
 	model->setData(i1, i1_name);
-	proxy->setFilter(name);
+	// The user's sites and the community sites are matched against the same
+	// text, so a community site left out for a user's site linked to it is
+	// left out only when that site is listed.
+	updateCommunityRows(trimmed);
+	proxy->setFilter(trimmed);
 	fixPopupPosition();
 	if (!view->isVisible()) {
 		view->show();
@@ -633,6 +710,7 @@ void DiveLocationLineEdit::setTemporaryDiveSiteName(const QString &name)
 	}
 }
 
+// Typing forgets the site chosen from the list; Up and Down open the list.
 void DiveLocationLineEdit::keyPressEvent(QKeyEvent *ev)
 {
 	const QString before = text();
@@ -645,7 +723,122 @@ void DiveLocationLineEdit::keyPressEvent(QKeyEvent *ev)
 		showPopup();
 	} else if (textChanged) {
 		currDs = nullptr;
+		currRef.clear();
 	}
+}
+
+// AI-generated (Claude)
+// A dot in a community source's colour, as the map draws its sites.
+#ifdef MAP_SUPPORT
+static QIcon communityDot(const QString &colour)
+{
+	QPixmap pixmap(20, 20);
+	pixmap.fill(Qt::transparent);
+	QPainter painter(&pixmap);
+	painter.setRenderHint(QPainter::Antialiasing);
+	painter.setPen(QPen(Qt::white, 1.5));
+	painter.setBrush(QColor(colour));
+	painter.drawEllipse(QRectF(4.5, 4.5, 11, 11));
+	return QIcon(pixmap);
+}
+#endif
+
+#ifdef MAP_SUPPORT
+// AI-generated (Claude)
+// How well a name matches what was typed: 0 if it starts with it, 1 if one
+// of its words does, 2 if it only contains it.
+static int matchRank(const QString &name, const QString &text)
+{
+	if (name.startsWith(text, Qt::CaseInsensitive))
+		return 0;
+	static const QRegularExpression wordStart("[\\s\\-(]+");
+	for (const QString &word: name.split(wordStart, SKIP_EMPTY)) {
+		if (word.startsWith(text, Qt::CaseInsensitive))
+			return 1;
+	}
+	return 2;
+}
+#endif
+
+// AI-generated (Claude)
+// Offer community sites whose name contains text, after the user's own
+// sites: the best matches first and, among those, the nearest to the dive
+// if it has a position. Sites the user already has a site linked to are
+// left out, as that site is offered instead, unless the user renamed it so
+// that it no longer matches. Nothing is offered for less than two letters.
+void DiveLocationLineEdit::updateCommunityRows(const QString &text)
+{
+	std::vector<DiveLocationModel::CommunityRow> rows;
+#ifdef MAP_SUPPORT
+	const size_t maxOffered = 8;
+	if (text.size() >= 2) {
+		std::vector<const CommunitySiteModel::Site *> found =
+			CommunitySiteModel::instance()->pickableMatching(text);
+		// A linked site of the user's is offered instead, unless the user
+		// renamed it so that it doesn't match. The log's links are looked
+		// up once, not once for each match: a common pair of letters can
+		// match thousands of sites. The first site with a link is the one
+		// get_by_ref() would find.
+		std::unordered_map<std::string, const dive_site *> linkedSites;
+		for (const auto &ds: divelog.sites) {
+			if (!ds->ref.empty())
+				linkedSites.emplace(ds->ref, ds.get());
+		}
+		// A site without a name would leave the field empty, which means
+		// no site at all.
+		found.erase(std::remove_if(found.begin(), found.end(), [&text, &linkedSites](const CommunitySiteModel::Site *site) {
+				    if (site->name.isEmpty())
+					    return true;
+				    auto it = linkedSites.find(site->ref.toStdString());
+				    return it != linkedSites.end() && QString::fromStdString(it->second->name).contains(text, Qt::CaseInsensitive);
+			    }), found.end());
+		// Rank every match, then keep the best few: how well the name
+		// matches, then how near it is. Each is worked out once.
+		bool located = has_location(&currentLocation);
+		struct Ranked {
+			const CommunitySiteModel::Site *site;
+			int rank;
+			unsigned int distance;
+		};
+		std::vector<Ranked> ranked;
+		ranked.reserve(found.size());
+		for (const CommunitySiteModel::Site *site: found) {
+			unsigned int distance = located ?
+				get_distance(create_location(site->coordinate.latitude(), site->coordinate.longitude()), currentLocation) : 0;
+			ranked.push_back({ site, matchRank(site->name, text), distance });
+		}
+		// Ties keep the order the sites were read in: the pointers are
+		// into one vector.
+		auto better = [](const Ranked &a, const Ranked &b) {
+			if (a.rank != b.rank)
+				return a.rank < b.rank;
+			if (a.distance != b.distance)
+				return a.distance < b.distance;
+			return a.site < b.site;
+		};
+		size_t kept = std::min(maxOffered, ranked.size());
+		std::partial_sort(ranked.begin(), ranked.begin() + kept, ranked.end(), better);
+		for (size_t i = 0; i < kept; ++i) {
+			const CommunitySiteModel::Site *site = ranked[i].site;
+			QString detail = located ?
+				tr("Community site from %1, %2 away").arg(site->sourceName, distance_string(ranked[i].distance)) :
+				tr("Community site from %1").arg(site->sourceName);
+			rows.push_back({ site->name, site->ref, detail, site->colour, communityDot(site->colour) });
+		}
+	}
+#else
+	Q_UNUSED(text);
+#endif
+	model->setCommunityRows(std::move(rows));
+}
+
+// AI-generated (Claude)
+// The community site chosen in the list, e.g. "osm:node/123", or an empty
+// string if the field holds anything else: a diver who picks a community site
+// and then types another name gets a plain new site with that name.
+QString DiveLocationLineEdit::currCommunityRef() const
+{
+	return text().trimmed() == currRefName.trimmed() ? currRef : QString();
 }
 
 void DiveLocationLineEdit::fixPopupPosition()
@@ -689,9 +882,12 @@ void DiveLocationLineEdit::fixPopupPosition()
 	}
 }
 
+// Show the dive's site, and remember where the dive was to sort the list by
+// distance.
 void DiveLocationLineEdit::setCurrentDiveSite(struct dive *d)
 {
-	location_t currentLocation;
+	currentLocation = location_t();
+	currRef.clear();
 	if (d) {
 		currDs = d->dive_site;
 		currentLocation = d->get_gps_location();

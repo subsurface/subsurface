@@ -429,6 +429,8 @@ void LocationFilterDelegate::setCurrentLocation(location_t loc)
 	currentLocation = loc;
 }
 
+// Draw one row of the site search: the name in bold, then a line about the
+// site, and its icon.
 void LocationFilterDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &origIdx) const
 {
 	QFont fontBigger = qApp->font();
@@ -447,7 +449,9 @@ void LocationFilterDelegate::paint(QPainter *painter, const QStyleOptionViewItem
 		index.model()->data(index.model()->index(index.row(), LocationInformationModel::DIVESITE)).value<dive_site *>();
 	bool currentDiveHasGPS = has_location(&currentLocation);
 	//Special case: do not show name, but instead, show
-	if (index.row() < 2) {
+	// AI-generated (Claude): community sites, offered after the user's own,
+	// also show their tooltip, e.g. "Community site from OpenStreetMap".
+	if (index.row() < 2 || index.data(LocationInformationModel::COMMUNITY_REF_ROLE).isValid()) {
 		diveSiteName = index.data().toString();
 		bottomText = index.data(Qt::ToolTipRole).toString();
 		goto print_part;
