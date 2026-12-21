@@ -34,14 +34,18 @@ MapWidgetHelper::MapWidgetHelper(QObject *parent) : QObject(parent)
 	m_map = nullptr;
 	m_editMode = false;
 	connect(&diveListNotifier, &DiveListNotifier::diveSiteChanged, this, &MapWidgetHelper::diveSiteChanged);
-	// AI-generated (Claude): what the community site card says depends on these.
+	// AI-generated (Claude): the community site card, and which dots are drawn, depend on these.
 	connect(&diveListNotifier, &DiveListNotifier::diveSiteChanged, this, &MapWidgetHelper::bumpLogRevision);
+	connect(&diveListNotifier, &DiveListNotifier::diveSiteAdded, this, &MapWidgetHelper::bumpLogRevision);
+	connect(&diveListNotifier, &DiveListNotifier::diveSiteDeleted, this, &MapWidgetHelper::bumpLogRevision);
 	connect(&diveListNotifier, &DiveListNotifier::divesSelected, this, &MapWidgetHelper::bumpLogRevision);
 	connect(&diveListNotifier, &DiveListNotifier::tripSelected, this, &MapWidgetHelper::bumpLogRevision);
 	connect(&diveListNotifier, &DiveListNotifier::divesChanged, this, &MapWidgetHelper::bumpLogRevision);
 	connect(&diveListNotifier, &DiveListNotifier::dataReset, this, &MapWidgetHelper::bumpLogRevision);
 	// And on the community sites read: a source can be turned off or removed.
 	connect(m_communitySiteModel, &QAbstractItemModel::modelReset, this, &MapWidgetHelper::bumpLogRevision);
+	// And on which flags are drawn: a filter can hide a site's dives.
+	connect(m_mapLocationModel, &QAbstractItemModel::modelReset, this, &MapWidgetHelper::bumpLogRevision);
 }
 
 // AI-generated (Claude)
@@ -356,6 +360,16 @@ bool MapWidgetHelper::isCurrentDiveSite(const QString &ref) const
 }
 
 // AI-generated (Claude)
+// Whether the map draws the flag of a site of the user's linked to ref. The
+// flag then stands for the community site too, so the map leaves out the
+// dot. A linked site whose dives are all filtered out has no flag, so its
+// dot stays.
+bool MapWidgetHelper::hasLinkedFlag(const QString &ref) const
+{
+	return !ref.isEmpty() && m_flaggedRefs.contains(ref);
+}
+
+// AI-generated (Claude)
 // How many dives the card's button would change: like other site edits,
 // the selected dives that share the current dive's site.
 int MapWidgetHelper::selectedDiveCount() const
@@ -378,9 +392,17 @@ int MapWidgetHelper::logRevision() const
 }
 
 // AI-generated (Claude)
-// The selection, the dives' sites or a site changed.
+// The selection, the dives' sites, a site or the flags drawn changed. The
+// refs of the flags drawn are worked out once here, not for every dot.
 void MapWidgetHelper::bumpLogRevision()
 {
+	m_flaggedRefs.clear();
+	for (const auto &ds: divelog.sites) {
+		// A site without a position may have a flag in the map's centre
+		// while it is edited; that flag isn't where the site is.
+		if (!ds->ref.empty() && has_location(&ds->location) && m_mapLocationModel->getMapLocation(ds.get()))
+			m_flaggedRefs.insert(QString::fromStdString(ds->ref));
+	}
 	++m_logRevision;
 	emit logRevisionChanged();
 }

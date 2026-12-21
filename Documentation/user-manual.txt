@@ -1718,7 +1718,9 @@ Besides your own dive sites, the *Dive Map* can show dive sites that other diver
 recorded. By default these come from OpenStreetMap, the free map of the world that anyone
 can edit: each day its dive sites are published as a single file, and _Subsurface_ fetches
 that file (or just the part that changed since the last time). They are drawn as small
-dots under your own sites, in a color for each source. Hovering over a dot, or clicking it,
+dots under your own sites, in a color for each source. Once one of your sites is linked to
+a community site (see below), your site's flag stands for both and the dot is no longer
+drawn. Hovering over a dot, or clicking it,
 shows a card with the site's name, what it is (for example "Wreck, 28 m") and a link to its
 page.
 

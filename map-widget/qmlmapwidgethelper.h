@@ -6,6 +6,7 @@
 #include "core/subsurface-qt/divelistnotifier.h"
 #include <QObject>
 #include <QGeoCoordinate>
+#include <QSet>
 #include <QVariantMap>
 
 #if defined(Q_OS_IOS) || defined(Q_OS_ANDROID)
@@ -49,6 +50,7 @@ public:
 	Q_INVOKABLE QVariantMap communitySite(const QString &ref) const;
 	Q_INVOKABLE QString logbookSiteName(const QString &ref) const;
 	Q_INVOKABLE bool isCurrentDiveSite(const QString &ref) const;
+	Q_INVOKABLE bool hasLinkedFlag(const QString &ref) const;
 	Q_INVOKABLE int selectedDiveCount() const;
 	Q_INVOKABLE void useCommunitySite(const QString &ref);
 	void setSelected(const std::vector<dive_site *> divesites);
@@ -66,6 +68,7 @@ private:
 	bool m_editMode;
 	bool m_canUseCommunitySites = false;
 	int m_logRevision = 0;
+	QSet<QString> m_flaggedRefs; // refs of the user's sites whose flags are drawn
 	void bumpLogRevision();
 
 private slots:
