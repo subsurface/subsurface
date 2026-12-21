@@ -16,7 +16,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
     '.github/workflows/codeql-analysis.yml':
         - 'actions/checkout@v7.0.1'
-        - 'github/codeql-action@v4.39.5'
+        - 'github/codeql-action@v4.39.7'
     '.github/workflows/compute-version.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/detect_merge_conflicts.yml':
@@ -163,9 +163,9 @@ dependencies:
         commit: 'sha1-0273be72a0bbd58fcd71d0d6c02c209b50d1e5e1'
         owner_id: 12292047
         repo_id: 248206495
-    'github/codeql-action@v4.39.5':
-        ref: 'v4.39.5'
-        commit: 'sha1-915412ff23e8b7659517e607487dbeae018f2934'
+    'github/codeql-action@v4.39.7':
+        ref: 'v4.39.7'
+        commit: 'sha1-536ab0cf61cdc964bbc218ac93b5274e7c297b2c'
         owner_id: 9919
         repo_id: 259445878
     'ilammy/msvc-dev-cmd@v1.13.0':
@@ -195,11 +195,6 @@ dependencies:
         commit: 'sha1-9c575d44c2938a43e38a305caeb403de90303c60'
         owner_id: 22979229
         repo_id: 1051756666
-    'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6':
-        ref: 'v2.2.0'
-        commit: 'sha1-0c5077e51419868618aeaa5fe8019c62421857d6'
-        owner_id: 108928776
-        repo_id: 512644635
     'softprops/action-gh-release@v3.0.5':
         ref: 'v3.0.5'
         commit: 'sha1-88b783939ccdbabad21b9a37510aed7fad5f2e60'
