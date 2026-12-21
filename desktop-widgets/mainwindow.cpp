@@ -1391,8 +1391,10 @@ void MainWindow::setTitle()
 
 void MainWindow::importFiles(const std::vector<std::string> &fileNames)
 {
-	if (fileNames.empty())
-		return;
+	if (fileNames.empty()) {
+		applyStartupDiveSelection();
+ 		return;
+	}
 
 	struct divelog log;
 	std::vector<bool> consumed(fileNames.size(), false);
@@ -1406,12 +1408,12 @@ void MainWindow::importFiles(const std::vector<std::string> &fileNames)
 	}
 	QString source = fileNames.size() == 1 ? QString::fromStdString(fileNames[0]) : tr("multiple files");
 	Command::importDives(&log, import_flags::merge_all_trips, source);
+	applyStartupDiveSelection();
 }
 
 void MainWindow::loadFiles(const std::vector<std::string> &fileNames)
 {
 	if (fileNames.empty()) {
-		startupDiveNo = -1;
 		refreshDisplay();
 		return;
 	}
@@ -1687,5 +1689,13 @@ void MainWindow::divesChanged(const QVector<dive *> &dives, DiveField)
 		report_info("dive #%d changed, cache is %s", d->number, d->cache_is_valid() ? "valid" : "invalidated");
 		// a brute force way to deal with that would of course be to call
 		// d->invalidate_cache();
+	}
+}
+
+void MainWindow::applyStartupDiveSelection()
+{
+	if (startupDiveNo >= 0) {
+		diveList->selectDiveByNo(startupDiveNo);
+		startupDiveNo = -1;
 	}
 }
