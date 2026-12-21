@@ -66,39 +66,70 @@ Item {
 		onZoomLevelChanged: {
 			if (!updatingZoom && !animating && isReady)
 				mapHelper.calculateSmallCircleRadius(map.center)
+			communityViewTimer.restart()
+		}
+		// AI-generated (Claude): the community sites shown follow the view.
+		onCenterChanged: communityViewTimer.restart()
+		onWidthChanged: communityViewTimer.restart()
+		onHeightChanged: communityViewTimer.restart()
+
+		// AI-generated (Claude)
+		// Shortly after the map stops moving, tell the community sites what
+		// part of the world is in view, so that only the sites there are drawn,
+		// and no more than one in each few pixels.
+		Timer {
+			id: communityViewTimer
+			interval: 150
+			// The sites aren't drawn until the view is known: before that,
+			// the model has every site.
+			property bool viewKnown: false
+			onTriggered: {
+				// Before the map is ready and sized it can't say what it shows.
+				if (!map.mapReady || map.width <= 0 || map.height <= 0) {
+					restart()
+					return
+				}
+				mapHelper.communityModel.setView(map.toCoordinate(Qt.point(0, 0), false),
+								 map.toCoordinate(Qt.point(map.width, map.height), false),
+								 map.width, map.height)
+				viewKnown = true
+			}
 		}
 
 		// AI-generated (Claude)
-		// Dive sites from OpenStreetMap, drawn under the user's own sites: a
-		// dot if the site has a name, a ring if not. Hovering over one, or
-		// clicking it, shows osmCard below.
+		// Community dive sites, drawn under the user's own sites in their
+		// source's colour: a dot if the site has a name, a ring if not. Hints,
+		// places still to map, are larger hollow rings. Hovering over one, or
+		// clicking it, shows communityCard below.
 		MapItemView {
-			id: osmItemView
-			model: mapHelper.osmModel
+			id: communityItemView
+			model: communityViewTimer.viewKnown ? mapHelper.communityModel : null
 			delegate: MapQuickItem {
-				id: osmSite
+				id: communitySite
 				property bool named: model.name !== ""
-				anchorPoint.x: osmDot.width / 2
-				anchorPoint.y: osmDot.height / 2
+				anchorPoint.x: communityDot.width / 2
+				anchorPoint.y: communityDot.height / 2
 				coordinate: model.coordinate
 				z: -1
 				sourceItem: Rectangle {
-					id: osmDot
-					width: 10; height: 10; radius: 5
-					color: osmSite.named ? "#1769aa" : "white"
-					border.color: osmSite.named ? "white" : "#1769aa"
-					border.width: osmSite.named ? 1 : 2
+					id: communityDot
+					width: model.hint ? 12 : 10
+					height: width
+					radius: width / 2
+					color: model.hint ? "transparent" : communitySite.named ? model.colour : "white"
+					border.color: model.hint || !communitySite.named ? model.colour : "white"
+					border.width: model.hint ? 3 : communitySite.named ? 1 : 2
 					MouseArea {
 						anchors.fill: parent
 						anchors.margins: -4
 						hoverEnabled: true
 						onContainsMouseChanged: {
 							if (containsMouse)
-								osmCard.show(model.coordinate, model.name, model.details, model.url, false)
+								communityCard.show(model, false)
 							else
-								osmCard.leave()
+								communityCard.leave()
 						}
-						onClicked: osmCard.show(model.coordinate, model.name, model.details, model.url, true)
+						onClicked: communityCard.show(model, true)
 					}
 				}
 			}
@@ -158,84 +189,93 @@ Item {
 		}
 
 		// AI-generated (Claude)
-		// One card for the OpenStreetMap site under the mouse, or the one last
-		// clicked: its name, what it is, and a link that opens its page. It is
-		// declared after the user's own sites so it is drawn over them.
+		// One card for the community site under the mouse, or the one last
+		// clicked: its name, what it is, and a link that opens its page (or, for
+		// a place still to map, the page that maps it). It is declared after the
+		// user's own sites so it is drawn over them.
 		MapQuickItem {
-			id: osmCard
+			id: communityCard
 			property string name: ""
 			property string details: ""
 			property string url: ""
+			property string linkText: ""
+			property string colour: "#1769aa"
+			property string ref: ""
 			property bool pinned: false
 			property bool hovered: false
 			property bool onLeft: false
-			visible: url !== "" && (pinned || hovered || osmCardArea.containsMouse)
+			visible: ref !== "" && (pinned || hovered || communityCardArea.containsMouse)
 			// Beside the dot: to its right, or to its left near the map's right edge.
-			anchorPoint.x: onLeft ? osmCardBox.width + 9 : -9
-			anchorPoint.y: osmCardBox.height / 2
+			anchorPoint.x: onLeft ? communityCardBox.width + 9 : -9
+			anchorPoint.y: communityCardBox.height / 2
 			z: 10
 
 			// Show a site's card; a click pins it, a second click on the same site unpins it.
-			function show(coordinate, name, details, url, pin) {
-				if (url !== osmCard.url)
-					osmCard.pinned = pin
+			function show(site, pin) {
+				if (site.ref !== communityCard.ref)
+					communityCard.pinned = pin
 				else if (pin)
-					osmCard.pinned = !osmCard.pinned
-				// Always refresh the content: a new extract can change a site under the same URL.
-				osmCard.coordinate = coordinate
-				osmCard.name = name
-				osmCard.details = details
-				osmCard.url = url
-				osmCard.onLeft = map.fromCoordinate(coordinate, false).x + 9 + osmCardBox.width > map.width
-				osmCard.hovered = true
-				osmCardLeaveTimer.stop()
+					communityCard.pinned = !communityCard.pinned
+				// Always refresh the content: a new fetch can change a site under the same ref.
+				communityCard.coordinate = site.coordinate
+				communityCard.name = site.name
+				communityCard.details = site.details
+				communityCard.url = site.url
+				communityCard.linkText = site.linkText
+				communityCard.colour = site.colour
+				communityCard.ref = site.ref
+				communityCard.onLeft = map.fromCoordinate(site.coordinate, false).x + 9 + communityCardBox.width > map.width
+				communityCard.hovered = true
+				communityCardLeaveTimer.stop()
 			}
 			// The mouse left the dot: hide the card soon, unless it moved onto the card.
 			function leave() {
-				osmCardLeaveTimer.restart()
+				communityCardLeaveTimer.restart()
 			}
 			Timer {
-				id: osmCardLeaveTimer
+				id: communityCardLeaveTimer
 				interval: 300
-				onTriggered: osmCard.hovered = false
+				onTriggered: communityCard.hovered = false
 			}
 
 			sourceItem: Rectangle {
-				id: osmCardBox
-				width: osmCardText.width + 12
-				height: osmCardText.height + 8
+				id: communityCardBox
+				width: communityCardText.width + 12
+				height: communityCardText.height + 8
 				radius: 3
 				color: "white"
-				border.color: "#1769aa"
+				border.color: communityCard.colour
 				Column {
-					id: osmCardText
+					id: communityCardText
 					x: 6; y: 4
 					Text {
-						// Names come from OpenStreetMap: show any markup in them as text.
+						// Names come from other people: show any markup in them as text.
 						textFormat: Text.PlainText
-						text: osmCard.name !== "" ? osmCard.name : qsTr("Dive site without a name")
+						text: communityCard.name !== "" ? communityCard.name : qsTr("Dive site without a name")
 						font.pointSize: 9.0
 						font.bold: true
 					}
 					Text {
-						visible: osmCard.details !== ""
+						visible: communityCard.details !== ""
 						textFormat: Text.PlainText
-						text: osmCard.details
+						text: communityCard.details
 						font.pointSize: 9.0
 					}
 					Text {
-						text: qsTr("Open in OpenStreetMap")
+						visible: communityCard.url !== ""
+						textFormat: Text.PlainText
+						text: communityCard.linkText
 						font.pointSize: 9.0
 						font.underline: true
 						color: "#1769aa"
 					}
 				}
 				MouseArea {
-					id: osmCardArea
+					id: communityCardArea
 					anchors.fill: parent
 					hoverEnabled: true
-					cursorShape: Qt.PointingHandCursor
-					onClicked: Qt.openUrlExternally(osmCard.url)
+					cursorShape: communityCard.url !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+					onClicked: if (communityCard.url !== "") Qt.openUrlExternally(communityCard.url)
 				}
 			}
 		}
@@ -473,6 +513,35 @@ Item {
 			color: "white"
 			font.pointSize: 11.0
 			text: qsTr("Drag the selected dive location")
+		}
+	}
+
+	// AI-generated (Claude)
+	// Credit for the community dive sites shown, such as "© OpenStreetMap
+	// contributors", which their licence asks for wherever they appear.
+	Rectangle {
+		id: communityCredit
+		visible: mapHelper.communityModel.attribution !== ""
+		anchors.right: parent.right
+		anchors.bottom: parent.bottom
+		anchors.margins: 2
+		width: communityCreditText.width + 8
+		height: communityCreditText.height + 4
+		color: "#c0ffffff"
+		Text {
+			id: communityCreditText
+			x: 4; y: 2
+			// Several sources' credits can be long: wrap them rather than run
+			// off the map, anywhere if a word is too long, and no more than a
+			// few lines, so a source can't cover the map with its credit.
+			width: Math.min(implicitWidth, communityCredit.parent.width * 0.6)
+			wrapMode: Text.Wrap
+			maximumLineCount: 3
+			elide: Text.ElideRight
+			horizontalAlignment: Text.AlignRight
+			textFormat: Text.PlainText
+			text: qsTr("Community dive sites: %1").arg(mapHelper.communityModel.attribution)
+			font.pointSize: 8.0
 		}
 	}
 

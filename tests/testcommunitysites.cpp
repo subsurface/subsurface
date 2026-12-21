@@ -1,0 +1,480 @@
+// SPDX-License-Identifier: GPL-2.0
+// AI-generated (Claude)
+#include "testcommunitysites.h"
+#include "core/communitysites.h"
+#include "core/pref.h"
+#include "qt-models/communitysitemodel.h"
+
+#include <QGeoCoordinate>
+#include <QTemporaryDir>
+#include <QUrl>
+#include <QUrlQuery>
+#include <git2.h>
+
+// Two lines from the daily OpenStreetMap extract, as published: one site per line.
+static const QByteArray twoSites =
+	"{\"type\":\"FeatureCollection\",\"attribution\":\"© OpenStreetMap contributors\",\"count\":2,\"features\":[\n"
+	"{\"type\":\"Feature\",\"id\":\"node/429831145\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[151.324035,-33.718088]},"
+	"\"properties\":{\"tags\":{\"name\":\"SS Duckenfield\",\"sport\":\"scuba_diving\",\"scuba_diving:divespot\":\"yes\"},\"version\":4}},\n"
+	"{\"type\":\"Feature\",\"id\":\"way/1531265022\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[9.1310502,53.6986139]},"
+	"\"properties\":{\"tags\":{\"sport\":\"scuba_diving\"},\"version\":1}}\n"
+	"]}";
+
+// Value of a role for one row, as QML would read it.
+static QVariant role(const CommunitySiteModel &model, int row, int role)
+{
+	return model.data(model.index(row), role);
+}
+
+// Commit a file at path holding text to branch of the bare repository at
+// repoPath, creating the repository if needed, as a source's daily job does.
+static bool commitFile(const std::string &repoPath, const std::string &branch, const char *path, const std::string &text)
+{
+	git_repository *repo = nullptr;
+	if (git_repository_open(&repo, repoPath.c_str()) && git_repository_init(&repo, repoPath.c_str(), true))
+		return false;
+	std::string ref = "refs/heads/" + branch;
+	git_object *parent = nullptr;
+	if (git_revparse_single(&parent, repo, ref.c_str()))
+		parent = nullptr; // the first commit
+	git_oid blobId, treeId, commitId;
+	git_treebuilder *builder = nullptr;
+	git_tree *tree = nullptr;
+	git_signature *sig = nullptr;
+	bool ok = !git_blob_create_frombuffer(&blobId, repo, text.data(), text.size()) &&
+		  !git_treebuilder_new(&builder, repo, nullptr) &&
+		  !git_treebuilder_insert(nullptr, builder, path, &blobId, GIT_FILEMODE_BLOB) &&
+		  !git_treebuilder_write(&treeId, builder) &&
+		  !git_tree_lookup(&tree, repo, &treeId) &&
+		  !git_signature_now(&sig, "Subsurface test", "test@example.com") &&
+		  !git_commit_create_v(&commitId, repo, ref.c_str(), sig, sig, nullptr, "Update dive sites",
+				       tree, parent ? 1 : 0, reinterpret_cast<git_commit *>(parent));
+	git_signature_free(sig);
+	git_tree_free(tree);
+	git_treebuilder_free(builder);
+	git_object_free(parent);
+	git_repository_free(repo);
+	return ok;
+}
+
+// Remove branch from the bare repository at repoPath, as a source might.
+static bool deleteBranch(const std::string &repoPath, const std::string &branch)
+{
+	git_repository *repo = nullptr;
+	git_reference *ref = nullptr;
+	bool ok = !git_repository_open(&repo, repoPath.c_str()) &&
+		  !git_reference_lookup(&ref, repo, ("refs/heads/" + branch).c_str()) &&
+		  !git_reference_delete(ref);
+	git_reference_free(ref);
+	git_repository_free(repo);
+	return ok;
+}
+
+// Metric units for the depths, and libgit2 for the fetches.
+void TestCommunitySites::initTestCase()
+{
+	TestBase::initTestCase();
+	prefs = default_prefs;
+	git_libgit2_init();
+}
+
+// Each feature becomes a row with its position, name, OpenStreetMap page and
+// the link a dive log would keep.
+void TestCommunitySites::testReadsSites()
+{
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(twoSites));
+	QCOMPARE(model.rowCount(), 2);
+	QCOMPARE(model.attribution(), QString("© OpenStreetMap contributors"));
+
+	QGeoCoordinate first = role(model, 0, CommunitySiteModel::RoleCoordinate).value<QGeoCoordinate>();
+	QCOMPARE(first.latitude(), -33.718088);
+	QCOMPARE(first.longitude(), 151.324035);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("SS Duckenfield"));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleUrl).toString(), QString("https://www.openstreetmap.org/node/429831145"));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleRef).toString(), QString("osm:node/429831145"));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleHint).toBool(), false);
+
+	// Sites without a name are still shown.
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleName).toString(), QString());
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleUrl).toString(), QString("https://www.openstreetmap.org/way/1531265022"));
+}
+
+// The details say what kind of site it is and how deep, when the tags say so.
+void TestCommunitySites::testDescribesSites()
+{
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"features\":["
+		"{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"historic\":\"wreck\",\"scuba_diving:maxdepth\":\"30\"}}},"
+		"{\"id\":\"node/2\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"natural\":\"cave_entrance\"}}},"
+		"{\"id\":\"node/3\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"natural\":\"reef\",\"scuba_diving:depth\":\"12\"}}},"
+		"{\"id\":\"node/4\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"scuba_diving:maxdepth\":\"30-40\"}}},"
+		"{\"id\":\"node/5\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"sport\":\"scuba_diving\"}}},"
+		"{\"id\":\"node/6\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"scuba_diving:divespot\":\"access_point\"}}},"
+		"{\"id\":\"node/7\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"scuba_diving:maxdepth\":\"1e100\"}}},"
+		"{\"id\":\"node/8\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"scuba_diving:maxdepth\":\"inf\"}}}"
+		"]}"));
+	QCOMPARE(model.rowCount(), 8);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleDetails).toString(), QString("Wreck, 30m"));
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleDetails).toString(), QString("Cave"));
+	QCOMPARE(role(model, 2, CommunitySiteModel::RoleDetails).toString(), QString("Reef, 12m"));
+	QCOMPARE(role(model, 3, CommunitySiteModel::RoleDetails).toString(), QString());
+	QCOMPARE(role(model, 4, CommunitySiteModel::RoleDetails).toString(), QString());
+	QCOMPARE(role(model, 5, CommunitySiteModel::RoleDetails).toString(), QString("Entry point"));
+	// Deeper than any sea: left out rather than overflowing.
+	QCOMPARE(role(model, 6, CommunitySiteModel::RoleDetails).toString(), QString());
+	QCOMPARE(role(model, 7, CommunitySiteModel::RoleDetails).toString(), QString());
+}
+
+// Features without a usable point are skipped; the rest still load.
+void TestCommunitySites::testSkipsUnusableFeatures()
+{
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"features\":["
+		"{\"type\":\"Feature\",\"id\":\"node/1\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[200,95]},\"properties\":{\"tags\":{}}},"
+		"{\"type\":\"Feature\",\"id\":\"node/2\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[]},\"properties\":{\"tags\":{}}},"
+		"{\"type\":\"Feature\",\"id\":\"node/3\",\"properties\":{\"tags\":{}}},"
+		"{\"type\":\"Feature\",\"id\":\"node/5\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[null,null]},\"properties\":{\"tags\":{}}},"
+		"{\"type\":\"Feature\",\"id\":\"way/6\",\"geometry\":{\"type\":\"LineString\",\"coordinates\":[[1,2],[3,4]]},\"properties\":{\"tags\":{}}},"
+		"{\"type\":\"Feature\",\"id\":\"node/4\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[7.2193,50.8022]},\"properties\":{\"tags\":{\"name\":\"Dive4life\"}}}"
+		"]}"));
+	QCOMPARE(model.rowCount(), 1);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("Dive4life"));
+}
+
+// Broken or unexpected files are refused, and the sites already shown stay.
+void TestCommunitySites::testRejectsWhatIsNotAFeatureCollection()
+{
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(twoSites));
+	QVERIFY(!model.loadFromJson("{\"type\":\"FeatureCollection\",\"features\":["));
+	QVERIFY(!model.loadFromJson("<html>404: Not Found</html>"));
+	QVERIFY(!model.loadFromJson("{\"type\":\"Feature\"}"));
+	QVERIFY(!model.loadFromJson("{\"type\":\"FeatureCollection\",\"features\":null}"));
+	QVERIFY(!model.loadFromJson("{\"type\":\"FeatureCollection\"}"));
+	QVERIFY(!model.loadFromJson(""));
+	QCOMPARE(model.rowCount(), 2);
+	// An empty list is a valid, if surprising, file.
+	QVERIFY(model.loadFromJson("{\"type\":\"FeatureCollection\",\"features\":[]}"));
+	QCOMPARE(model.rowCount(), 0);
+}
+
+// A file that names its source links its sites under that name, takes the
+// colour of the source in the preferences, and links to its own pages.
+void TestCommunitySites::testSourcesNameTheirLinks()
+{
+	CommunitySiteSource secret { "Secret", "https://example.com/secret.git", "main", "sites.geojson", "#c62828", false, true };
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"source\":\"top-secret\",\"attribution\":\"Nobody\",\"features\":["
+		"{\"id\":\"site/1\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"url\":\"https://example.com/1\",\"tags\":{\"name\":\"Atlantis\"}}},"
+		"{\"id\":\"site/2\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"name\":\"Lemuria\"}}"
+		"]}", secret));
+	QCOMPARE(model.rowCount(), 2);
+	QCOMPARE(model.attribution(), QString("Nobody"));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleRef).toString(), QString("top-secret:site/1"));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleColour).toString(), QString("#c62828"));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleUrl).toString(), QString("https://example.com/1"));
+	// A name can also sit directly in the properties.
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleName).toString(), QString("Lemuria"));
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleUrl).toString(), QString());
+
+	// A file that gives itself no short name, and isn't from OpenStreetMap,
+	// is shown, but its sites have no links, so can't be a dive's site.
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"features\":[{\"id\":7,\"geometry\":{\"coordinates\":[1,1]},"
+		"\"properties\":{\"tags\":{\"scuba_diving:divespot\":\"yes\"}}}]}", secret));
+	QCOMPARE(model.rowCount(), 1);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleRef).toString(), QString());
+	QCOMPARE(role(model, 0, CommunitySiteModel::RolePickable).toBool(), false);
+
+	// An id can be a number.
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"source\":\"secret\",\"features\":[{\"id\":7,\"geometry\":{\"coordinates\":[1,1]}}]}", secret));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleRef).toString(), QString("secret:7"));
+
+	// A number is read as a double, exact only below 2^53: 2^53 - 1 is
+	// kept, but a larger number, which may have changed already, or a
+	// fraction, gives no link.
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"source\":\"secret\",\"features\":["
+		"{\"id\":9007199254740991,\"geometry\":{\"coordinates\":[1,1]}},"
+		"{\"id\":9007199254740993,\"geometry\":{\"coordinates\":[2,2]}},"
+		"{\"id\":1.5,\"geometry\":{\"coordinates\":[3,3]}}"
+		"]}", secret));
+	QCOMPARE(model.rowCount(), 3);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleRef).toString(), QString("secret:9007199254740991"));
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleRef).toString(), QString());
+	QCOMPARE(role(model, 2, CommunitySiteModel::RoleRef).toString(), QString());
+
+	// A source's page must be a web page: a local file or another
+	// program's link is dropped, and the card names the site it opens.
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"source\":\"secret\",\"features\":["
+		"{\"id\":\"a\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"url\":\"file:///etc/passwd\"}},"
+		"{\"id\":\"b\",\"geometry\":{\"coordinates\":[2,2]},\"properties\":{\"url\":\"mailto:someone@example.com\"}},"
+		"{\"id\":\"c\",\"geometry\":{\"coordinates\":[3,3]},\"properties\":{\"url\":\"https://dives.example.org/c\"}}"
+		"]}", secret));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleUrl).toString(), QString());
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleUrl).toString(), QString());
+	QCOMPARE(role(model, 2, CommunitySiteModel::RoleUrl).toString(), QString("https://dives.example.org/c"));
+	QCOMPARE(role(model, 2, CommunitySiteModel::RoleLinkText).toString(), QString("Open on dives.example.org"));
+
+	// A long host keeps its end, which names whose site it is.
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"source\":\"secret\",\"features\":["
+		"{\"id\":\"a\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"url\":"
+		"\"https://dives.example.org.with-a-very-long-name-indeed.attacker.net/a\"}}"
+		"]}", secret));
+	QString linkText = role(model, 0, CommunitySiteModel::RoleLinkText).toString();
+	QCOMPARE(linkText, QString("Open on …th-a-very-long-name-indeed.attacker.net"));
+	QCOMPARE(linkText.size(), QString("Open on ").size() + 40);
+
+	// A ref names one site: a second feature with the same id is left out.
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"source\":\"secret\",\"features\":["
+		"{\"id\":\"a\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"name\":\"First\"}},"
+		"{\"id\":\"a\",\"geometry\":{\"coordinates\":[2,2]},\"properties\":{\"name\":\"Second\"}}"
+		"]}", secret));
+	QCOMPARE(model.rowCount(), 1);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("First"));
+
+	// A very long short name or id makes no link, as every link repeats it.
+	QByteArray longName(100000, 'a');
+	QVERIFY(model.loadFromJson("{\"type\":\"FeatureCollection\",\"source\":\"" + longName + "\",\"features\":["
+				   "{\"id\":\"a\",\"geometry\":{\"coordinates\":[1,1]}}]}", secret));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleRef).toString(), QString());
+	// Nor is a refused name taken as OpenStreetMap from the attribution.
+	QVERIFY(model.loadFromJson("{\"type\":\"FeatureCollection\",\"source\":\"" + longName + "\",\"attribution\":\"OpenStreetMap\",\"features\":["
+				   "{\"id\":\"node/12\",\"geometry\":{\"coordinates\":[1,1]}}]}", secret));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleRef).toString(), QString());
+	QVERIFY(model.loadFromJson("{\"type\":\"FeatureCollection\",\"source\":\"Top secret\",\"attribution\":\"OpenStreetMap\",\"features\":["
+				   "{\"id\":\"node/12\",\"geometry\":{\"coordinates\":[1,1]}}]}", secret));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleRef).toString(), QString());
+	QVERIFY(model.loadFromJson("{\"type\":\"FeatureCollection\",\"source\":\"osm\",\"features\":["
+				   "{\"id\":\"node/" + QByteArray(100000, '1') + "\",\"geometry\":{\"coordinates\":[1,1]}}]}", secret));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleRef).toString(), QString());
+}
+
+// Two sources with one short name would give one link to two sites: the
+// first keeps it, and the second learns which source has it.
+void TestCommunitySites::testShortNamesAreNotShared()
+{
+	std::map<QString, QString> owners;
+	QCOMPARE(CommunitySiteModel::claimShortName(owners, "osm", "OpenStreetMap"), std::optional<QString>());
+	QCOMPARE(CommunitySiteModel::claimShortName(owners, "top-secret", "Top secret dive sites"), std::optional<QString>());
+	QCOMPARE(CommunitySiteModel::claimShortName(owners, "osm", "Copy of OpenStreetMap"), std::optional<QString>("OpenStreetMap"));
+	// A source without a name still has its short name.
+	QCOMPARE(CommunitySiteModel::claimShortName(owners, "unnamed", QString()), std::optional<QString>());
+	QCOMPARE(CommunitySiteModel::claimShortName(owners, "unnamed", "Second"), std::optional<QString>(QString()));
+	QCOMPARE(owners.size(), (size_t)3);
+
+	// What a short name may be, checked without recursion however long.
+	QVERIFY(community_short_name_valid("dive-sites.net"));
+	QVERIFY(community_short_name_valid("top_secret-2"));
+	QVERIFY(!community_short_name_valid("Top secret"));
+	QVERIFY(!community_short_name_valid(".hidden"));
+	QVERIFY(!community_short_name_valid(""));
+	QVERIFY(community_short_name_valid(std::string(100000, 'a')));
+	QVERIFY(!community_short_name_valid(std::string(100000, 'a') + ":"));
+}
+
+// Only a dive site itself can be a dive's site: not its way in, nor
+// something to see there, nor a place still to map.
+void TestCommunitySites::testOnlyDiveSitesCanBePicked()
+{
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"attribution\":\"© OpenStreetMap contributors\",\"features\":["
+		"{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"scuba_diving:divespot\":\"yes\"}}},"
+		"{\"id\":\"node/2\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"scuba_diving:divespot\":\"access_point\"}}},"
+		"{\"id\":\"node/3\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"scuba_diving:divespot\":\"attraction\"}}},"
+		"{\"id\":\"node/4\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"sport\":\"scuba_diving\"}}},"
+		// Without an id there is nothing for a dive's site to link to.
+		"{\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"scuba_diving:divespot\":\"yes\"}}}"
+		"]}"));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RolePickable).toBool(), true);
+	QCOMPARE(role(model, 1, CommunitySiteModel::RolePickable).toBool(), false);
+	QCOMPARE(role(model, 2, CommunitySiteModel::RolePickable).toBool(), false);
+	QCOMPARE(role(model, 3, CommunitySiteModel::RolePickable).toBool(), false);
+	QCOMPARE(role(model, 4, CommunitySiteModel::RolePickable).toBool(), false);
+}
+
+// A hint is drawn in its source's colour, can't be picked, and links to the
+// page that maps it, with the pin and name filled in.
+void TestCommunitySites::testHintsLinkToTheMappingPage()
+{
+	CommunitySiteSource todo { "To map", "https://example.com/x.git", "todo", "todo.geojson", "#e8710a", true, true };
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"source\":\"dive-sites.net\",\"features\":["
+		"{\"id\":\"dive-sites.net/2175915\",\"geometry\":{\"coordinates\":[9.281,47.688]},"
+		"\"properties\":{\"name\":\"Krebsgarten & Co\",\"confidence\":62,\"tags\":{\"scuba_diving:divespot\":\"yes\"}}}"
+		"]}", todo));
+	QCOMPARE(model.rowCount(), 1);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleHint).toBool(), true);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RolePickable).toBool(), false);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleColour).toString(), QString("#e8710a"));
+	QUrl url(role(model, 0, CommunitySiteModel::RoleUrl).toString());
+	QCOMPARE(url.host(), QString("notionparallax.github.io"));
+	QUrlQuery query(url);
+	QCOMPARE(query.queryItemValue("lat"), QString("47.688000"));
+	QCOMPARE(query.queryItemValue("lon"), QString("9.281000"));
+	QCOMPARE(query.queryItemValue("name", QUrl::FullyDecoded), QString("Krebsgarten & Co"));
+}
+
+// Each fetch brings a branch's latest file into the local copy. Two branches
+// of one repository are fetched and read separately.
+void TestCommunitySites::testFetchesABranch()
+{
+	QTemporaryDir tmp;
+	QVERIFY(tmp.isValid());
+	std::string base = tmp.path().toStdString();
+	std::string source = base + "/osm-dive-data.git";
+	std::string local = base + "/local";
+	std::string localTodo = base + "/local-todo";
+
+	QVERIFY(commitFile(source, "data", "sites.geojson", "first"));
+	QVERIFY(commitFile(source, "todo", "todo.geojson", "to map"));
+	QCOMPARE(community_sites_fetch(local, source, "data", "sites.geojson", ""), 0);
+	QCOMPARE(community_sites_read(local, "data", "sites.geojson"), std::string("first"));
+	QVERIFY(community_sites_has(local, "data", "sites.geojson"));
+	QVERIFY(!community_sites_has(local, "data", "other.geojson"));
+	QVERIFY(QFileInfo::exists(QString::fromStdString(local + "/FETCH_HEAD")));
+	// Only the branch asked for is fetched.
+	QCOMPARE(community_sites_read(local, "todo", "todo.geojson"), std::string());
+	QCOMPARE(community_sites_fetch(localTodo, source, "todo", "todo.geojson", ""), 0);
+	QCOMPARE(community_sites_read(localTodo, "todo", "todo.geojson"), std::string("to map"));
+
+	// The next day's commit arrives with the next fetch.
+	QVERIFY(commitFile(source, "data", "sites.geojson", "second"));
+	QCOMPARE(community_sites_read(local, "data", "sites.geojson"), std::string("first"));
+	QCOMPARE(community_sites_fetch(local, source, "data", "sites.geojson", ""), 0);
+	QCOMPARE(community_sites_read(local, "data", "sites.geojson"), std::string("second"));
+
+	// If the source moves, the local copy follows it.
+	std::string moved = base + "/moved.git";
+	QVERIFY(commitFile(moved, "data", "sites.geojson", "moved"));
+	QCOMPARE(community_sites_fetch(local, moved, "data", "sites.geojson", ""), 0);
+	QCOMPARE(community_sites_read(local, "data", "sites.geojson"), std::string("moved"));
+
+	// A failed fetch keeps the sites already fetched, and says why it failed.
+	std::string message;
+	QVERIFY(community_sites_fetch(local, base + "/missing.git", "data", "sites.geojson", "", &message) != 0);
+	QVERIFY(!message.empty());
+	QCOMPARE(community_sites_read(local, "data", "sites.geojson"), std::string("moved"));
+	// So does asking for a branch the source doesn't have, or a file the branch doesn't have.
+	QVERIFY(community_sites_fetch(local, moved, "nonexistent", "sites.geojson", "", &message) != 0);
+	QCOMPARE(message, std::string("there is no branch named nonexistent"));
+	QVERIFY(community_sites_fetch(local, moved, "data", "missing.geojson", "", &message) != 0);
+	QCOMPARE(message, std::string("branch data has no file named missing.geojson"));
+	QCOMPARE(community_sites_read(local, "data", "sites.geojson"), std::string("moved"));
+	// Nor does a new commit that drops the file: the last good one stays.
+	QVERIFY(commitFile(moved, "data", "other.geojson", "elsewhere"));
+	QVERIFY(community_sites_fetch(local, moved, "data", "sites.geojson", "", &message) != 0);
+	QCOMPARE(community_sites_read(local, "data", "sites.geojson"), std::string("moved"));
+	// A branch that never had the file is left as if never fetched.
+	QVERIFY(community_sites_fetch(localTodo, moved, "data", "sites.geojson", "", &message) != 0);
+	QVERIFY(!community_sites_has(localTodo, "data", "sites.geojson"));
+	// A branch the source has since removed is missing too, though the copy
+	// keeps its last good file.
+	QVERIFY(deleteBranch(source, "todo"));
+	QVERIFY(community_sites_fetch(localTodo, source, "todo", "todo.geojson", "", &message) != 0);
+	QCOMPARE(message, std::string("there is no branch named todo"));
+	QCOMPARE(community_sites_read(localTodo, "todo", "todo.geojson"), std::string("to map"));
+}
+
+// Before anything is fetched there is nothing to read, whether or not the
+// local copy has been created.
+void TestCommunitySites::testWaitsLongerAfterEachFailure()
+{
+	const int hour = 60 * 60;
+	const int day = 24 * hour;
+	QCOMPARE(CommunitySiteModel::retryWaitSecs(0, day), hour);
+	QCOMPARE(CommunitySiteModel::retryWaitSecs(1, day), hour);
+	QCOMPARE(CommunitySiteModel::retryWaitSecs(2, day), 2 * hour);
+	QCOMPARE(CommunitySiteModel::retryWaitSecs(4, day), 8 * hour);
+	QCOMPARE(CommunitySiteModel::retryWaitSecs(6, day), day); // 32 hours, capped at the period
+	QCOMPARE(CommunitySiteModel::retryWaitSecs(1000, day), day);
+	QCOMPARE(CommunitySiteModel::retryWaitSecs(3, 3 * hour), 3 * hour);
+	QCOMPARE(CommunitySiteModel::retryWaitSecs(1000, 0), day); // no fetch period
+	QCOMPARE(CommunitySiteModel::retryWaitSecs(5, 1), hour); // never less than an hour
+}
+
+void TestCommunitySites::testReadsNothingBeforeTheFirstFetch()
+{
+	QTemporaryDir tmp;
+	QVERIFY(tmp.isValid());
+	std::string local = tmp.path().toStdString() + "/local";
+	QCOMPARE(community_sites_read(local, "data", "sites.geojson"), std::string());
+	QVERIFY(community_sites_fetch(local, tmp.path().toStdString() + "/missing.git", "data", "sites.geojson", "") != 0);
+	QCOMPARE(community_sites_read(local, "data", "sites.geojson"), std::string());
+}
+
+// The sources survive the trip to the settings and back. An empty list stays
+// empty, no text gives the defaults, and broken text gives none.
+void TestCommunitySites::testKeepsSourcesInTheSettings()
+{
+	std::vector<CommunitySiteSource> sources = qPrefCommunitySites::default_sources();
+	QCOMPARE(sources.size(), (size_t)2);
+	QCOMPARE(sources[0].enabled, true);
+	QCOMPARE(sources[1].hints, true);
+	QCOMPARE(sources[1].enabled, false);
+	sources.push_back({ "Secret", "https://example.com/secret.git", "main", "sites.geojson", "#c62828", false, true });
+	QVERIFY(qPrefCommunitySites::fromJson(qPrefCommunitySites::toJson(sources)) == sources);
+	QVERIFY(qPrefCommunitySites::fromJson("[]").empty());
+	QVERIFY(qPrefCommunitySites::fromJson("") == qPrefCommunitySites::default_sources());
+	// Broken settings give no sources, rather than turning the defaults back on.
+	QVERIFY(qPrefCommunitySites::fromJson("not json").empty());
+	std::vector<CommunitySiteSource> typed = qPrefCommunitySites::fromJson("[1, {\"url\": \"a\", \"enabled\": \"false\"}, {\"url\": \"b\"}]");
+	QCOMPARE(typed.size(), (size_t)2);
+	QVERIFY(!typed[0].enabled);
+	QVERIFY(typed[1].enabled);
+	// The default names are saved in English and shown translated.
+	QCOMPARE(qPrefCommunitySites::default_sources()[0].name, QString("OpenStreetMap"));
+	QCOMPARE(qPrefCommunitySites::saved_name(qPrefCommunitySites::shown_name("OpenStreetMap")), QString("OpenStreetMap"));
+	QCOMPARE(qPrefCommunitySites::shown_name("My club"), QString("My club"));
+	// A period typed into the settings by hand is kept in range.
+	qPrefCommunitySites::set_fetch_period_hours(600000);
+	QCOMPARE(qPrefCommunitySites::fetch_period_hours(), 168);
+	qPrefCommunitySites::set_fetch_period_hours(24);
+}
+
+// The map gets only the sites in its view, and only one per few pixels.
+void TestCommunitySites::testShowsOnlyWhatIsInView()
+{
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(twoSites));
+	QCOMPARE(model.rowCount(), 2); // no view yet: everything
+
+	// Sydney: only the Duckenfield.
+	model.setView(QGeoCoordinate(-33.5, 151.0), QGeoCoordinate(-34.0, 151.6), 800, 600);
+	QCOMPARE(model.rowCount(), 1);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("SS Duckenfield"));
+
+	// The whole world, and a view across the date line with neither.
+	model.setView(QGeoCoordinate(80, -180), QGeoCoordinate(-80, 180), 800, 600);
+	QCOMPARE(model.rowCount(), 2);
+	model.setView(QGeoCoordinate(10, 170), QGeoCoordinate(-10, -170), 800, 600);
+	QCOMPARE(model.rowCount(), 0);
+	// Across the date line, from the other side.
+	model.setView(QGeoCoordinate(-30, 140), QGeoCoordinate(-40, -170), 800, 600);
+	QCOMPARE(model.rowCount(), 1);
+
+	// Two sites a few metres apart: zoomed out, one dot; zoomed in, both.
+	CommunitySiteSource sites { "Sites", "https://example.com/x.git", "main", "sites.geojson", "#1769aa", false, true };
+	QByteArray close =
+		"{\"type\":\"FeatureCollection\",\"source\":\"x\",\"features\":["
+		"{\"id\":\"a\",\"geometry\":{\"coordinates\":[151.30000,-33.80000]},\"properties\":{\"name\":\"A\"}},"
+		"{\"id\":\"b\",\"geometry\":{\"coordinates\":[151.30005,-33.80005]},\"properties\":{\"name\":\"B\"}}]}";
+	model.setView(QGeoCoordinate(-33.0, 150.5), QGeoCoordinate(-34.5, 152.0), 800, 600);
+	QVERIFY(model.loadFromJson(close, sites));
+	QCOMPARE(model.rowCount(), 1);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("A"));
+	model.setView(QGeoCoordinate(-33.7999, 151.2999), QGeoCoordinate(-33.8001, 151.3001), 800, 600);
+	QCOMPARE(model.rowCount(), 2);
+}
+
+QTEST_GUILESS_MAIN(TestCommunitySites)

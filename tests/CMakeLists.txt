@@ -286,11 +286,11 @@ TEST(TestformatDiveGasString testformatDiveGasString.cpp)
 TEST(TestRuler testruler.cpp)
 TEST(TestMobileCylinderEdit testmobilecylinderedit.cpp)
 if(MAPSUPPORT)
-	TEST(TestOsmDiveSites testosmdivesites.cpp)
+	TEST(TestCommunitySites testcommunitysites.cpp)
 	# Build the model into the test, so the linker doesn't pull in the rest
 	# of the models library and everything it depends on.
-	target_sources(TestOsmDiveSites PRIVATE ../qt-models/osmdivesitemodel.cpp ../qt-models/osmdivesitemodel.h)
-	set(TEST_OSM_DIVE_SITES TestOsmDiveSites)
+	target_sources(TestCommunitySites PRIVATE ../qt-models/communitysitemodel.cpp ../qt-models/communitysitemodel.h)
+	set(TEST_COMMUNITY_SITES TestCommunitySites)
 endif()
 if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 TEST(TestTankInfoModel testtankinfomodel.cpp)
@@ -372,7 +372,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestQML
 	TestRuler
 	TestMobileCylinderEdit
-	${TEST_OSM_DIVE_SITES}
+	${TEST_COMMUNITY_SITES}
 	${TEST_TANK_INFO_MODEL}
 	${TEST_DIVE_FILTER}
 	${TEST_SURFACE_INTERVAL_COLUMN}
