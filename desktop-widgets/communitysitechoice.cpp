@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 // AI-generated (Claude)
 #include "desktop-widgets/communitysitechoice.h"
+#include "desktop-widgets/communitysitecompare.h"
 #include "commands/command.h"
 #include "core/dive.h"
 #include "core/divelog.h"
@@ -71,8 +72,9 @@ void CommunitySiteChoice::useForSelectedDives(QWidget *parent, const QString &re
 	QPushButton *link = nullptr;
 	if (!linked) {
 		if (current->ref.empty())
-			info = tr("Linking keeps everything you wrote about “%1”: its name, position and notes. "
-					   "It only adds a link to “%2” from %3.").arg(currentName, name, source);
+			info = tr("Linking adds a link to “%2” from %3 to your site “%1”. It then shows the two "
+					   "names and positions side by side, so you can choose which to keep. Your notes "
+					   "stay as they are.").arg(currentName, name, source);
 		else
 			info = tr("“%1” is already linked to another community site. Linking replaces that link; "
 					   "its name, position and notes stay as they are.").arg(currentName);
@@ -93,8 +95,11 @@ void CommunitySiteChoice::useForSelectedDives(QWidget *parent, const QString &re
 	// The dive or its site may have gone while the question was open.
 	if (!current_dive || current_dive->dive_site != current)
 		return;
-	if (link && box.clickedButton() == link)
+	if (link && box.clickedButton() == link) {
 		Command::editDiveSiteRef(current, ref.toStdString());
+		// Linked: compare the community site's name and position with the site's.
+		CommunitySiteCompare::offer(parent, current, false);
+	}
 	else if (box.clickedButton() == use)
 		setForSelectedDives(name, coordinate, ref);
 }

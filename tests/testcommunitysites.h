@@ -25,6 +25,7 @@ private slots:
 	void testKeepsTheLinkInTheLog();
 	void testOffersOnlyWhatTheSiteHas();
 	void testShowsOnlyWhatIsInView();
+	void testComparesALinkedSite();
 };
 
 #endif

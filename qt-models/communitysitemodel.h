@@ -4,6 +4,7 @@
 #define COMMUNITYSITEMODEL_H
 
 #include "core/settings/qPrefCommunitySites.h"
+#include "core/units.h"
 
 #include <QAbstractListModel>
 #include <QDateTime>
@@ -73,6 +74,17 @@ public:
 	static std::vector<DivespotField> divespotFields(const struct dive_site &ds);
 	// The page's address with these values filled in.
 	static QUrl divespotLink(const std::vector<DivespotField> &fields);
+
+	// What a community site has that one of the user's sites, linked to it,
+	// could take: its name and its position, where they differ.
+	struct Difference {
+		bool name = false; // the community site has a name, and it isn't the site's
+		bool position = false; // the community site has a position, and it isn't the site's
+		location_t location; // the community site's position, as the log stores one
+		unsigned int metres = 0; // how far apart the two are, if the site has a position
+		bool any() const { return name || position; }
+	};
+	static Difference difference(const struct dive_site &ds, const Site &site);
 
 	// The one model, shared by every map.
 	static CommunitySiteModel *instance();

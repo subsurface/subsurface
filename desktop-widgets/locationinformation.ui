@@ -52,11 +52,25 @@
     </widget>
    </item>
    <item row="6" column="3" colspan="2">
-    <widget class="QPushButton" name="diveSiteRefButton">
-     <property name="text">
-      <string>Add to OpenStreetMap…</string>
-     </property>
-    </widget>
+    <layout class="QHBoxLayout" name="diveSiteRefButtons">
+     <item>
+      <widget class="QPushButton" name="diveSiteRefButton">
+       <property name="text">
+        <string>Add to OpenStreetMap…</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="diveSiteCompareButton">
+       <property name="text">
+        <string>Compare…</string>
+       </property>
+       <property name="toolTip">
+        <string>Compare this site with the community site it is linked to, and choose whose name and position to keep</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
    </item>
    <item row="7" column="0">
     <widget class="QLabel" name="label_4">
@@ -237,6 +251,7 @@
   <tabstop>diveSiteDescription</tabstop>
   <tabstop>diveSiteRef</tabstop>
   <tabstop>diveSiteRefButton</tabstop>
+  <tabstop>diveSiteCompareButton</tabstop>
   <tabstop>diveSiteNotes</tabstop>
   <tabstop>diveSiteListView</tabstop>
  </tabstops>

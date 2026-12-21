@@ -1743,7 +1743,8 @@ Either way, _Subsurface_ uses your own site that is already linked to the commun
 If you have none, it makes a new site with the community site's name and position, linked
 to it. If the dive already has a site of yours and you use the button on the map,
 _Subsurface_ asks whether your site is the community site. If you say it is, your site is
-linked to it and keeps its name, position and notes. Otherwise the dive gets a new site.
+linked to it and keeps its name, position and notes, unless you then choose to take the
+community site's name or position (see below). Otherwise the dive gets a new site.
 Either step can be undone with _Edit -> Undo_. As with other edits of several dives (see
 _Editing several selected dives simultaneously_), the site changes for the selected dives
 that had the same site as the current dive.
@@ -1765,6 +1766,22 @@ ones.
 
 The link is saved with your dive log, in both the local file and the cloud storage. Older
 versions of _Subsurface_ ignore it, and drop it if they save the log.
+
+==== Comparing your site with the community site
+
+Linking never changes your site by itself. When you link a site, whether from the map or by
+pasting into the *Community site* field, _Subsurface_ shows your site's name and position on
+the left and the community site's on the right, one row for each that differs. Between the
+two values is a radio button on each side of the row's label: choose the side you want to
+keep. The community site's side is chosen to start with. Click *Update my site* to make the
+change, or *Keep mine* to leave your site as it is. Your description, notes and dives are
+never changed, and _Edit -> Undo_ puts back what you had.
+
+You can compare them again at any time: edit the dive site and click *Compare...* beside the
+*Community site* field. This works once _Subsurface_ has read the community site from its
+source, so a site you have just added to OpenStreetMap can be compared after the next daily
+file; until then, *Open in OpenStreetMap* shows it on openstreetmap.org. A position recorded by your dive computer stays with the dive, in the *Dive Computer
+Info* tab, whatever position the site has.
 
 ==== Adding one of your sites to OpenStreetMap
 

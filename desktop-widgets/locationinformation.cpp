@@ -20,9 +20,12 @@
 #include "commands/command.h"
 #include "core/communitysites.h"
 #ifdef MAP_SUPPORT
+#include "desktop-widgets/communitysitecompare.h"
 #include "desktop-widgets/communitysiteshare.h"
 #include "qt-models/communitysitemodel.h"
 #endif
+#include <QPointer>
+#include <QTimer>
 
 #include <QDesktopServices>
 #include <QShowEvent>
@@ -64,14 +67,15 @@ LocationInformationWidget::LocationInformationWidget(QWidget *parent) : QGroupBo
 	ui.diveSiteListView->setModelColumn(LocationInformationModel::NAME);
 	ui.diveSiteListView->installEventFilter(this);
 
-	// AI-generated (Claude): the button says "Open" or "Add to OpenStreetMap…";
-	// keep it wide enough for either, so the fields don't jump.
-	ui.diveSiteRefButton->setMinimumWidth(ui.diveSiteRefButton->sizeHint().width());
+	// AI-generated (Claude): the button says "Open", beside "Compare…", or
+	// "Add to OpenStreetMap…" on its own; see updateRef.
+	addButtonWidth = ui.diveSiteRefButton->sizeHint().width();
 #ifndef MAP_SUPPORT
 	// Community sites come with the map.
 	ui.diveSiteRefLabel->hide();
 	ui.diveSiteRef->hide();
 	ui.diveSiteRefButton->hide();
+	ui.diveSiteCompareButton->hide();
 #endif
 }
 
@@ -185,17 +189,28 @@ void LocationInformationWidget::updateLabels()
 
 // AI-generated (Claude)
 // Show the site's community link, and offer to open it or, if there is
-// none, to add the site to OpenStreetMap.
-void LocationInformationWidget::updateRef()
+// none, to add the site to OpenStreetMap. A linked site can also be compared with
+// the community site, to choose whose name and position to keep. With
+// keepText, only the buttons change: the field keeps what the user typed.
+void LocationInformationWidget::updateRef(bool keepText)
 {
-	refSetWarning(false);
+	if (!keepText)
+		refSetWarning(false);
+#ifdef MAP_SUPPORT
+	const bool linked = diveSite && !diveSite->ref.empty();
+	ui.diveSiteCompareButton->setVisible(linked);
+	// "Open" and "Compare…" together take about the room of "Add to
+	// OpenStreetMap…", so the fields beside them don't jump.
+	ui.diveSiteRefButton->setMinimumWidth(linked ? 0 : addButtonWidth);
+#endif
 	if (!diveSite) {
 		ui.diveSiteRef->clear();
 		ui.diveSiteRefButton->setText(tr("Add to OpenStreetMap…"));
 		ui.diveSiteRefButton->setEnabled(false);
 		return;
 	}
-	ui.diveSiteRef->setText(QString::fromStdString(diveSite->ref));
+	if (!keepText)
+		ui.diveSiteRef->setText(QString::fromStdString(diveSite->ref));
 	if (diveSite->ref.empty()) {
 		ui.diveSiteRefButton->setText(tr("Add to OpenStreetMap…"));
 		ui.diveSiteRefButton->setToolTip(diveSite->has_gps_location() ?
@@ -259,7 +274,7 @@ void LocationInformationWidget::diveSiteChanged(struct dive_site *ds, int field)
 		updateRef();
 		return;
 	case LocationInformationModel::LOCATION:
-		updateRef(); // the button needs a position
+		updateRef(true); // the button needs a position
 		filter_model.setCoordinates(diveSite->location);
 		if (has_location(&diveSite->location)) {
 			enableLocationButtons(true);
@@ -440,10 +455,17 @@ void LocationInformationWidget::on_diveSiteRef_editingFinished()
 		refSetWarning(true);
 		return;
 	}
+	// The link as it was, e.g. after Enter in a field that wasn't changed:
+	// nothing to do, and another site with the same link keeps it.
+	if (ref == diveSite->ref) {
+		updateRef();
+		return;
+	}
+	const bool linked = !ref.empty();
 	// A community site is linked to only one site: ask before taking the
 	// link from another. The field would lose focus to the question and
 	// finish editing again, so it is quiet meanwhile.
-	const dive_site *other = ref.empty() ? nullptr : divelog.sites.get_by_ref(ref);
+	const dive_site *other = linked ? divelog.sites.get_by_ref(ref) : nullptr;
 	if (other && other != diveSite) {
 		QSignalBlocker quiet(ui.diveSiteRef);
 		dive_site *asked = diveSite;
@@ -465,6 +487,29 @@ void LocationInformationWidget::on_diveSiteRef_editingFinished()
 	}
 	Command::editDiveSiteRef(diveSite, ref);
 	updateRef(); // show the link as stored, e.g. "osm:node/123"
+#ifdef MAP_SUPPORT
+	// A new link: offer the community site's name and position, once the
+	// field has finished losing focus. Nothing is offered for a site that
+	// no source has yet, such as one just added to OpenStreetMap.
+	if (linked) {
+		QPointer<LocationInformationWidget> self(this);
+		dive_site *ds = diveSite;
+		QTimer::singleShot(0, this, [self, ds]() {
+			if (self && self->diveSite == ds)
+				CommunitySiteCompare::offer(self, ds, false);
+		});
+	}
+#endif
+}
+
+// AI-generated (Claude)
+// Compare the site with the community site it is linked to, and take what
+// the diver ticks.
+void LocationInformationWidget::on_diveSiteCompareButton_clicked()
+{
+#ifdef MAP_SUPPORT
+	CommunitySiteCompare::offer(this, diveSite, true);
+#endif
 }
 
 // AI-generated (Claude)

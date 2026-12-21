@@ -3,6 +3,7 @@
 #include "command_divesite.h"
 #include "core/divelog.h"
 #include "core/divesite.h"
+#include "core/fulltext.h"
 #include "core/subsurface-qt/divelistnotifier.h"
 #include "core/qthelper.h"
 #include "core/subsurface-string.h"
@@ -271,6 +272,42 @@ void EditDiveSiteRef::redo()
 
 // Undo and redo do the same.
 void EditDiveSiteRef::undo()
+{
+	redo();
+}
+
+// AI-generated (Claude)
+EditDiveSiteFromCommunity::EditDiveSiteFromCommunity(dive_site *dsIn, const std::optional<std::string> &nameIn,
+						     const std::optional<location_t> &locationIn) :
+	ds(dsIn), name(nameIn), location(locationIn)
+{
+	setText(Command::Base::tr("Update dive site from a community site"));
+}
+
+// Nothing to do if every value given is the site's already.
+bool EditDiveSiteFromCommunity::workToBeDone()
+{
+	return (name && *name != ds->name) || (location && *location != ds->location);
+}
+
+// Swap the values in, and tell the frontend about each.
+void EditDiveSiteFromCommunity::redo()
+{
+	if (name) {
+		swap(ds->name, *name);
+		// The full-text search finds dives by their site's name.
+		for (dive *d: ds->dives)
+			fulltext_register(d);
+		emit diveListNotifier.diveSiteChanged(ds, LocationInformationModel::NAME);
+	}
+	if (location) {
+		std::swap(ds->location, *location);
+		emit diveListNotifier.diveSiteChanged(ds, LocationInformationModel::LOCATION);
+	}
+}
+
+// Undo and redo do the same.
+void EditDiveSiteFromCommunity::undo()
 {
 	redo();
 }

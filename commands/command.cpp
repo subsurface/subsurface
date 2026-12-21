@@ -121,6 +121,13 @@ void editDiveSiteRef(dive_site *ds, const std::string &value)
 	execute(new EditDiveSiteRef(ds, value));
 }
 
+// AI-generated (Claude)
+// Copy the values given from a community site into ds, as one undo step.
+void editDiveSiteFromCommunity(dive_site *ds, const std::optional<std::string> &name, const std::optional<location_t> &location)
+{
+	execute(new EditDiveSiteFromCommunity(ds, name, location));
+}
+
 void editDiveSiteCountry(dive_site *ds, const QString &value)
 {
 	execute(new EditDiveSiteCountry(ds, value));

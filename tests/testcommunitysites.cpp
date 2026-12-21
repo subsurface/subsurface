@@ -666,4 +666,38 @@ void TestCommunitySites::testShowsOnlyWhatIsInView()
 	QCOMPARE(model.rowCount(), 2);
 }
 
+// AI-generated (Claude)
+// A linked site is offered the community site's name and position only where
+// they differ; once it has taken them, there is nothing left to offer.
+void TestCommunitySites::testComparesALinkedSite()
+{
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(twoSites));
+	const CommunitySiteModel::Site *site = model.find("osm:node/429831145");
+	QVERIFY(site);
+
+	dive_site ds;
+	ds.name = "Duckenfield";
+	ds.location = create_location(-33.718, 151.324);
+	CommunitySiteModel::Difference diff = CommunitySiteModel::difference(ds, *site);
+	QVERIFY(diff.name);
+	QVERIFY(diff.position);
+	QVERIFY(diff.any());
+	QCOMPARE(diff.location, create_location(-33.718088, 151.324035));
+	QVERIFY(diff.metres > 5 && diff.metres < 15); // about 10 m
+
+	// After copying both, they match.
+	ds.name = "SS Duckenfield";
+	ds.location = diff.location;
+	QVERIFY(!CommunitySiteModel::difference(ds, *site).any());
+
+	// A site without a position is offered one, with no distance.
+	dive_site nowhere;
+	nowhere.name = "SS Duckenfield";
+	diff = CommunitySiteModel::difference(nowhere, *site);
+	QVERIFY(!diff.name);
+	QVERIFY(diff.position);
+	QCOMPARE(diff.metres, 0u);
+}
+
 QTEST_GUILESS_MAIN(TestCommunitySites)
