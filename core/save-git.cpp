@@ -844,6 +844,7 @@ static void save_settings(git_repository *repo, struct dir *tree)
 	blob_insert(repo, tree, &b, "00-Subsurface");
 }
 
+// Write each dive site to its own file in 01-Divesites.
 static void save_divesites(git_repository *repo, struct dir *tree)
 {
 	struct dir *subdir;
@@ -866,6 +867,10 @@ static void save_divesites(git_repository *repo, struct dir *tree)
 		show_utf8(&b, "name ", ds->name.c_str(), "\n");
 		show_utf8(&b, "description ", ds->description.c_str(), "\n");
 		show_utf8(&b, "notes ", ds->notes.c_str(), "\n");
+		// AI-generated (Claude): only a linked site gets a line, so a log
+		// saved by this version doesn't rewrite every unlinked site's file.
+		if (!ds->ref.empty())
+			show_utf8(&b, "ref ", ds->ref.c_str(), "\n");
 		put_location(&b, &ds->location, "gps ", "\n");
 		for (const auto &t: ds->taxonomy) {
 			if (t.category != TC_NONE && !t.value.empty()) {

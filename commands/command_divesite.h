@@ -7,6 +7,7 @@
 #include "command_base.h"
 
 #include <QVector>
+#include <vector>
 
 struct DiveAndLocation {
 	struct dive *d;
@@ -116,6 +117,21 @@ private:
 	std::string value; // Value to be set
 };
 
+// AI-generated (Claude)
+// Link a site to a community site, e.g. "osm:node/123", or unlink it with an
+// empty ref. Other sites linked to the same community site keep their links.
+class EditDiveSiteRef : public Base {
+public:
+	EditDiveSiteRef(dive_site *ds, const std::string &ref);
+private:
+	bool workToBeDone() override;
+	void undo() override;
+	void redo() override;
+
+	dive_site *ds;
+	std::string value; // Value to be set
+};
+
 class EditDiveSiteCountry : public Base {
 public:
 	EditDiveSiteCountry(dive_site *ds, const QString &country);
@@ -168,6 +184,7 @@ private:
 
 	// For undo
 	std::vector<std::unique_ptr<dive_site>> sitesToAdd;
+	bool tookRef = false; // AI-generated (Claude): ds took a merged site's community link
 };
 
 class ApplyGPSFixes : public Base {

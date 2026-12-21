@@ -211,6 +211,8 @@ public:
 	std::unique_ptr<dive_site> diveSiteToAdd;
 	struct dive_site *diveSiteToRemove;
 	EditDiveSiteNew(const QString &newName, bool currentDiveOnly);
+	// A new site at location, linked to the community site ref.
+	EditDiveSiteNew(const QString &newName, location_t location, const std::string &ref, bool currentDiveOnly);
 	void undo() override;
 	void redo() override;
 };

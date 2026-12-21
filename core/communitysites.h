@@ -52,4 +52,17 @@ bool community_short_name_valid(const std::string &name);
 static const int community_short_name_max = 64;
 static const int community_id_max = 256;
 
+// A dive site is linked to a community site by a ref, "source:id", such as
+// "osm:node/123" for an OpenStreetMap node.
+
+// Read a link from what a diver pastes: "node/123", "osm:node/123", an
+// openstreetmap.org address, or a bare number, which is taken as a node.
+// Another source's "source:id" is kept as it is. Returns an empty string if
+// the text can't be read as a link.
+std::string community_ref_from_text(const std::string &text);
+
+// The OpenStreetMap page of an "osm:" link, e.g.
+// https://www.openstreetmap.org/node/123; empty for other sources.
+std::string community_ref_osm_url(const std::string &ref);
+
 #endif
