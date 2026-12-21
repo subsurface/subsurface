@@ -2,6 +2,8 @@
 // AI-generated (Claude)
 #include "communitysitemodel.h"
 #include "core/communitysites.h"
+#include "core/dive.h"
+#include "core/divesite.h"
 #include "core/errorhelper.h"
 #include "core/git-access.h"
 #include "core/pref.h"
@@ -46,6 +48,50 @@ static const int abandonAfterSecs = 10 * 60;
 static const int maxNameChars = 200;
 static const int maxAttributionChars = 300;
 static const size_t maxRows = 3000;
+
+// The page where divers add a dive site to OpenStreetMap.
+QString CommunitySiteModel::divespotAddress()
+{
+	return QString(divespotUrl);
+}
+
+// The values for the page about one of the user's sites. Depth is in plain
+// metres, as OpenStreetMap tags it, whatever units the user has chosen.
+std::vector<CommunitySiteModel::DivespotField> CommunitySiteModel::divespotFields(const dive_site &ds)
+{
+	std::vector<DivespotField> fields;
+	if (!ds.name.empty())
+		fields.push_back({ "name", QString::fromStdString(ds.name) });
+	if (ds.has_gps_location()) {
+		fields.push_back({ "lat", QString::number(ds.location.lat.udeg / 1000000.0, 'f', 6) });
+		fields.push_back({ "lon", QString::number(ds.location.lon.udeg / 1000000.0, 'f', 6) });
+	}
+	int deepest = 0;
+	timestamp_t last = 0;
+	for (const dive *d: ds.dives) {
+		deepest = std::max(deepest, d->maxdepth.mm);
+		last = std::max(last, d->when);
+	}
+	if (deepest > 0)
+		fields.push_back({ "maxdepth", QString::number(deepest / 1000.0, 'f', 1) });
+	// Dive times are local times stored as if they were UTC.
+	if (last > 0)
+		fields.push_back({ "date", QDateTime::fromSecsSinceEpoch(last, Qt::UTC).toString("yyyy-MM-dd") });
+	return fields;
+}
+
+// The page's address, with the values in its query.
+QUrl CommunitySiteModel::divespotLink(const std::vector<DivespotField> &fields)
+{
+	QUrl url(divespotUrl);
+	QUrlQuery query;
+	// QUrlQuery takes encoded text: a name such as "A%20B" must stay as it is.
+	for (const DivespotField &field: fields)
+		query.addQueryItem(QString::fromLatin1(QUrl::toPercentEncoding(field.key)),
+				   QString::fromLatin1(QUrl::toPercentEncoding(field.value)));
+	url.setQuery(query);
+	return url;
+}
 
 // The model the maps share. It follows the preferences: a change to the
 // sources, or to whether sites are shown, reloads and fetches what is needed.
@@ -564,14 +610,13 @@ bool CommunitySiteModel::parse(const QByteArray &json, const CommunitySiteSource
 			// Somewhere a diver could add to OpenStreetMap: link to the page
 			// that does that, with the pin and name filled in.
 			site.details = tr("Not in OpenStreetMap yet");
-			QUrl url(divespotUrl);
-			QUrlQuery query;
-			query.addQueryItem("lat", QString::number(coordinate.latitude(), 'f', 6));
-			query.addQueryItem("lon", QString::number(coordinate.longitude(), 'f', 6));
+			std::vector<DivespotField> fields {
+				{ "lat", QString::number(coordinate.latitude(), 'f', 6) },
+				{ "lon", QString::number(coordinate.longitude(), 'f', 6) }
+			};
 			if (!site.name.isEmpty())
-				query.addQueryItem("name", site.name);
-			url.setQuery(query);
-			site.url = url.toString(QUrl::FullyEncoded);
+				fields.push_back({ "name", site.name });
+			site.url = divespotLink(fields).toString(QUrl::FullyEncoded);
 			site.linkText = tr("Map this site in OpenStreetMap");
 			site.pickable = false;
 		} else {

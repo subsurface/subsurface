@@ -155,6 +155,8 @@ if(MAPSUPPORT)
 	LIST(APPEND SUBSURFACE_INTERFACE
 		communitysitechoice.cpp
 		communitysitechoice.h
+		communitysiteshare.cpp
+		communitysiteshare.h
 		mapwidget.cpp
 		mapwidget.h
 	)

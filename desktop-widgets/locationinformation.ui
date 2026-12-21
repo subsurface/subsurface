@@ -37,6 +37,27 @@
      </property>
     </widget>
    </item>
+   <item row="6" column="0">
+    <widget class="QLabel" name="diveSiteRefLabel">
+     <property name="text">
+      <string comment="A dive site shared by divers, e.g. in OpenStreetMap, that this site is linked to">Community site</string>
+     </property>
+    </widget>
+   </item>
+   <item row="6" column="2">
+    <widget class="QLineEdit" name="diveSiteRef">
+     <property name="placeholderText">
+      <string>e.g. node/123</string>
+     </property>
+    </widget>
+   </item>
+   <item row="6" column="3" colspan="2">
+    <widget class="QPushButton" name="diveSiteRefButton">
+     <property name="text">
+      <string>Add to OpenStreetMap…</string>
+     </property>
+    </widget>
+   </item>
    <item row="7" column="0">
     <widget class="QLabel" name="label_4">
      <property name="text">
@@ -214,6 +235,8 @@
   <tabstop>diveSiteCoordinates</tabstop>
   <tabstop>geoCodeButton</tabstop>
   <tabstop>diveSiteDescription</tabstop>
+  <tabstop>diveSiteRef</tabstop>
+  <tabstop>diveSiteRefButton</tabstop>
   <tabstop>diveSiteNotes</tabstop>
   <tabstop>diveSiteListView</tabstop>
  </tabstops>

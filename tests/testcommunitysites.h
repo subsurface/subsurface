@@ -23,6 +23,7 @@ private slots:
 	void testKeepsSourcesInTheSettings();
 	void testReadsPastedLinks();
 	void testKeepsTheLinkInTheLog();
+	void testOffersOnlyWhatTheSiteHas();
 	void testShowsOnlyWhatIsInView();
 };
 

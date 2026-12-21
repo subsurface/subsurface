@@ -18,10 +18,13 @@
 #include "core/settings/qPrefUnit.h"
 #include "core/string-format.h"
 #include "commands/command.h"
+#include "core/communitysites.h"
 #ifdef MAP_SUPPORT
+#include "desktop-widgets/communitysiteshare.h"
 #include "qt-models/communitysitemodel.h"
 #endif
 
+#include <QDesktopServices>
 #include <QShowEvent>
 #include <QItemSelectionModel>
 #include <qmessagebox.h>
@@ -60,6 +63,16 @@ LocationInformationWidget::LocationInformationWidget(QWidget *parent) : QGroupBo
 	ui.diveSiteListView->setModel(&filter_model);
 	ui.diveSiteListView->setModelColumn(LocationInformationModel::NAME);
 	ui.diveSiteListView->installEventFilter(this);
+
+	// AI-generated (Claude): the button says "Open" or "Add to OpenStreetMap…";
+	// keep it wide enough for either, so the fields don't jump.
+	ui.diveSiteRefButton->setMinimumWidth(ui.diveSiteRefButton->sizeHint().width());
+#ifndef MAP_SUPPORT
+	// Community sites come with the map.
+	ui.diveSiteRefLabel->hide();
+	ui.diveSiteRef->hide();
+	ui.diveSiteRefButton->hide();
+#endif
 }
 
 void LocationInformationWidget::keyPressEvent(QKeyEvent *e)
@@ -136,6 +149,7 @@ void LocationInformationWidget::coordinatesSetWarning(bool warn)
 	ui.diveSiteCoordinates->setPalette(palette);
 }
 
+// Fill every field from the site being edited, or clear them if there is none.
 void LocationInformationWidget::updateLabels()
 {
 	if (!diveSite) {
@@ -166,6 +180,48 @@ void LocationInformationWidget::updateLabels()
 	coordinatesSetWarning(false);
 
 	ui.locationTags->setText(QString::fromStdString(taxonomy_get_location_tags(diveSite->taxonomy, false)));
+	updateRef();
+}
+
+// AI-generated (Claude)
+// Show the site's community link, and offer to open it or, if there is
+// none, to add the site to OpenStreetMap.
+void LocationInformationWidget::updateRef()
+{
+	refSetWarning(false);
+	if (!diveSite) {
+		ui.diveSiteRef->clear();
+		ui.diveSiteRefButton->setText(tr("Add to OpenStreetMap…"));
+		ui.diveSiteRefButton->setEnabled(false);
+		return;
+	}
+	ui.diveSiteRef->setText(QString::fromStdString(diveSite->ref));
+	if (diveSite->ref.empty()) {
+		ui.diveSiteRefButton->setText(tr("Add to OpenStreetMap…"));
+		ui.diveSiteRefButton->setToolTip(diveSite->has_gps_location() ?
+			tr("Show what would be sent, then open a web page that adds this site to OpenStreetMap") :
+			tr("Give the site coordinates first"));
+		ui.diveSiteRefButton->setEnabled(diveSite->has_gps_location());
+	} else {
+		ui.diveSiteRefButton->setText(tr("Open"));
+		ui.diveSiteRefButton->setToolTip(tr("Open the community site's page"));
+		ui.diveSiteRefButton->setEnabled(true);
+	}
+}
+
+// AI-generated (Claude)
+// Mark the community site field when its text can't be read as a link.
+void LocationInformationWidget::refSetWarning(bool warn)
+{
+	QPalette palette;
+	if (warn) {
+		palette.setColor(QPalette::Base, REDORANGE1_MED_TRANS);
+		palette.setColor(QPalette::Text, WHITE1);
+		ui.diveSiteRef->setToolTip(tr("Paste the site's OpenStreetMap node, such as node/123, or its openstreetmap.org address"));
+	} else {
+		ui.diveSiteRef->setToolTip(tr("The community site this is, e.g. osm:node/123 for a node in OpenStreetMap"));
+	}
+	ui.diveSiteRef->setPalette(palette);
 }
 
 void LocationInformationWidget::unitsChanged()
@@ -179,6 +235,8 @@ void LocationInformationWidget::unitsChanged()
 	}
 }
 
+// Update the field that changed, e.g. after an undo, if it is the site being
+// edited.
 void LocationInformationWidget::diveSiteChanged(struct dive_site *ds, int field)
 {
 	if (diveSite != ds)
@@ -197,7 +255,11 @@ void LocationInformationWidget::diveSiteChanged(struct dive_site *ds, int field)
 		ui.diveSiteCountry->setText(QString::fromStdString(taxonomy_get_country(diveSite->taxonomy)));
 		ui.locationTags->setText(QString::fromStdString(taxonomy_get_location_tags(diveSite->taxonomy, false)));
 		return;
+	case LocationInformationModel::REF:
+		updateRef();
+		return;
 	case LocationInformationModel::LOCATION:
+		updateRef(); // the button needs a position
 		filter_model.setCoordinates(diveSite->location);
 		if (has_location(&diveSite->location)) {
 			enableLocationButtons(true);
@@ -213,6 +275,7 @@ void LocationInformationWidget::diveSiteChanged(struct dive_site *ds, int field)
 	}
 }
 
+// Empty every field.
 void LocationInformationWidget::clearLabels()
 {
 	ui.diveSiteName->clear();
@@ -222,6 +285,7 @@ void LocationInformationWidget::clearLabels()
 	ui.diveSiteCoordinates->clear();
 	coordinatesSetWarning(false);
 	ui.locationTags->clear();
+	updateRef();
 }
 
 // Parse GPS text into location_t
@@ -360,6 +424,87 @@ void LocationInformationWidget::on_diveSiteNotes_editingFinished()
 {
 	if (diveSite)
 		Command::editDiveSiteNotes(diveSite, ui.diveSiteNotes->toPlainText());
+}
+
+// AI-generated (Claude)
+// Link the site to what was pasted, e.g. "node/123" or an openstreetmap.org
+// address, at once; or unlink it if the field was cleared. Text that can't
+// be read as a link is left marked, and the link stays as it was.
+void LocationInformationWidget::on_diveSiteRef_editingFinished()
+{
+	if (!diveSite)
+		return;
+	QString text = ui.diveSiteRef->text().trimmed();
+	std::string ref = community_ref_from_text(text.toStdString());
+	if (!text.isEmpty() && ref.empty()) {
+		refSetWarning(true);
+		return;
+	}
+	// A community site is linked to only one site: ask before taking the
+	// link from another. The field would lose focus to the question and
+	// finish editing again, so it is quiet meanwhile.
+	const dive_site *other = ref.empty() ? nullptr : divelog.sites.get_by_ref(ref);
+	if (other && other != diveSite) {
+		QSignalBlocker quiet(ui.diveSiteRef);
+		dive_site *asked = diveSite;
+		QMessageBox box(this);
+		box.setIcon(QMessageBox::Question);
+		box.setWindowTitle(tr("Community site"));
+		box.setTextFormat(Qt::PlainText); // site names, never markup
+		box.setText(tr("Your site “%1” is already linked to %2. A community site can be linked to only one of "
+			       "your sites. Move the link to “%3”?")
+			    .arg(QString::fromStdString(other->name), QString::fromStdString(ref), QString::fromStdString(diveSite->name)));
+		QPushButton *move = box.addButton(tr("Move the link"), QMessageBox::AcceptRole);
+		box.addButton(QMessageBox::Cancel);
+		box.exec();
+		// The page may show another site, or none, by now.
+		if (box.clickedButton() != move || diveSite != asked) {
+			updateRef(); // show the link as it was
+			return;
+		}
+	}
+	Command::editDiveSiteRef(diveSite, ref);
+	updateRef(); // show the link as stored, e.g. "osm:node/123"
+}
+
+// AI-generated (Claude)
+// While a link is typed or pasted, mark it if it can't be read.
+void LocationInformationWidget::on_diveSiteRef_textEdited(const QString &s)
+{
+	QString text = s.trimmed();
+	refSetWarning(!text.isEmpty() && community_ref_from_text(text.toStdString()).empty());
+}
+
+// AI-generated (Claude)
+// With a link: open the community site's page. Without: show what would be
+// sent to OSM-divespot, then open it to add the site to OpenStreetMap.
+void LocationInformationWidget::on_diveSiteRefButton_clicked()
+{
+	if (!diveSite)
+		return;
+#ifdef MAP_SUPPORT
+	if (!diveSite->ref.empty()) {
+		QString url = QString::fromStdString(community_ref_osm_url(diveSite->ref));
+		if (url.isEmpty()) {
+			const CommunitySiteModel::Site *site = CommunitySiteModel::instance()->find(QString::fromStdString(diveSite->ref));
+			if (site)
+				url = site->url;
+		}
+		if (url.isEmpty()) {
+			// The link comes from the log, which may come from anywhere: never markup.
+			QMessageBox box(QMessageBox::Information, tr("Community site"),
+					tr("Subsurface doesn't know a web page for %1. Its source may be turned off in the preferences.")
+					.arg(QString::fromStdString(diveSite->ref)), QMessageBox::Ok, this);
+			box.setTextFormat(Qt::PlainText);
+			box.exec();
+		} else
+			QDesktopServices::openUrl(QUrl(url));
+		return;
+	}
+	CommunitySiteShareDialog dialog(*diveSite, this);
+	if (dialog.exec() == QDialog::Accepted)
+		QDesktopServices::openUrl(dialog.link());
+#endif
 }
 
 void LocationInformationWidget::on_diveSiteDistance_textChanged(const QString &s)

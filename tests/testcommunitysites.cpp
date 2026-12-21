@@ -597,6 +597,38 @@ void TestCommunitySites::testKeepsTheLinkInTheLog()
 	clear_dive_file_data();
 }
 
+// What OSM-divespot is offered about a site: its name, position, deepest
+// dive in metres and last dive date, and nothing the site doesn't have.
+void TestCommunitySites::testOffersOnlyWhatTheSiteHas()
+{
+	QTemporaryDir dir;
+	std::string xml = dir.filePath("linked.ssrf").toStdString();
+	{
+		QFile file(QString::fromStdString(xml));
+		QVERIFY(file.open(QIODevice::WriteOnly));
+		file.write(linkedLog);
+	}
+	clear_dive_file_data();
+	QCOMPARE(parse_file(xml.c_str(), &divelog), 0);
+	std::vector<CommunitySiteModel::DivespotField> fields = CommunitySiteModel::divespotFields(*divelog.sites[0]);
+	QStringList pairs;
+	for (const CommunitySiteModel::DivespotField &field: fields)
+		pairs << field.key + "=" + field.value;
+	QCOMPARE(pairs.join("&"), QString("name=Gordons Bay&lat=-33.915000&lon=151.262000&maxdepth=12.5&date=2024-03-09"));
+
+	QUrl link = CommunitySiteModel::divespotLink(fields);
+	QCOMPARE(link.toString(QUrl::RemoveQuery), CommunitySiteModel::divespotAddress());
+	QCOMPARE(QUrlQuery(link).queryItemValue("name", QUrl::FullyDecoded), QString("Gordons Bay"));
+
+	dive_site empty;
+	QVERIFY(CommunitySiteModel::divespotFields(empty).empty());
+	QCOMPARE(CommunitySiteModel::divespotLink({}).toString(), CommunitySiteModel::divespotAddress());
+	// Any name arrives as it was written, even one that looks encoded.
+	QUrl odd = CommunitySiteModel::divespotLink({ { "name", "A%20B & C=D+E" } });
+	QCOMPARE(QUrlQuery(odd).queryItemValue("name", QUrl::FullyDecoded), QString("A%20B & C=D+E"));
+	clear_dive_file_data();
+}
+
 // The map gets only the sites in its view, and only one per few pixels.
 void TestCommunitySites::testShowsOnlyWhatIsInView()
 {
