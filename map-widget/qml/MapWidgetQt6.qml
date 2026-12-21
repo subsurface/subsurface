@@ -103,7 +103,8 @@ Item {
 		// Community dive sites, drawn under the user's own sites in their
 		// source's colour: a dot if the site has a name, a ring if not. Hints,
 		// places still to map, are larger hollow rings. Hovering over one, or
-		// clicking it, shows communityCard below.
+		// clicking it, shows communityCard below. A site linked to one of the
+		// user's sites with a position has no dot: the user's flag stands for both.
 		MapItemView {
 			id: communityItemView
 			model: communityViewTimer.viewKnown ? mapHelper.communityModel : null
@@ -114,6 +115,7 @@ Item {
 				anchorPoint.y: communityDot.height / 2
 				coordinate: model.coordinate
 				z: -1
+				visible: { mapHelper.logRevision; return !mapHelper.hasLinkedFlag(model.ref) }
 				sourceItem: Rectangle {
 					id: communityDot
 					width: model.hint ? 12 : 10
