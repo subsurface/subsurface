@@ -1411,6 +1411,7 @@ void MainWindow::importFiles(const std::vector<std::string> &fileNames)
 void MainWindow::loadFiles(const std::vector<std::string> &fileNames)
 {
 	if (fileNames.empty()) {
+		startupDiveNo = -1;
 		refreshDisplay();
 		return;
 	}
