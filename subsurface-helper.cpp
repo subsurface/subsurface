@@ -6,7 +6,7 @@
 #ifdef MAP_SUPPORT
 #include "map-widget/qmlmapwidgethelper.h"
 #include "qt-models/maplocationmodel.h"
-#include "qt-models/osmdivesitemodel.h"
+#include "qt-models/communitysitemodel.h"
 #endif
 
 #include "stats/statsview.h"
@@ -254,7 +254,7 @@ static void register_qml_types(QQmlEngine *engine)
 #ifdef MAP_SUPPORT
 	register_qml_type<MapWidgetHelper>("MapWidgetHelper");
 	register_qml_type<MapLocationModel>("MapLocationModel");
-	register_qml_type<OsmDiveSiteModel>("OsmDiveSiteModel");
+	register_qml_type<CommunitySiteModel>("CommunitySiteModel");
 #endif
 	register_qml_type<StatsView>("StatsView");
 }

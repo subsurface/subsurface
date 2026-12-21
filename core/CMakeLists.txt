@@ -60,6 +60,8 @@ set(SUBSURFACE_CORE_LIB_SRCS
 	cochran.h
 	color.cpp
 	color.h
+	communitysites.cpp
+	communitysites.h
 	configuredivecomputer.cpp
 	configuredivecomputer.h
 	configuredivecomputerthreads.cpp
@@ -153,8 +155,6 @@ set(SUBSURFACE_CORE_LIB_SRCS
 	metadata.h
 	metrics.cpp
 	metrics.h
-	osmdivedata.cpp
-	osmdivedata.h
 	ostctools.cpp
 	parse-gpx.cpp
 	parse-xml.cpp
