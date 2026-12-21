@@ -13,6 +13,10 @@
 #include "preferences_media.h"
 #include "preferences_log.h"
 #include "preferences_reset.h"
+#ifdef MAP_SUPPORT
+#include "preferences_communitysites.h"
+#endif
+#include "core/settings/qPrefCommunitySites.h" // AI-generated (Claude): reset() is needed with or without the map
 
 #include "core/qthelper.h"
 #include "core/subsurface-qt/divelistnotifier.h"
@@ -60,6 +64,9 @@ PreferencesDialog::PreferencesDialog()
 
 	pages.push_back(new PreferencesLanguage);
 	pages.push_back(new PreferencesGeoreference);
+#ifdef MAP_SUPPORT
+	pages.push_back(new PreferencesCommunitySites);
+#endif
 	pages.push_back(new PreferencesDefaults);
 	pages.push_back(new PreferencesUnits);
 	pages.push_back(new PreferencesGraph);
@@ -125,6 +132,7 @@ void PreferencesDialog::cancelRequested()
 void PreferencesDialog::defaultsRequested()
 {
 	prefs = default_prefs;
+	qPrefCommunitySites::reset(); // AI-generated (Claude): kept outside prefs
 	refreshPages();
 	emit diveListNotifier.settingsChanged();
 	accept();
