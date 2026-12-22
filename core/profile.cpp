@@ -707,7 +707,8 @@ static void setup_gas_sensor_pressure(const struct dive *dive, const struct dive
 
 		prev = cylinder_index;
 	}
-	last[prev] = INT_MAX;
+	if (prev >= 0)
+		last[prev] = INT_MAX;
 
 	// Fill in "seen[]" array - mark cylinders we're not interested
 	// in as negative.

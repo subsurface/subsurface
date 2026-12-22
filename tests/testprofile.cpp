@@ -67,6 +67,20 @@ void TestProfile::testProfileExportVPMB()
 
 }
 
+// AI-generated (Claude)
+// The only gas change refers to a cylinder that doesn't exist. Creating the
+// profile must not write outside of the per-cylinder arrays.
+void TestProfile::testInvalidGaschangeCylinder()
+{
+	struct divelog log;
+	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/test-invalid-gaschange-cylinder.ssrf", &log), 0);
+	QCOMPARE(log.dives.size(), static_cast<size_t>(1));
+
+	const struct dive &dive = *log.dives[0];
+	struct plot_info pi = create_plot_info_new(&dive, &dive.dcs[0], nullptr);
+	QVERIFY(pi.nr > 0);
+}
+
 void TestProfile::testEquivalentAirDepth()
 {
 	// EAD is relative to the nitrogen fraction used by fill_pressures(), not dry-air N2_IN_AIR.
