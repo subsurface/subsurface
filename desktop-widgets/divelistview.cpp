@@ -1054,24 +1054,36 @@ void DiveListView::selectDiveByNo(int diveNo)
 			}
 		}
 	}
-		for (auto &d : divelog.dives) {
-		if (d && d->number == diveNo) {
-			QString message;
 
-			if (d->invalid && !prefs.display_invalid_dives) {
-				message = tr("Requested dive number %1 is invalid and hidden.\n"
-					     "Enable 'Display invalid dives' to select it.").arg(diveNo);
-			} else {
-				message = tr("Requested dive number %1 is hidden by the current filter.").arg(diveNo);
-			}
+	bool found = false;
+	bool invalidHidden = false;
+	bool filterHidden = false;
 
-			fprintf(stderr, "%s\n", qPrintable(message));
-			QMessageBox::warning(this, tr("Dive selection"), message);
-			return;
-		}
+	for (auto &d : divelog.dives) {
+		if (!d || d->number != diveNo)
+			continue;
+
+		found = true;
+
+		if (d->invalid && !prefs.display_invalid_dives)
+			invalidHidden = true;
+		else
+			filterHidden = true;
 	}
 
-	QString message = tr("Requested dive number %1 does not exist.").arg(diveNo);
+	QString message;
+
+	if (!found) {
+		message = tr("Requested dive number %1 does not exist.").arg(diveNo);
+	} else if (invalidHidden && filterHidden) {
+		message = tr("Requested dive number %1 is hidden. Matching dives may be invalid or hidden by a filter.").arg(diveNo);
+	} else if (invalidHidden) {
+		message = tr("Requested dive number %1 is invalid and hidden.\n"
+			     "Enable 'Display invalid dives' to select it.").arg(diveNo);
+	} else {
+		message = tr("Requested dive number %1 is hidden by the current filter.").arg(diveNo);
+	}
+
 	fprintf(stderr, "%s\n", qPrintable(message));
 	QMessageBox::warning(this, tr("Dive selection"), message);
 }
