@@ -58,6 +58,15 @@ set(SUBSURFACE_PREFERENCES_LIB_SRCS
 	managetankinfodialog.h
 )
 
+# AI-generated (Claude)
+# Community dive sites appear on the map, so their page needs map support.
+if(MAPSUPPORT)
+	LIST(APPEND SUBSURFACE_PREFERENCES_LIB_SRCS
+		preferences_communitysites.cpp
+		preferences_communitysites.h
+	)
+endif()
+
 source_group("Subsurface Preferences" FILES ${SUBSURFACE_PREFERENCES_LIB_SRCS})
 
 add_library(subsurface_desktop_preferences STATIC ${SUBSURFACE_PREFERENCES_LIB_SRCS} ${SUBSURFACE_PREFERENCES_UI_HDRS})

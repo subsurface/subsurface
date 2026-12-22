@@ -390,8 +390,28 @@ static struct dive_site *createDiveSite(const std::string &name)
 	return ds;
 }
 
+// A new site with this name, at the current dive's position if it has one.
 EditDiveSiteNew::EditDiveSiteNew(const QString &newName, bool currentDiveOnly) :
 	EditDiveSite(createDiveSite(newName.toStdString()), currentDiveOnly),
+	diveSiteToAdd(value),
+	diveSiteToRemove(nullptr)
+{
+}
+
+// AI-generated (Claude)
+// A new site made from a community site: its name, its position (not the
+// dive's) and the link back to it.
+static struct dive_site *createLinkedDiveSite(const std::string &name, location_t location, const std::string &ref)
+{
+	struct dive_site *ds = new dive_site(name, location);
+	ds->ref = ref;
+	return ds;
+}
+
+// AI-generated (Claude)
+// Like the constructor above, but the new site comes from a community site.
+EditDiveSiteNew::EditDiveSiteNew(const QString &newName, location_t location, const std::string &ref, bool currentDiveOnly) :
+	EditDiveSite(createLinkedDiveSite(newName.toStdString(), location, ref), currentDiveOnly),
 	diveSiteToAdd(value),
 	diveSiteToRemove(nullptr)
 {

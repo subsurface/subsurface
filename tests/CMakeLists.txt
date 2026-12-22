@@ -208,6 +208,16 @@ if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 		set_tests_properties(TestPasteDives PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 	endif()
 	set(TEST_PASTE_DIVES TestPasteDives)
+	# AI-generated (Claude): the community site link and update commands, set up the same way.
+	add_executable(TestCommunitySiteLinks testcommunitysitelinks.cpp testcommunitysitelinks.h)
+	target_link_libraries(TestCommunitySiteLinks subsurface_commands subsurface_models_desktop
+		subsurface_backend_shared subsurface_corelib
+		${QT_TEST_LIBRARIES} ${SUBSURFACE_LINK_LIBRARIES})
+	add_test(NAME TestCommunitySiteLinks COMMAND $<TARGET_FILE:TestCommunitySiteLinks>)
+	if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+		set_tests_properties(TestCommunitySiteLinks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+	endif()
+	set(TEST_COMMUNITY_SITE_LINKS TestCommunitySiteLinks)
 endif()
 TEST(TestMerge testmerge.cpp)
 if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
@@ -292,6 +302,13 @@ TEST(TestformatDiveGasString testformatDiveGasString.cpp)
 TEST(TestFormatNotes testformatnotes.cpp)
 TEST(TestRuler testruler.cpp)
 TEST(TestMobileCylinderEdit testmobilecylinderedit.cpp)
+if(MAPSUPPORT)
+	TEST(TestCommunitySites testcommunitysites.cpp)
+	# Build the model into the test, so the linker doesn't pull in the rest
+	# of the models library and everything it depends on.
+	target_sources(TestCommunitySites PRIVATE ../qt-models/communitysitemodel.cpp ../qt-models/communitysitemodel.h)
+	set(TEST_COMMUNITY_SITES TestCommunitySites)
+endif()
 if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 TEST(TestTankInfoModel testtankinfomodel.cpp)
 set(TEST_TANK_INFO_MODEL TestTankInfoModel)
@@ -347,6 +364,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestRenumber
 	${TEST_PICTURE}
 	${TEST_PASTE_DIVES}
+	${TEST_COMMUNITY_SITE_LINKS}
 	TestMerge
 	${TEST_UPDATE_CHECK}
 	TestTagList
@@ -377,6 +395,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestQML
 	TestRuler
 	TestMobileCylinderEdit
+	${TEST_COMMUNITY_SITES}
 	${TEST_TANK_INFO_MODEL}
 	${TEST_DIVE_FILTER}
 	${TEST_SURFACE_INTERVAL_COLUMN}

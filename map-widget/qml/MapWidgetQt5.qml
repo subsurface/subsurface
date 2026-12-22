@@ -58,6 +58,115 @@ Item {
 		onZoomLevelChanged: {
 			if (!updatingZoom && !animating && isReady)
 				mapHelper.calculateSmallCircleRadius(map.center)
+			communityViewTimer.restart()
+		}
+		// AI-generated (Claude): the community sites shown follow the view.
+		onCenterChanged: communityViewTimer.restart()
+		onWidthChanged: communityViewTimer.restart()
+		onHeightChanged: communityViewTimer.restart()
+
+		// AI-generated (Claude)
+		// Shortly after the map stops moving, tell the community sites what
+		// part of the world is in view, so that only the sites there are drawn,
+		// and no more than one in each few pixels.
+		Timer {
+			id: communityViewTimer
+			interval: 150
+			// The sites aren't drawn until the view is known: before that,
+			// the model has every site.
+			property bool viewKnown: false
+			onTriggered: {
+				// Before the map is ready and sized it can't say what it shows.
+				if (!map.mapReady || map.width <= 0 || map.height <= 0) {
+					restart()
+					return
+				}
+				mapHelper.communityModel.setView(map.toCoordinate(Qt.point(0, 0), false),
+								 map.toCoordinate(Qt.point(map.width, map.height), false),
+								 map.width, map.height)
+				viewKnown = true
+				// A card that the move took near the edge changes sides.
+				if (communityCard.visible)
+					communityCard.updateSide()
+			}
+		}
+
+		// AI-generated (Claude)
+		// Whether a colour, as "#rrggbb", is light enough that white on it is
+		// hard to read: dark text and outlines go with it instead.
+		function isLightColour(colour) {
+			if (typeof colour !== "string" || colour.length !== 7)
+				return false
+			var r = parseInt(colour.substr(1, 2), 16), g = parseInt(colour.substr(3, 2), 16), b = parseInt(colour.substr(5, 2), 16)
+			return 0.299 * r + 0.587 * g + 0.114 * b > 160
+		}
+
+		// AI-generated (Claude)
+		// Community dive sites, drawn under the user's own sites in their
+		// source's colour: a dot if the site has a name, a ring if not. Hints,
+		// places still to map, are larger hollow rings. Hovering over one, or
+		// clicking it, shows communityCard below. A site linked to one of the
+		// user's sites with a position has no dot: the user's flag stands for both.
+		// The keyboard reaches them too: Tab moves from site to site, showing
+		// each one's card, and Enter or Space pins the card and moves into it.
+		MapItemView {
+			id: communityItemView
+			model: communityViewTimer.viewKnown ? mapHelper.communityModel : null
+			delegate: MapQuickItem {
+				id: communitySite
+				property bool named: model.name !== ""
+				anchorPoint.x: communityDot.width / 2
+				anchorPoint.y: communityDot.height / 2
+				coordinate: model.coordinate
+				z: -1
+				visible: { mapHelper.logRevision; return !mapHelper.hasLinkedFlag(model.ref) }
+				sourceItem: Rectangle {
+					id: communityDot
+					width: model.hint ? 12 : 10
+					height: width
+					radius: width / 2
+					color: model.hint ? "transparent" : communitySite.named ? model.colour : "white"
+					border.color: model.hint || !communitySite.named ? model.colour : map.isLightColour(model.colour) ? "#555555" : "white"
+					border.width: model.hint ? 3 : communitySite.named ? 1 : 2
+					activeFocusOnTab: true
+					Accessible.role: Accessible.Button
+					Accessible.name: communitySite.named ? model.name : qsTr("Dive site without a name")
+					Accessible.description: model.sourceName
+					Accessible.onPressAction: communityCard.showFromKeyboard(model)
+					// Tab gives the next site focus before this one loses it, so
+					// only hide the card if it still shows this site.
+					onActiveFocusChanged: {
+						if (activeFocus)
+							communityCard.show(model, false)
+						else if (communityCard.ref === model.ref)
+							communityCard.leave()
+					}
+					Keys.onReturnPressed: communityCard.showFromKeyboard(model)
+					Keys.onSpacePressed: communityCard.showFromKeyboard(model)
+					// A ring round the site that has the keyboard focus.
+					Rectangle {
+						visible: communityDot.activeFocus
+						anchors.fill: parent
+						anchors.margins: -3
+						radius: width / 2
+						color: "transparent"
+						border.color: "black"
+						border.width: 2
+					}
+					MouseArea {
+						anchors.fill: parent
+						anchors.margins: -4
+						hoverEnabled: true
+						onContainsMouseChanged: {
+							if (containsMouse)
+								communityCard.show(model, false)
+							else
+								communityCard.leave()
+						}
+						onClicked: communityCard.show(model, true)
+					}
+				}
+			}
 		}
 
 		MapItemView {
@@ -97,6 +206,9 @@ Item {
 						visible: map.zoomLevel >= map.textVisibleZoom
 						Text {
 							id: mapItemTextShadow
+							// AI-generated (Claude): a site's name, perhaps from a community
+							// source, is never read as markup, which could load a remote image.
+							textFormat: Text.PlainText
 							x: mapItemText.x + 2; y: mapItemText.y + 2
 							text: mapItemText.text
 							font.pointSize: mapItemText.font.pointSize
@@ -104,11 +216,297 @@ Item {
 						}
 						Text {
 							id: mapItemText
+							textFormat: Text.PlainText
 							text: model.name
 							font.pointSize: 11.0
 							color: model.isSelected ? "white" : "lightgrey"
 						}
 					}
+				}
+			}
+		}
+
+		// AI-generated (Claude)
+		// One card for the community site under the mouse, or the one last
+		// clicked: its name, what it is, and a link that opens its page (or, for
+		// a place still to map, the page that maps it). On the desktop, a dive
+		// site can also be chosen for the selected dives from here. It is
+		// declared after the user's own sites so it is drawn over them.
+		MapQuickItem {
+			id: communityCard
+			property string name: ""
+			property string details: ""
+			property string url: ""
+			property string linkText: ""
+			property string colour: "#1769aa"
+			property string ref: ""
+			property bool pickable: false
+			property string sourceName: ""
+			// The user's own site linked to this one, if any; whether it is the
+			// current dive's site; and how many dives are selected. Read again
+			// whenever the log changes, e.g. after the button below linked it.
+			property string logbookName: { mapHelper.logRevision; return mapHelper.logbookSiteName(ref) }
+			property bool isDiveSite: { mapHelper.logRevision; return mapHelper.isCurrentDiveSite(ref) }
+			property int diveCount: { mapHelper.logRevision; return mapHelper.selectedDiveCount() }
+			property bool pinned: false
+			property bool hovered: false
+			property bool onLeft: false
+			property real anchorX: -9
+			// Long names wrap rather than make the card wider than the map.
+			property real maxTextWidth: Math.max(120, map.width - 40)
+			property real anchorY: 0
+			// A site has been shown. The site as read now, which a fetch or a
+			// change of sources can change or take away; a site without a ref
+			// can't be looked up, so its card closes when the sites are read
+			// again, in case its source has gone.
+			property bool hasSite: false
+			property int sitesRevision: mapHelper.communityModel.sitesRevision
+			onSitesRevisionChanged: if (ref === "") close()
+			// The rows shown changed, e.g. as the map moved: the dot under the
+			// mouse has gone with them, without saying the mouse left it.
+			property int rowsRevision: mapHelper.communityModel.rowsRevision
+			onRowsRevisionChanged: if (!pinned) hovered = false
+			property var live: { mapHelper.logRevision; return ref !== "" ? mapHelper.communitySite(ref) : null }
+			property bool available: ref === "" || (live !== null && live.ref !== undefined)
+			onLiveChanged: if (live !== null && live.ref !== undefined) fill(live)
+			// The card stays while one of its controls has the keyboard focus.
+			visible: hasSite && available && (pinned || hovered || communityCardArea.containsMouse || communityUseArea.containsMouse ||
+							  communityLink.activeFocus || communityUseButton.activeFocus || communityCardClose.activeFocus)
+			// Beside the dot: to its right, or to its left near the map's right
+			// edge; level with it, but never past the map's top or bottom.
+			anchorPoint.x: anchorX
+			anchorPoint.y: anchorY
+			z: 10
+
+			// Show a site's card; a click pins it, a second click on the same site
+			// unpins it. Sites without a ref can't be told apart, so each is new.
+			// Hovering over another dot shows that site and unpins this one, on
+			// purpose: the card always belongs to the last dot pointed at.
+			function show(site, pin) {
+				if (!communityCard.hasSite || site.ref === "" || site.ref !== communityCard.ref)
+					communityCard.pinned = pin
+				else if (pin)
+					communityCard.pinned = !communityCard.pinned
+				fill(site)
+				communityCard.hasSite = true
+				communityCard.hovered = true
+				communityCardLeaveTimer.stop()
+			}
+			// Show what is known about a site, from its dot or as read again.
+			function fill(site) {
+				communityCard.coordinate = site.coordinate
+				communityCard.name = site.name
+				communityCard.details = site.details
+				communityCard.url = site.url
+				communityCard.linkText = site.linkText
+				communityCard.colour = site.colour
+				communityCard.ref = site.ref
+				communityCard.pickable = site.pickable
+				communityCard.sourceName = site.sourceName !== undefined ? site.sourceName : ""
+				communityCard.updateSide()
+			}
+			// Hide the card until another site is shown, even with the mouse
+			// still over it.
+			function close() {
+				communityCard.pinned = false
+				communityCard.hovered = false
+				communityCard.hasSite = false
+			}
+			// Enter or Space on a site: pin its card and move into it, to its
+			// button or else its link.
+			function showFromKeyboard(site) {
+				show(site, false)
+				communityCard.pinned = true
+				if (communityUseButton.visible)
+					communityUseButton.forceActiveFocus()
+				else if (communityLink.visible)
+					communityLink.forceActiveFocus()
+			}
+			// Put the card to the left of the dot if it wouldn't fit on the
+			// right, and move it to keep it all on the map where it can.
+			function updateSide() {
+				var dot = map.fromCoordinate(communityCard.coordinate, false)
+				var width = communityCardBox.width
+				var height = communityCardBox.height
+				communityCard.onLeft = dot.x + 9 + width > map.width
+				var left = communityCard.onLeft ? dot.x - 9 - width : dot.x + 9
+				left = Math.max(0, Math.min(left, map.width - width))
+				communityCard.anchorX = dot.x - left
+				var top = Math.max(0, Math.min(dot.y - height / 2, map.height - height))
+				communityCard.anchorY = dot.y - top
+			}
+			// The mouse left the dot: hide the card soon, unless it moved onto the card.
+			function leave() {
+				communityCardLeaveTimer.restart()
+			}
+			Timer {
+				id: communityCardLeaveTimer
+				interval: 300
+				onTriggered: communityCard.hovered = false
+			}
+
+			sourceItem: Rectangle {
+				id: communityCardBox
+				// A pinned card has room on the right for its close button.
+				width: communityCardText.width + 12 + (communityCard.pinned ? 16 : 0)
+				height: communityCardText.height + 8
+				// What the card says, and so its width, changes with the log.
+				onWidthChanged: communityCard.updateSide()
+				onHeightChanged: communityCard.updateSide()
+				radius: 3
+				color: "white"
+				border.color: communityCard.colour
+				Column {
+					id: communityCardText
+					x: 6; y: 4
+					Text {
+						// Names come from other people: show any markup in them as text.
+						textFormat: Text.PlainText
+						text: communityCard.name !== "" ? communityCard.name : qsTr("Dive site without a name")
+						width: Math.min(implicitWidth, communityCard.maxTextWidth)
+						wrapMode: Text.Wrap
+						maximumLineCount: 3
+						elide: Text.ElideRight
+						font.pointSize: 9.0
+						font.bold: true
+					}
+					Text {
+						visible: communityCard.details !== ""
+						textFormat: Text.PlainText
+						text: communityCard.details
+						width: Math.min(implicitWidth, communityCard.maxTextWidth)
+						wrapMode: Text.Wrap
+						font.pointSize: 9.0
+					}
+					Text {
+						// Which source the site is from, in words as well as in
+						// the colour of the card and the dot.
+						visible: communityCard.sourceName !== ""
+						textFormat: Text.PlainText
+						//: On a community site's card on the map, e.g. "From OpenStreetMap".
+						text: qsTr("From %1").arg(communityCard.sourceName)
+						width: Math.min(implicitWidth, communityCard.maxTextWidth)
+						wrapMode: Text.Wrap
+						maximumLineCount: 2
+						elide: Text.ElideRight
+						font.pointSize: 9.0
+						color: "#555555"
+					}
+					Text {
+						visible: communityCard.logbookName !== ""
+						textFormat: Text.PlainText
+						text: communityCard.isDiveSite ? qsTr("This dive's site (“%1”)").arg(communityCard.logbookName)
+									       : qsTr("In your log as “%1”").arg(communityCard.logbookName)
+						width: Math.min(implicitWidth, communityCard.maxTextWidth)
+						wrapMode: Text.Wrap
+						font.pointSize: 9.0
+						font.italic: true
+					}
+					Text {
+						id: communityLink
+						visible: communityCard.url !== ""
+						textFormat: Text.PlainText
+						text: communityCard.linkText
+						font.pointSize: 9.0
+						font.underline: true
+						color: "#1769aa"
+						activeFocusOnTab: true
+						Accessible.role: Accessible.Link
+						Accessible.name: text
+						Accessible.onPressAction: Qt.openUrlExternally(communityCard.url)
+						Keys.onReturnPressed: Qt.openUrlExternally(communityCard.url)
+						Keys.onSpacePressed: Qt.openUrlExternally(communityCard.url)
+						Rectangle {
+							visible: communityLink.activeFocus
+							anchors.fill: parent
+							anchors.margins: -2
+							color: "transparent"
+							border.color: "#1769aa"
+						}
+						MouseArea {
+							anchors.fill: parent
+							cursorShape: Qt.PointingHandCursor
+							onClicked: Qt.openUrlExternally(communityCard.url)
+						}
+					}
+					// Hidden when the current dive already has this site: a site
+					// edit changes only the selected dives that share the current
+					// dive's site, so the button would change nothing.
+					Rectangle {
+						id: communityUseButton
+						visible: mapHelper.canUseCommunitySites && communityCard.pickable &&
+							 communityCard.diveCount > 0 && !communityCard.isDiveSite
+						width: communityUseText.width + 12
+						height: communityUseText.height + 6
+						radius: 3
+						color: communityUseArea.pressed ? Qt.darker(communityCard.colour, 1.3) : communityCard.colour
+						border.color: "black"
+						border.width: activeFocus ? 2 : 0
+						activeFocusOnTab: true
+						Accessible.role: Accessible.Button
+						Accessible.name: communityUseText.text
+						Accessible.onPressAction: mapHelper.useCommunitySite(communityCard.ref)
+						Keys.onReturnPressed: mapHelper.useCommunitySite(communityCard.ref)
+						Keys.onSpacePressed: mapHelper.useCommunitySite(communityCard.ref)
+						Text {
+							id: communityUseText
+							x: 6; y: 3
+							textFormat: Text.PlainText
+							text: communityCard.diveCount === 1 ? qsTr("Use this site for this dive")
+											    : qsTr("Use this site for the %n selected dives", "", communityCard.diveCount)
+							font.pointSize: 9.0
+							// Dark text on a light colour, so it can be read.
+							color: map.isLightColour(communityCard.colour) ? "black" : "white"
+						}
+						MouseArea {
+							id: communityUseArea
+							anchors.fill: parent
+							hoverEnabled: true
+							cursorShape: Qt.PointingHandCursor
+							onClicked: mapHelper.useCommunitySite(communityCard.ref)
+						}
+					}
+				}
+				// A pinned card stays until it is closed here, or another site
+				// is clicked; this is also how the keyboard closes it.
+				Text {
+					id: communityCardClose
+					visible: communityCard.pinned
+					anchors.top: parent.top
+					anchors.right: parent.right
+					anchors.rightMargin: 5
+					text: "×"
+					font.pointSize: 11.0
+					color: "#555555"
+					activeFocusOnTab: true
+					Accessible.role: Accessible.Button
+					//: Closes the card of a community dive site on the map.
+					Accessible.name: qsTr("Close")
+					Accessible.onPressAction: communityCard.close()
+					Keys.onReturnPressed: communityCard.close()
+					Keys.onSpacePressed: communityCard.close()
+					Rectangle {
+						visible: communityCardClose.activeFocus
+						anchors.fill: parent
+						anchors.margins: -1
+						color: "transparent"
+						border.color: "#1769aa"
+					}
+					MouseArea {
+						anchors.fill: parent
+						anchors.margins: -3
+						cursorShape: Qt.PointingHandCursor
+						onClicked: communityCard.close()
+					}
+				}
+				// Keeps the card open while the mouse is over it. It sits under
+				// the link and the button (z: -1), so they get the clicks.
+				MouseArea {
+					id: communityCardArea
+					anchors.fill: parent
+					hoverEnabled: true
+					acceptedButtons: Qt.NoButton
+					z: -1
 				}
 			}
 		}
@@ -310,6 +708,35 @@ Item {
 			color: "white"
 			font.pointSize: 11.0
 			text: qsTr("Drag the selected dive location")
+		}
+	}
+
+	// AI-generated (Claude)
+	// Credit for the community dive sites shown, such as "© OpenStreetMap
+	// contributors", which their licence asks for wherever they appear.
+	Rectangle {
+		id: communityCredit
+		visible: mapHelper.communityModel.attribution !== ""
+		anchors.right: parent.right
+		anchors.bottom: parent.bottom
+		anchors.margins: 2
+		width: communityCreditText.width + 8
+		height: communityCreditText.height + 4
+		color: "#c0ffffff"
+		Text {
+			id: communityCreditText
+			x: 4; y: 2
+			// Several sources' credits can be long: wrap them rather than run
+			// off the map, anywhere if a word is too long, and no more than a
+			// few lines, so a source can't cover the map with its credit.
+			width: Math.min(implicitWidth, communityCredit.parent.width * 0.6)
+			wrapMode: Text.Wrap
+			maximumLineCount: 3
+			elide: Text.ElideRight
+			horizontalAlignment: Text.AlignRight
+			textFormat: Text.PlainText
+			text: qsTr("Community dive sites: %1").arg(mapHelper.communityModel.attribution)
+			font.pointSize: 8.0
 		}
 	}
 

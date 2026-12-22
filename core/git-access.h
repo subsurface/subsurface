@@ -29,6 +29,8 @@ extern void set_git_id(const struct git_oid *);
 void set_git_update_cb(int(*)(const char *));
 int git_storage_update_progress(const char *text);
 int get_authorship(git_repository *repo, git_signature **authorp);
+// The proxy from the preferences, as a URL for libgit2, or empty for none.
+std::string getProxyString();
 
 struct git_info {
 	std::string url;

@@ -312,6 +312,11 @@ static void parse_site_name(char *, struct git_parser_state *state)
 static void parse_site_notes(char *, struct git_parser_state *state)
 { state->active_site->notes = get_first_converted_string(state); }
 
+// AI-generated (Claude)
+// "ref": the community site the site is linked to, e.g. "osm:node/123".
+static void parse_site_ref(char *, struct git_parser_state *state)
+{ state->active_site->ref = get_first_converted_string(state); }
+
 static void parse_site_gps(char *line, struct git_parser_state *state)
 {
 	parse_location(line, &state->active_site->location);
@@ -1103,7 +1108,7 @@ static void dive_parser(char *line, struct git_parser_state *state)
 static const std::array site_action {
 #undef D
 #define D(x) keyword_action { #x, parse_site_ ## x }
-	D(description), D(geo), D(gps), D(name), D(notes)
+	D(description), D(geo), D(gps), D(name), D(notes), D(ref)
 };
 
 static void site_parser(char *line, struct git_parser_state *state)

@@ -17,6 +17,7 @@ public:
 	dive_site *create(const std::string &name, const location_t);
 	dive_site *find_or_create(const std::string &name);
 	dive_site *get_by_name(const std::string &name) const;
+	dive_site *get_by_ref(const std::string &ref) const;
 	dive_site *get_by_gps(const location_t *) const;
 	dive_site *get_by_gps_and_name(const std::string &name, const location_t) const;
 	dive_site *get_by_gps_proximity(location_t, int distance) const;
