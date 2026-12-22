@@ -1721,8 +1721,10 @@ that file (or just the part that changed since the last time). They are drawn as
 dots under your own sites, in a color for each source. Once one of your sites is linked to
 a community site (see below), your site's flag stands for both and the dot is no longer
 drawn. Hovering over a dot, or clicking it,
-shows a card with the site's name, what it is (for example "Wreck, 28 m") and a link to its
-page.
+shows a card with the site's name, what it is (for example "Wreck, 28 m"), which source it
+is from and a link to its page. With the keyboard, Tab moves from dot to dot, showing each
+card, and Enter pins the card and moves into it. A pinned card stays until you click its ×
+button or its dot again, or point at another dot.
 
 Fetching a source only reads from it. Nothing about your dives or your sites is sent.
 The sources, their colors and how often they are fetched are set in the

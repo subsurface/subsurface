@@ -44,7 +44,8 @@ public:
 		RoleColour,
 		RoleHint,
 		RoleRef,
-		RolePickable
+		RolePickable,
+		RoleSourceName
 	};
 
 	// One community site, as shown on the map.

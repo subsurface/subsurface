@@ -212,6 +212,16 @@ void TestCommunitySites::testSourcesNameTheirLinks()
 	QCOMPARE(role(model, 1, CommunitySiteModel::RoleName).toString(), QString("Lemuria"));
 	QCOMPARE(role(model, 1, CommunitySiteModel::RoleUrl).toString(), QString());
 
+	// A source goes by the name the user gave it, or else by the file's.
+	const char *named = "{\"type\":\"FeatureCollection\",\"source\":\"secret\",\"name\":\"Top secret dive sites\","
+			    "\"features\":[{\"id\":1,\"geometry\":{\"coordinates\":[1,1]}}]}";
+	QVERIFY(model.loadFromJson(named, secret));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleSourceName).toString(), QString("Secret"));
+	CommunitySiteSource unnamed = secret;
+	unnamed.name.clear();
+	QVERIFY(model.loadFromJson(named, unnamed));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleSourceName).toString(), QString("Top secret dive sites"));
+
 	// A file that gives itself no short name, and isn't from OpenStreetMap,
 	// is shown, but its sites have no links, so can't be a dive's site.
 	QVERIFY(model.loadFromJson(
