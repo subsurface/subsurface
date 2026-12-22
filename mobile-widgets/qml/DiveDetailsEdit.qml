@@ -1045,7 +1045,7 @@ Item {
 						// On Android 16+ the window no longer shrinks when the keyboard appears
 						// (edge-to-edge opt-in killed adjustResize), so use the keyboard height
 						// directly to determine how much of the flickable is actually visible.
-						var keyboardH = Qt.inputMethod.visible ? Qt.inputMethod.keyboardRectangle.height : 0
+						var keyboardH = rootItem.keyboardOverlap()
 						var visibleHeight = flickable.height - keyboardH
 						if (manager.verboseEnabled)
 							manager.appendTextToLog("position check: lower edge of view is " +

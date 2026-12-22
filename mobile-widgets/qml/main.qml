@@ -60,6 +60,18 @@ Kirigami.ApplicationWindow {
 	// in Qt 6.8 builds where it doesn't exist.
 	readonly property var safeAreaMargins: (typeof SafeArea !== "undefined") ? SafeArea.margins : ({ top: 0, bottom: 0, left: 0, right: 0 })
 
+	// AI-generated
+	// Height of the part of the window that is covered by the virtual keyboard.
+	// This is 0 if the window was shrunk to make room for the keyboard.
+	// On Android, Qt reports the keyboard geometry in physical pixels.
+	function keyboardOverlap() {
+		var keyboard = Qt.inputMethod.keyboardRectangle
+		if (!Qt.inputMethod.visible || keyboard.height <= 0)
+			return 0
+		var scale = Qt.platform.os === "android" ? Screen.devicePixelRatio : 1
+		return Math.max(0, rootItem.height - keyboard.y / scale)
+	}
+
 	// AI-generated (Claude)
 	// Android edge-to-edge (mandatory since API 36) makes the system status
 	// and navigation bar backgrounds transparent, so our own content shows
