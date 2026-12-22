@@ -131,10 +131,14 @@ bool DiveFilter::matchesActiveFilter(const dive *d) const
     if (diveSiteMode())
         return range_contains(dive_sites, d->dive_site);
 
-    if (filterData.fullText.doit() &&
-        !fulltext_dive_matches(d, filterData.fullText,
-                               filterData.fulltextStringMode))
-        return false;
+	if (filterData.fullText.doit()) {
+		FullTextResult result = fulltext_find_dives(
+			filterData.fullText,
+			filterData.fulltextStringMode);
+
+		if (!result.dive_matches(d))
+			return false;
+	}
 
     if (!filterData.validFilter())
         return true;
