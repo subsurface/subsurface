@@ -574,6 +574,7 @@ bool CommunitySiteModel::parse(const QByteArray &json, const CommunitySiteSource
 		prefix = "osm";
 	out.shortName = prefix;
 	out.name = shortened(root.value("name").toString().trimmed(), maxNameChars);
+	QString sourceName = displayName(source, out.name);
 	// A colour typed into the settings by hand may be none, or "#fff".
 	QColor chosen(source.colour);
 	QString colour = chosen.isValid() ? chosen.name() :
@@ -616,7 +617,7 @@ bool CommunitySiteModel::parse(const QByteArray &json, const CommunitySiteSource
 		site.name = shortened((tags.contains("name") ? tags.value("name").toString() : properties.value("name").toString()).trimmed(),
 				      maxNameChars);
 		site.colour = colour;
-		site.sourceName = source.name;
+		site.sourceName = sourceName;
 		site.ref = id.isEmpty() || prefix.isEmpty() ? QString() : prefix + ":" + id;
 		// AI-generated (Claude): only a link that reads back the same from a
 		// saved log, e.g. not "OSM:node/1", which reads back as "osm:node/1".
@@ -909,6 +910,8 @@ QVariant CommunitySiteModel::data(const QModelIndex &index, int role) const
 		return site.ref;
 	case RolePickable:
 		return site.pickable;
+	case RoleSourceName:
+		return site.sourceName;
 	}
 	return QVariant();
 }
@@ -931,6 +934,7 @@ QHash<int, QByteArray> CommunitySiteModel::roleNames() const
 		{ RoleColour, "colour" },
 		{ RoleHint, "hint" },
 		{ RoleRef, "ref" },
-		{ RolePickable, "pickable" }
+		{ RolePickable, "pickable" },
+		{ RoleSourceName, "sourceName" }
 	};
 }

@@ -336,6 +336,7 @@ QVariantMap MapWidgetHelper::communitySite(const QString &ref) const
 	result["colour"] = site->colour;
 	result["ref"] = site->ref;
 	result["pickable"] = site->pickable;
+	result["sourceName"] = site->sourceName;
 	return result;
 }
 
