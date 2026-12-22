@@ -183,7 +183,7 @@ void DiveListView::calculateInitialColumnWidth(int col)
 	case DiveTripModelBase::PHOTOS:
 		sw = 5*em;
 		break;
-	case DiveTripModelBase::CYLINDERS:
+	case DiveTripModelBase::CYLINDER:
 		sw = 12*em;
 		break;
 	case DiveTripModelBase::BUDDIES:
@@ -438,7 +438,7 @@ void DiveListView::settingsChanged()
 	// same column and order again does nothing, so make the model sort
 	// from scratch instead. Its filter accepts every row, so that only
 	// costs the sort.
-	if (header()->sortIndicatorSection() == DiveTripModelBase::CYLINDERS)
+	if (header()->sortIndicatorSection() == DiveTripModelBase::CYLINDER)
 		MultiFilterSortModel::instance()->invalidate();
 }
 
@@ -1059,6 +1059,8 @@ void DiveListView::selectDiveByNo(int diveNo)
 	bool invalidHidden = false;
 	bool filterHidden = false;
 
+	DiveFilter *filter = DiveFilter::instance();
+
 	for (auto &d : divelog.dives) {
 		if (!d || d->number != diveNo)
 			continue;
@@ -1067,7 +1069,8 @@ void DiveListView::selectDiveByNo(int diveNo)
 
 		if (d->invalid && !prefs.display_invalid_dives)
 			invalidHidden = true;
-		else
+
+		if (!filter->matchesActiveFilter(d.get()))
 			filterHidden = true;
 	}
 

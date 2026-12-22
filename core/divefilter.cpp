@@ -122,6 +122,30 @@ void DiveFilter::diveRemoved(const dive *d) const
 		--shown_dives;
 }
 
+// Check the active filter independently of the invalid-dive preference.
+bool DiveFilter::matchesActiveFilter(const dive *d) const
+{
+    if (!d)
+        return false;
+
+    if (diveSiteMode())
+        return range_contains(dive_sites, d->dive_site);
+
+    if (filterData.fullText.doit() &&
+        !fulltext_dive_matches(d, filterData.fullText,
+                               filterData.fulltextStringMode))
+        return false;
+
+    if (!filterData.validFilter())
+        return true;
+
+    return std::all_of(filterData.constraints.begin(),
+                       filterData.constraints.end(),
+                       [d] (const filter_constraint &c) {
+                           return filter_constraint_match_dive(c, d);
+                       });
+}
+
 bool DiveFilter::showDive(const struct dive *d) const
 {
 	if (d->invalid && !prefs.display_invalid_dives)
