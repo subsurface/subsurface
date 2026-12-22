@@ -5,6 +5,7 @@
 #endif
 
 /* equipment.cpp */
+#include <algorithm>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -562,6 +563,26 @@ std::vector<int> get_cylinder_map_for_add(int count, int n)
 	std::vector<int> mapping(count);
 	std::iota(mapping.begin(), mapping.begin() + n, 0);
 	std::iota(mapping.begin() + n, mapping.end(), n + 1);
+	return mapping;
+}
+
+// AI-generated
+// Map the cylinder rows of the mobile dive editor to cylinder ids.
+// The editor shows the used cylinders, or a single row for the first cylinder
+// if none is used. Any further rows are cylinders added by the user. These go
+// after all existing cylinders, so that hidden unused ones aren't overwritten.
+std::vector<int> get_cylinder_map_for_edit(const struct dive *d, int rows)
+{
+	std::vector<int> mapping;
+	int count = static_cast<int>(d->cylinders.size());
+	for (int i = 0; i < count; i++) {
+		if (d->is_cylinder_used(i))
+			mapping.push_back(i);
+	}
+	if (mapping.empty())
+		mapping.push_back(0);
+	for (int next = std::max(count, 1); static_cast<int>(mapping.size()) < rows; next++)
+		mapping.push_back(next);
 	return mapping;
 }
 

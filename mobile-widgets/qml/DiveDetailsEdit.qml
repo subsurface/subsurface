@@ -48,6 +48,66 @@ Item {
 	property int visibility
 	property var usedCyl: []
 
+	// AI-generated
+	readonly property int maxCylinders: 5
+	property int addedCylinders: 0 // number of rows added since editing started
+	readonly property var gasFields: [txtGasMix0, txtGasMix1, txtGasMix2, txtGasMix3, txtGasMix4]
+	readonly property var startFields: [txtStartPressure0, txtStartPressure1, txtStartPressure2, txtStartPressure3, txtStartPressure4]
+	readonly property var endFields: [txtEndPressure0, txtEndPressure1, txtEndPressure2, txtEndPressure3, txtEndPressure4]
+
+	// Editing a field assigns to its text, which would destroy a binding and
+	// make the field show stale values for the next dive. Thus, set explicitly.
+	onUsedGasChanged: setTexts(gasFields, usedGas)
+	onStartpressureChanged: setTexts(startFields, startpressure)
+	onEndpressureChanged: setTexts(endFields, endpressure)
+
+	function setTexts(fields, values) {
+		for (var i = 0; i < fields.length; i++)
+			fields[i].text = values[i] !== undefined ? values[i] : ""
+	}
+
+	function addCylinder() {
+		var boxes = [cylinderBox0, cylinderBox1, cylinderBox2, cylinderBox3, cylinderBox4]
+		var idx = usedCyl.length
+		boxes[idx].currentIndex = PrefEquipment.default_cylinder === "" ? -1 : boxes[idx].find(PrefEquipment.default_cylinder)
+		gasFields[idx].text = ""
+		startFields[idx].text = ""
+		endFields[idx].text = ""
+		addedCylinders++
+		// reassign instead of modifying in place, so that the row becomes visible
+		usedCyl = Array.from(usedCyl).concat([""])
+	}
+
+	function removeAddedCylinder() {
+		focusReset()
+		addedCylinders--
+		usedCyl = Array.from(usedCyl).slice(0, -1)
+	}
+
+	// Cylinders without a pressure drop of more than 5 bar are considered unused
+	// (see dive::is_cylinder_used()) and would not be shown after saving.
+	function addedCylindersValid() {
+		for (var i = usedCyl.length - addedCylinders; i < usedCyl.length; i++) {
+			if (numericEditText(startFields[i].text) === "" || (endFields[i].text !== "" && numericEditText(endFields[i].text) === "") ||
+			    manager.pressureToMbar(startFields[i].text) - manager.pressureToMbar(endFields[i].text) <= 5000)
+				return false
+		}
+		return true
+	}
+
+	// The end pressure can be unknown. But an end pressure without a start pressure
+	// would be lost, because it can't be higher than the start pressure.
+	function pressurePairsValid() {
+		var rows = Math.min(Math.max(usedCyl.length, 1), maxCylinders) // a dive can have more cylinders than the form
+		for (var i = 0; i < rows; i++) {
+			var start = startFields[i].text, end = endFields[i].text
+			var changed = start !== (startpressure[i] || "") || end !== (endpressure[i] || "")
+			if (changed && start === "" && end !== "")
+				return false
+		}
+		return true
+	}
+
 	// AI-generated (Claude): iOS does not map the date and time hints to a
 	// specialised keyboard. Keep Android's specialised hints while requesting
 	// iOS's number-and-punctuation keyboard for fields with separators.
@@ -167,6 +227,7 @@ Item {
 		cylinderBox2.currentIndex = -1
 		cylinderBox3.currentIndex = -1
 		cylinderBox4.currentIndex = -1
+		addedCylinders = 0
 		detailsEdit.notesText = ""
 		detailsEdit.rating = 0
 		detailsEdit.visibility = 0
@@ -174,6 +235,14 @@ Item {
 
 	function saveData() {
 		focusReset()
+		if (!addedCylindersValid()) {
+			showPassiveNotification(qsTr("Please enter the start pressure of the added cylinder. The difference to the end pressure must be more than 5 bar (72 psi)."), 5000)
+			return
+		}
+		if (!pressurePairsValid()) {
+			showPassiveNotification(qsTr("Please also enter the start pressure of the cylinder."), 5000)
+			return
+		}
 		var state =  diveDetailsPage.state
 		diveDetailsPage.state = "view" // run the transition
 		// join cylinder info from separate string into a list.
@@ -531,7 +600,6 @@ Item {
 						id: txtGasMix0
 						property string displayText: ""
 						property string initialEditText: ""
-						text: usedGas[0] !== undefined ? usedGas[0] : null
 						sampleText: "18/45"
 						Layout.fillWidth: true
 						inputMethodHints: punctuationInputMethodHints(Qt.platform.os, Qt.ImhDate)
@@ -560,7 +628,6 @@ Item {
 						id: txtStartPressure0
 						property string displayText: ""
 						property string initialEditText: ""
-						text: startpressure[0] !== undefined ? startpressure[0] : null
 						sampleText: "3000psi"
 						Layout.fillWidth: true
 						inputMethodHints: Qt.ImhDigitsOnly
@@ -581,7 +648,6 @@ Item {
 						id: txtEndPressure0
 						property string displayText: ""
 						property string initialEditText: ""
-						text: endpressure[0] !== undefined ? endpressure[0] : null
 						sampleText: "3000psi"
 						Layout.fillWidth: true
 						inputMethodHints: Qt.ImhDigitsOnly
@@ -624,7 +690,6 @@ Item {
 						id: txtGasMix1
 						property string displayText: ""
 						property string initialEditText: ""
-						text: usedGas[1] !== undefined ? usedGas[1] : null
 						sampleText: "18/45"
 						Layout.fillWidth: true
 						inputMethodHints: punctuationInputMethodHints(Qt.platform.os, Qt.ImhDate)
@@ -653,7 +718,6 @@ Item {
 						id: txtStartPressure1
 						property string displayText: ""
 						property string initialEditText: ""
-						text: startpressure[1] !== undefined ? startpressure[1] : null
 						sampleText: "3000psi"
 						Layout.fillWidth: true
 						inputMethodHints: Qt.ImhDigitsOnly
@@ -674,7 +738,6 @@ Item {
 						id: txtEndPressure1
 						property string displayText: ""
 						property string initialEditText: ""
-						text: endpressure[1] !== undefined ? endpressure[1] : null
 						sampleText: "3000psi"
 						Layout.fillWidth: true
 						inputMethodHints: Qt.ImhDigitsOnly
@@ -718,7 +781,6 @@ Item {
 						id: txtGasMix2
 						property string displayText: ""
 						property string initialEditText: ""
-						text: usedGas[2] !== undefined ? usedGas[2] : null
 						sampleText: "18/45"
 						Layout.fillWidth: true
 						inputMethodHints: punctuationInputMethodHints(Qt.platform.os, Qt.ImhDate)
@@ -747,7 +809,6 @@ Item {
 						id: txtStartPressure2
 						property string displayText: ""
 						property string initialEditText: ""
-						text: startpressure[2] !== undefined ? startpressure[2] : null
 						sampleText: "3000psi"
 						Layout.fillWidth: true
 						inputMethodHints: Qt.ImhDigitsOnly
@@ -768,7 +829,6 @@ Item {
 						id: txtEndPressure2
 						property string displayText: ""
 						property string initialEditText: ""
-						text: endpressure[2] !== undefined ? endpressure[2] : null
 						sampleText: "3000psi"
 						Layout.fillWidth: true
 						inputMethodHints: Qt.ImhDigitsOnly
@@ -813,7 +873,6 @@ Item {
 						id: txtGasMix3
 						property string displayText: ""
 						property string initialEditText: ""
-						text: usedGas[3] !== undefined ? usedGas[3] : null
 						sampleText: "18/45"
 						Layout.fillWidth: true
 						inputMethodHints: punctuationInputMethodHints(Qt.platform.os, Qt.ImhDate)
@@ -843,7 +902,6 @@ Item {
 						id: txtStartPressure3
 						property string displayText: ""
 						property string initialEditText: ""
-						text: startpressure[3] !== undefined ? startpressure[3] : null
 						sampleText: "3000psi"
 						Layout.fillWidth: true
 						inputMethodHints: Qt.ImhDigitsOnly
@@ -865,7 +923,6 @@ Item {
 						id: txtEndPressure3
 						property string displayText: ""
 						property string initialEditText: ""
-						text: endpressure[3] !== undefined ? endpressure[3] : null
 						sampleText: "3000psi"
 						Layout.fillWidth: true
 						inputMethodHints: Qt.ImhDigitsOnly
@@ -911,7 +968,6 @@ Item {
 						id: txtGasMix4
 						property string displayText: ""
 						property string initialEditText: ""
-						text: usedGas[4] !== undefined ? usedGas[4] : null
 						sampleText: "18/45"
 						Layout.fillWidth: true
 						inputMethodHints: punctuationInputMethodHints(Qt.platform.os, Qt.ImhDate)
@@ -941,7 +997,6 @@ Item {
 						id: txtStartPressure4
 						property string displayText: ""
 						property string initialEditText: ""
-						text: startpressure[4] !== undefined ? startpressure[4] : null
 						sampleText: "3000psi"
 						Layout.fillWidth: true
 						inputMethodHints: Qt.ImhDigitsOnly
@@ -963,7 +1018,6 @@ Item {
 						id: txtEndPressure4
 						property string displayText: ""
 						property string initialEditText: ""
-						text: endpressure[4] !== undefined ? endpressure[4] : null
 						sampleText: "3000psi"
 						Layout.fillWidth: true
 						inputMethodHints: Qt.ImhDigitsOnly
@@ -971,6 +1025,20 @@ Item {
 						onActiveFocusChanged: activeFocus ? beginNumericEdit(this, false) : finishNumericEdit(this,
 							Backend.pressure === Enums.BAR ? qsTr("bar") : qsTr("psi"))
 					}
+				}
+			}
+			// AI-generated
+			RowLayout {
+				spacing: effectiveGridUnit
+				TemplateButton {
+					text: qsTr("Add cylinder")
+					visible: usedCyl.length < maxCylinders
+					onClicked: addCylinder()
+				}
+				TemplateButton {
+					text: qsTr("Remove cylinder")
+					visible: addedCylinders > 0
+					onClicked: removeAddedCylinder()
 				}
 			}
 			// rating / visibility
