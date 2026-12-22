@@ -22,6 +22,7 @@
 #include "commands/command_base.h"
 #include "core/divelog.h"
 #include "core/errorhelper.h"
+#include "core/pref.h"
 #include "core/qthelper.h"
 #include "core/range.h"
 #include "core/trip.h"
@@ -1053,15 +1054,24 @@ void DiveListView::selectDiveByNo(int diveNo)
 			}
 		}
 	}
-	for (auto &d : divelog.dives) {
+		for (auto &d : divelog.dives) {
 		if (d && d->number == diveNo) {
+			QString message;
+
 			if (d->invalid && !prefs.display_invalid_dives) {
-				fprintf(stderr, "Requested dive number %d is invalid and hidden. Enable 'Display invalid dives' to select it.\n", diveNo);
+				message = tr("Requested dive number %1 is invalid and hidden.\n"
+					     "Enable 'Display invalid dives' to select it.").arg(diveNo);
 			} else {
-				fprintf(stderr, "Requested dive number %d is hidden by the current filter\n", diveNo);
+				message = tr("Requested dive number %1 is hidden by the current filter.").arg(diveNo);
 			}
-        return;
+
+			fprintf(stderr, "%s\n", qPrintable(message));
+			QMessageBox::warning(this, tr("Dive selection"), message);
+			return;
 		}
 	}
-	fprintf(stderr, "Requested dive number %d does not exist\n", diveNo);
+
+	QString message = tr("Requested dive number %1 does not exist.").arg(diveNo);
+	fprintf(stderr, "%s\n", qPrintable(message));
+	QMessageBox::warning(this, tr("Dive selection"), message);
 }
