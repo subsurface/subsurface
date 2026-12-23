@@ -438,7 +438,7 @@ void DiveListView::settingsChanged()
 	// same column and order again does nothing, so make the model sort
 	// from scratch instead. Its filter accepts every row, so that only
 	// costs the sort.
-	if (header()->sortIndicatorSection() == DiveTripModelBase::CYLINDER)
+	if (header()->sortIndicatorSection() == DiveTripModelBase::CYLINDERS)
 		MultiFilterSortModel::instance()->invalidate();
 }
 
