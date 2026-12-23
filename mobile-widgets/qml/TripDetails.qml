@@ -109,7 +109,8 @@ Kirigami.Page {
 	Flickable {
 		id: tripEditFlickable
 		anchors.fill: parent
-		bottomMargin: Kirigami.Units.gridUnit * 4
+		// AI-generated: the keyboard covers the end of the page, see DiveDetails.qml
+		bottomMargin: Kirigami.Units.gridUnit * 4 + rootItem.keyboardOverlap()
 		GridLayout {
 			columns: 2
 			width: tripEditFlickable.width

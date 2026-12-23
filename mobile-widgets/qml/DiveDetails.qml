@@ -591,7 +591,9 @@ Kirigami.Page {
 		anchors.fill: parent
 		leftMargin: Kirigami.Units.smallSpacing + rootItem.safeAreaMargins.left
 		rightMargin: Kirigami.Units.smallSpacing + rootItem.safeAreaMargins.right
-		bottomMargin: Kirigami.Units.gridUnit * 4
+		// AI-generated: the keyboard covers the end of the page. Without the additional
+		// margin the page jumps back behind the keyboard as soon as it's touched.
+		bottomMargin: Kirigami.Units.gridUnit * 4 + rootItem.keyboardOverlap()
 		contentHeight: detailsEdit.height
 		// start invisible and scaled down, to get the transition
 		// off to the right start
