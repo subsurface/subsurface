@@ -104,6 +104,8 @@ Kirigami.Page {
 						color: subsurfaceTheme.textColor
 						verticalAlignment: Text.AlignVCenter
 						elide: Text.ElideRight
+						wrapMode: Text.Wrap
+						maximumLineCount: 2
 					}
 					highlighted: comboVendor.highlightedIndex === index
 				}
@@ -112,9 +114,12 @@ Kirigami.Page {
 					font.pointSize: subsurfaceTheme.regularPointSize
 					color: subsurfaceTheme.textColor
 					leftPadding: Kirigami.Units.gridUnit * 0.5
+					rightPadding: Kirigami.Units.gridUnit * 1.2 // don't cover the indicator
 					horizontalAlignment: Text.AlignLeft
 					verticalAlignment: Text.AlignVCenter
 					elide: Text.ElideRight
+					wrapMode: Text.Wrap
+					maximumLineCount: 2
 				}
 				onCurrentTextChanged: {
 					manager.DC_vendor = currentText
@@ -142,6 +147,8 @@ Kirigami.Page {
 						color: subsurfaceTheme.textColor
 						verticalAlignment: Text.AlignVCenter
 						elide: Text.ElideRight
+						wrapMode: Text.Wrap
+						maximumLineCount: 2
 					}
 					highlighted: comboProduct.highlightedIndex === index
 				}
@@ -150,9 +157,12 @@ Kirigami.Page {
 					font.pointSize: subsurfaceTheme.regularPointSize
 					color: subsurfaceTheme.textColor
 					leftPadding: Kirigami.Units.gridUnit * 0.5
+					rightPadding: Kirigami.Units.gridUnit * 1.2 // don't cover the indicator
 					horizontalAlignment: Text.AlignLeft
 					verticalAlignment: Text.AlignVCenter
 					elide: Text.ElideRight
+					wrapMode: Text.Wrap
+					maximumLineCount: 2
 				}
 				onCurrentTextChanged: {
 					manager.DC_product = currentText
@@ -183,6 +193,8 @@ Kirigami.Page {
 						color: subsurfaceTheme.textColor
 						verticalAlignment: Text.AlignVCenter
 						elide: Text.ElideRight
+						wrapMode: Text.Wrap
+						maximumLineCount: 2
 					}
 					highlighted: comboConnection.highlightedIndex === index
 				}
@@ -191,9 +203,12 @@ Kirigami.Page {
 					font.pointSize: subsurfaceTheme.smallPointSize
 					color: subsurfaceTheme.textColor
 					leftPadding: Kirigami.Units.gridUnit * 0.5
+					rightPadding: Kirigami.Units.gridUnit * 1.2 // don't cover the indicator
 					horizontalAlignment: Text.AlignLeft
 					verticalAlignment: Text.AlignVCenter
 					elide: Text.ElideRight
+					wrapMode: Text.Wrap
+					maximumLineCount: 2
 				}
 				onCountChanged: {
 					// ensure that pick the first entry once we have any
@@ -335,7 +350,7 @@ Kirigami.Page {
 			visible: false
 		}
 
-		RowLayout {
+		Flow { // AI-generated: wraps the buttons if they don't fit in one line
 			id: buttonBar
 			Layout.fillWidth: true
 			Layout.topMargin: Kirigami.Units.smallSpacing
@@ -444,12 +459,14 @@ Kirigami.Page {
 				}
 			}
 
-			TemplateLabel {
-				Layout.fillWidth: true
-				text: (divesDownloaded && firmwareUpdateState == 0) ? qsTr(" Downloaded dives") :
-							(manager.progressMessage != "" ? qsTr("Info:") + " " + manager.progressMessage : btMessage)
-				wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-			}
+		}
+
+		TemplateLabel {
+			Layout.fillWidth: true
+			text: (divesDownloaded && firmwareUpdateState == 0) ? qsTr(" Downloaded dives") :
+						(manager.progressMessage != "" ? qsTr("Info:") + " " + manager.progressMessage : btMessage)
+			visible: text !== ""
+			wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 		}
 
 		TemplateLabel {
@@ -480,6 +497,7 @@ Kirigami.Page {
 			}
 			TemplateLabel {
 				id: forceAllLabel
+				Layout.fillWidth: true
 				text: qsTr("force downloading all dives")
 				visible: forceAll.visible
 				wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -504,6 +522,7 @@ Kirigami.Page {
 			}
 			TemplateLabel {
 				id: syncTimeLabel
+				Layout.fillWidth: true
 				text: qsTr("Sync dive computer time")
 				visible: syncTimeWithDiveComputer.visible
 				wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -513,7 +532,8 @@ Kirigami.Page {
 		ListView {
 			id: dlList
 			Layout.topMargin: Kirigami.Units.smallSpacing * 4
-			Layout.bottomMargin: bottomButtons.height / 2
+			Layout.bottomMargin: Kirigami.Units.smallSpacing
+			clip: true
 			Layout.fillWidth: true
 			Layout.fillHeight: true
 
@@ -537,12 +557,12 @@ Kirigami.Page {
 			visible: acceptButton.busy
 			leftPadding: Kirigami.Units.gridUnit * 3 // trust me - that looks better
 		}
-		RowLayout {
+		Flow { // AI-generated: wraps the buttons if they don't fit in one line
 			id: bottomButtons
-			TemplateLabel {
-				text: ""  // Spacer on the left for hamburger menu
-				width: Kirigami.Units.gridUnit * 2.5
-			}
+			Layout.fillWidth: true
+			Layout.leftMargin: Kirigami.Units.gridUnit * 2.5 // space for the hamburger menu
+			Layout.bottomMargin: Kirigami.Units.smallSpacing * 2
+			spacing: Kirigami.Units.smallSpacing
 			TemplateButton {
 				id: acceptButton
 				property bool busy: false
@@ -567,10 +587,6 @@ Kirigami.Page {
 						closePage()
 					}
 				}
-			}
-			TemplateLabel {
-				text: ""  // Spacer between 2 button groups
-				Layout.fillWidth: true
 			}
 			TemplateButton {
 				id: select
