@@ -184,7 +184,7 @@ void DiveListView::calculateInitialColumnWidth(int col)
 	case DiveTripModelBase::PHOTOS:
 		sw = 5*em;
 		break;
-	case DiveTripModelBase::CYLINDER:
+	case DiveTripModelBase::CYLINDERS:
 		sw = 12*em;
 		break;
 	case DiveTripModelBase::BUDDIES:
