@@ -109,7 +109,8 @@ Kirigami.Page {
 	Flickable {
 		id: tripEditFlickable
 		anchors.fill: parent
-		bottomMargin: Kirigami.Units.gridUnit * 4
+		// AI-generated: the keyboard covers the end of the page, see DiveDetails.qml
+		bottomMargin: Kirigami.Units.gridUnit * 4 + rootItem.keyboardOverlap()
 		GridLayout {
 			columns: 2
 			width: tripEditFlickable.width
@@ -174,7 +175,7 @@ Kirigami.Page {
 					// On Android 16+ the window no longer shrinks when the keyboard appears
 					// (edge-to-edge opt-in killed adjustResize), so use the keyboard height
 					// directly to determine how much of the flickable is actually visible.
-					var keyboardH = Qt.inputMethod.visible ? Qt.inputMethod.keyboardRectangle.height : 0
+					var keyboardH = rootItem.keyboardOverlap()
 					var visibleHeight = flickable.height - keyboardH
 					if (taY > flickable.contentY + visibleHeight - 4 * Kirigami.Units.gridUnit)
 						flickable.contentY = Math.max(0, 4 * Kirigami.Units.gridUnit + taY - visibleHeight)
