@@ -26,6 +26,7 @@
 #include "core/qthelper.h"
 #include "core/range.h"
 #include "core/trip.h"
+#include "core/subsurfacestartup.h"
 #include "desktop-widgets/divelistview.h"
 #include "core/metrics.h"
 #include "desktop-widgets/simplewidgets.h"
@@ -1088,5 +1089,6 @@ void DiveListView::selectDiveByNo(int diveNo)
 	}
 
 	fprintf(stderr, "%s\n", qPrintable(message));
-	QMessageBox::warning(this, tr("Dive selection"), message);
+	if (!quit)
+		QMessageBox::warning(this, tr("Dive selection"), message);
 }
