@@ -20,10 +20,13 @@
 #include <QThread>
 #include "commands/command.h"
 #include "commands/command_base.h"
+#include "core/divelog.h"
 #include "core/errorhelper.h"
+#include "core/pref.h"
 #include "core/qthelper.h"
 #include "core/range.h"
 #include "core/trip.h"
+#include "core/subsurfacestartup.h"
 #include "desktop-widgets/divelistview.h"
 #include "core/metrics.h"
 #include "desktop-widgets/simplewidgets.h"
@@ -1020,4 +1023,72 @@ void DiveListView::updateLastImageTimeOffset(timestamp_t offset)
 void DiveListView::mouseDoubleClickEvent(QMouseEvent*)
 {
 	return;
+}
+
+void DiveListView::selectDiveByNo(int diveNo)
+{
+	MultiFilterSortModel *m = MultiFilterSortModel::instance();
+	for (int row = 0; row < m->rowCount(); ++row) {
+		QModelIndex parentIdx = m->index(row, 0);
+        dive *d = parentIdx.data(DiveTripModelBase::DIVE_ROLE).value<dive *>();
+		if (d && d->number == diveNo) {
+			selectionModel()->clearSelection();
+			QItemSelection selection;
+			selection.select(parentIdx, parentIdx);
+			selectionModel()->select(selection, QItemSelectionModel::Select | QItemSelectionModel::Rows);
+			selectionModel()->setCurrentIndex(parentIdx, QItemSelectionModel::Current);
+			scrollTo(parentIdx);
+			return;
+		}
+		for (int child = 0; child < m->rowCount(parentIdx); ++child) {
+			QModelIndex idx = m->index(child, 0, parentIdx);
+			dive *cd = idx.data(DiveTripModelBase::DIVE_ROLE).value<dive *>();
+			if (cd && cd->number == diveNo) {
+				expand(parentIdx);
+				selectionModel()->clearSelection();
+				QItemSelection selection;
+				selection.select(idx, idx);
+				selectionModel()->select(selection, QItemSelectionModel::Select | QItemSelectionModel::Rows);
+				selectionModel()->setCurrentIndex( idx, QItemSelectionModel::Current);
+				scrollTo(idx);
+				return;
+			}
+		}
+	}
+
+	bool found = false;
+	bool invalidHidden = false;
+	bool filterHidden = false;
+
+	DiveFilter *filter = DiveFilter::instance();
+
+	for (auto &d : divelog.dives) {
+		if (!d || d->number != diveNo)
+			continue;
+
+		found = true;
+
+		if (d->invalid && !prefs.display_invalid_dives)
+			invalidHidden = true;
+
+		if (!filter->matchesActiveFilter(d.get()))
+			filterHidden = true;
+	}
+
+	QString message;
+
+	if (!found) {
+		message = tr("Requested dive number %1 does not exist.").arg(diveNo);
+	} else if (invalidHidden && filterHidden) {
+		message = tr("Requested dive number %1 is hidden. Matching dives may be invalid or hidden by a filter.").arg(diveNo);
+	} else if (invalidHidden) {
+		message = tr("Requested dive number %1 is invalid and hidden.\n"
+			     "Enable 'Display invalid dives' to select it.").arg(diveNo);
+	} else {
+		message = tr("Requested dive number %1 is hidden by the current filter.").arg(diveNo);
+	}
+
+	fprintf(stderr, "%s\n", qPrintable(message));
+	if (!quit)
+		QMessageBox::warning(this, tr("Dive selection"), message);
 }

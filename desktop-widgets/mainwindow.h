@@ -248,6 +248,7 @@ private:
 	QMenu *connections;
 	QAction *share_on_fb;
 	void divesChanged(const QVector<dive *> &dives, DiveField field);
+	void applyStartupDiveSelection();
 
 };
 
