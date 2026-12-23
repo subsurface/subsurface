@@ -15,6 +15,7 @@
 #include <QtConcurrent>
 #include <QFuture>
 #include <QUndoStack>
+#include <algorithm>
 #include <limits>
 
 #include <QBluetoothLocalDevice>
@@ -1235,6 +1236,12 @@ static weight_t parseWeight(const QString &text)
 	}
 }
 
+// AI-generated
+int QMLManager::pressureToMbar(const QString &text)
+{
+	return parsePressureToMbar(text);
+}
+
 // update the dive and return the notes field, stripped of the HTML junk
 void QMLManager::commitChanges(QString diveId, QString number, QString date, QString location, QString gps, QString duration, QString depth,
 			       QString airtemp, QString watertemp, QString suit, QString buddy, QString diveGuide, QString tags, QString weight, QString notes,
@@ -1317,49 +1324,37 @@ void QMLManager::commitChanges(QString diveId, QString number, QString date, QSt
 		gasmix = QStringList();
 	if (usedCylinder == QStringList(QString()))
 		usedCylinder = QStringList();
-	// Determine whether any cylinder in the dive is currently "used".
-	// A dive with no used cylinders (e.g. downloaded without pressure
-	// integration, or a zero-cylinder manual-import dive) must not have its
-	// incoming data filtered by is_cylinder_used, so we write positionally.
-	// A dive that has at least one used cylinder (normal multi-cylinder case)
-	// uses the used-cylinder filter so that gaps (unused cylinders in the
-	// middle of the array) are skipped and the QML compressed list index
-	// maps to the correct physical cylinder.
-	bool anyUsed = false;
-	for (size_t idx = 0; idx < d->cylinders.size(); idx++) {
-		if (d->is_cylinder_used(idx)) {
-			anyUsed = true;
-			break;
-		}
-	}
-	if (formatStartPressure(d) != startpressure || formatEndPressure(d) != endpressure) {
+	// AI-generated
+	// Determine the mapping before changing anything: editing the pressures
+	// can change which cylinders count as used.
+	const std::vector<int> cylinderMap = get_cylinder_map_for_edit(d,
+		static_cast<int>(std::max({ startpressure.length(), endpressure.length(), gasmix.length(), usedCylinder.length() })));
+	const QStringList oldStart = formatStartPressure(d), oldEnd = formatEndPressure(d);
+	if (oldStart != startpressure || oldEnd != endpressure) {
 		diveChanged = true;
-		for (int i = 0, j = 0; j < startpressure.length() && j < endpressure.length(); i++) {
-			if (anyUsed && !d->is_cylinder_used(i)) {
-				if (anyUsed && (size_t)i >= d->cylinders.size())
-					break;
+		for (size_t j = 0; j < cylinderMap.size(); j++) {
+			// value() returns an empty string if the list was normalized above
+			const QString start = startpressure.value(j), end = endpressure.value(j);
+			// Don't replace unchanged pressures by the rounded ones shown in the editor.
+			// Unused cylinders are shown without their pressures, so this doesn't erase them.
+			if (start == oldStart.value(j) && end == oldEnd.value(j))
 				continue;
-			}
-			cylinder_t *cyl = d->get_or_create_cylinder(i);
-			cyl->start.mbar = parsePressureToMbar(startpressure[j]);
-			cyl->end.mbar = parsePressureToMbar(endpressure[j]);
+			cylinder_t *cyl = d->get_or_create_cylinder(cylinderMap[j]);
+			cyl->start.mbar = parsePressureToMbar(start);
+			cyl->end.mbar = parsePressureToMbar(end);
 			if (cyl->end.mbar > cyl->start.mbar)
 				cyl->end.mbar = cyl->start.mbar;
-			j++;
 		}
 	}
 	// gasmix for first cylinder
 	if (formatFirstGas(d) != gasmix) {
-		for (int i = 0, j = 0; j < gasmix.length(); i++) {
-			if (anyUsed && !d->is_cylinder_used(i)) {
-				if (anyUsed && (size_t)i >= d->cylinders.size())
-					break;
+		for (int j = 0; j < gasmix.length(); j++) {
+			if (gasmix[j].isEmpty())
 				continue;
-			}
-			if (gasmix[j].isEmpty()) {
-				j++;
+			// don't parse unchanged gases, parseGasMixO2() doesn't understand all names, e.g. "(18/45)" or "Oxygen"
+			if (static_cast<size_t>(cylinderMap[j]) < d->cylinders.size() &&
+			    gasmix[j] == get_gas_string(d->cylinders[cylinderMap[j]].gasmix))
 				continue;
-			}
 			int o2 = parseGasMixO2(gasmix[j]);
 			int he = parseGasMixHE(gasmix[j]);
 			// the QML code SHOULD only accept valid gas mixes, but just to make sure
@@ -1367,25 +1362,22 @@ void QMLManager::commitChanges(QString diveId, QString number, QString date, QSt
 				he >= 0 && he <= 1000 &&
 				o2 + he <= 1000) {
 				diveChanged = true;
-				d->get_or_create_cylinder(i)->gasmix.o2.permille = o2;
-				d->get_cylinder(i)->gasmix.he.permille = he;
+				cylinder_t *cyl = d->get_or_create_cylinder(cylinderMap[j]);
+				cyl->gasmix.o2.permille = o2;
+				cyl->gasmix.he.permille = he;
 			}
-			j++;
 		}
 	}
 	// info for first cylinder
 	if (formatGetCylinder(d) != usedCylinder) {
 		diveChanged = true;
-		for (int i = 0, k = 0; k < usedCylinder.length(); i++) {
-			if (anyUsed && !d->is_cylinder_used(i)) {
-				if (anyUsed && (size_t)i >= d->cylinders.size())
-					break;
+		for (int k = 0; k < usedCylinder.length(); k++) {
+			if (usedCylinder[k].isEmpty())
 				continue;
-			}
-			if (usedCylinder[k].isEmpty()) {
-				k++;
+			// don't replace the size of unchanged cylinders by the default for their name
+			cylinder_t *cyl = d->get_or_create_cylinder(cylinderMap[k]);
+			if (cyl->type.description == usedCylinder[k].toStdString())
 				continue;
-			}
 			int size = 0, wp = 0;
 			for (const tank_info &ti: tank_info_table) {
 				if (ti.name == usedCylinder[k].toStdString()) {
@@ -1399,10 +1391,9 @@ void QMLManager::commitChanges(QString diveId, QString number, QString date, QSt
 					break;
 				}
 			}
-			d->get_or_create_cylinder(i)->type.description = usedCylinder[k].toStdString();
-			d->get_cylinder(i)->type.size.mliter = size;
-			d->get_cylinder(i)->type.workingpressure.mbar = wp;
-			k++;
+			cyl->type.description = usedCylinder[k].toStdString();
+			cyl->type.size.mliter = size;
+			cyl->type.workingpressure.mbar = wp;
 		}
 	}
 	if (d->suit != suit.toStdString()) {

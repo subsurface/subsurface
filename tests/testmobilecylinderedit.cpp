@@ -252,4 +252,30 @@ void TestMobileCylinderEdit::test_multi_cylinder_gap_mapping()
 	QCOMPARE(d.cylinders[2].gasmix.o2.permille, 320);
 }
 
+// ---------------------------------------------------------------------------
+// TC6: rows added in the editor map to new cylinders
+// ---------------------------------------------------------------------------
+void TestMobileCylinderEdit::test_added_cylinder_mapping()
+{
+	using map = std::vector<int>;
+
+	struct dive d;
+	QCOMPARE(get_cylinder_map_for_edit(&d, 0), map({ 0 }));
+	QCOMPARE(get_cylinder_map_for_edit(&d, 2), map({ 0, 1 }));
+
+	cylinder_t *cyl = d.get_or_create_cylinder(0);
+	cyl->start = 200_bar;
+	cyl->end = 50_bar;
+	QCOMPARE(get_cylinder_map_for_edit(&d, 1), map({ 0 }));
+	QCOMPARE(get_cylinder_map_for_edit(&d, 2), map({ 0, 1 }));
+
+	// Cylinder 1 is unused and therefore hidden, cylinder 2 is used.
+	cyl = d.get_or_create_cylinder(2);
+	cyl->start = 200_bar;
+	cyl->end = 50_bar;
+	QVERIFY(!d.is_cylinder_used(1));
+	QCOMPARE(get_cylinder_map_for_edit(&d, 2), map({ 0, 2 }));
+	QCOMPARE(get_cylinder_map_for_edit(&d, 4), map({ 0, 2, 3, 4 }));
+}
+
 QTEST_GUILESS_MAIN(TestMobileCylinderEdit)
