@@ -20,7 +20,6 @@ Lake
   <temperature air='12.2 C' water='4.3 C' />
   <extradata key='Generator' value='Subsurface Divelog' />
   <extradata key='Generator Version' value='3' />
-  <extradata key='Unit dive number' value='1' />
   <event time='0:02 min' type='25' value='2949136' name='gaschange' cylinder='0' o2='16.0%' he='45.0%' />
   <sample time='0:02 min' depth='2.34 m' />
   <sample time='0:04 min' depth='2.92 m' />

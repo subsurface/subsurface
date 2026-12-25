@@ -5,9 +5,12 @@
   <xsl:strip-space elements="*"/>
   <xsl:output method="xml" indent="yes"/>
 
-  <xsl:variable name="is_apd_inspiration">
-    <xsl:value-of select="boolean(/uddf/diver/owner/equipment/divecomputer/@id = 'INSPIRATION')"/>
-  </xsl:variable>
+  <!-- AP DiveSight exports of the APD Inspiration (and Evolution+) with its two
+       controllers. Detect them by the generator: the divecomputer id is not
+       reliable, e.g. one export of an Inspiration has the id "V2 5X & Hg".
+       This has to be a boolean: a variable with content is a result tree
+       fragment, which is always true when used as a test. -->
+  <xsl:variable name="is_ap_divesight" select="/uddf/generator/name = 'AP DiveSight'"/>
 
   <xsl:template match="/">
     <divelog program="subsurface-import" version="2">
@@ -90,8 +93,8 @@
     </xsl:variable>
     <xsl:variable name="max_num_o2sensors">
       <xsl:choose>
-        <!-- On the APD Inspiration, sensor slots 4 to 6 contain the second controller's readings for the first 3 cells.-->
-        <xsl:when test="$is_apd_inspiration">
+        <!-- On the APD Inspiration and Evolution+, sensor slots 4 to 6 contain the second controller's readings for the first 3 cells.-->
+        <xsl:when test="$is_ap_divesight">
           <xsl:text>3</xsl:text>
         </xsl:when>
         <xsl:otherwise>
@@ -502,8 +505,8 @@
         <xsl:for-each select="/uddf/diver/owner/equipment/rebreather/battery">
           <xsl:variable name="reference" select="@id"/>
 
-          <!-- On the APD Inspiration, battery slots 3 and 4 contain the second controller's readings for the batteries.-->
-          <xsl:if test="not($is_apd_inspiration and position() &gt; 2)">
+          <!-- On the APD Inspiration and Evolution+, battery slots 3 and 4 contain the second controller's readings for the batteries.-->
+          <xsl:if test="not($is_ap_divesight and position() &gt; 2)">
             <extradata>
               <xsl:attribute name="key">
                 <xsl:value-of select="concat('Battery ', position(), ' at Begin [V]')"/>
@@ -626,8 +629,8 @@
           </extradata>
         </xsl:if>
 
-        <xsl:if test="$is_apd_inspiration and informationbeforedive/divenumber">
-          <!-- APD Inspiration unit dive number - this is a non-user-modifiable counter -->
+        <xsl:if test="$is_ap_divesight and informationbeforedive/divenumber">
+          <!-- AP DiveSight unit dive number - this is a non-user-modifiable counter -->
           <extradata key="Unit dive number">
             <xsl:attribute name="value">
               <xsl:value-of select="informationbeforedive/divenumber"/>

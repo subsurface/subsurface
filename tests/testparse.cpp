@@ -1005,6 +1005,19 @@ void TestParse::importUddfCcrNamespace31()
 		     SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-reference.xml");
 }
 
+// AI-generated (Claude): Only AP DiveSight exports repeat the first controller's
+// sensors and batteries in the second controller's slots. A CCR file from
+// another generator, even one that names its dive computer "INSPIRATION", has
+// to keep all six sensors and four batteries.
+void TestParse::importUddfCcrSixSensors()
+{
+	parse_file(SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-six-sensors.uddf", &divelog);
+
+	QCOMPARE(save_dives("./testuddfccrsixsensors.xml"), 0);
+	FILE_COMPARE("./testuddfccrsixsensors.xml",
+		     SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-six-sensors-reference.xml");
+}
+
 // AI-generated (Claude): Boundary coverage for the namespace shape check in
 // xml_ns_has_prefix()/looks_like_uddf_version_suffix() (core/parse-xml.cpp).
 // test-uddf-non-version-namespace.uddf is test-uddf-ccr-3.2.uddf with its

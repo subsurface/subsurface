@@ -62,6 +62,7 @@ private slots:
 	void importApdInspirationUddf();
 	void importUddfCcrNamespace32();
 	void importUddfCcrNamespace31();
+	void importUddfCcrSixSensors();
 	void importUddfNonVersionNamespaceIsNotStripped();
 	void importUddfZeroBeforePositive();
 
