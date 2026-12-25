@@ -288,8 +288,11 @@ void TabDiveEquipment::divesEdited(int i)
 
 void TabDiveEquipment::diveComputerEdited(dive &dive, divecomputer &dc)
 {
-	if (parent.currentDive == &dive && parent.currentDive->get_dc(parent.currentDC) == &dc)
+	if (parent.currentDive == &dive && parent.currentDive->get_dc(parent.currentDC) == &dc) {
 		dive.fixup_dive_dc(dc);
+		// The fixup can change the cylinder pressures, and with them whether an unused cylinder is shown.
+		cylindersModel->updateVisibleCylinders();
+	}
 }
 
 void TabDiveEquipment::cylinderRemoved(struct dive *dive, int)

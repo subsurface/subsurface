@@ -14,6 +14,7 @@ private slots:
 	void testGasChangeShowsCylinder();
 	void testEditUsesCylinderIndex();
 	void testRowsFollowCylinderChanges();
+	void testVisibilityFollowsSensorPressures();
 };
 
 #endif

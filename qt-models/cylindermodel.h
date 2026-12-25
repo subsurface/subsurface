@@ -57,6 +57,7 @@ public:
 	void emitDataChanged();
 	bool isPlanner() const { return inPlanner; }
 	int cylinderIndex(int row) const; // Index of the cylinder in the dive shown in the given row, -1 if none
+	void updateVisibleCylinders(); // Show or hide rows after the cylinders' pressure data changed
 
 signals:
 	void divesEdited(int num);

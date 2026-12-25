@@ -679,6 +679,23 @@ void CylindersModel::diveComputerEdited(dive &dive, divecomputer &dc)
 }
 
 // AI-generated (Claude)
+// Changing a tank sensor mapping clears the sample pressures of the cylinder
+// (EditSensors), and the pressure fixup that follows fills them in again from the
+// samples. Both can change whether an unused cylinder is displayed. The rows can
+// therefore only be reconciled once that fixup has run, which is why this is
+// invoked by the owner of the fixup (TabDiveEquipment) and not from
+// diveComputerEdited(), where the pressures may be in an intermediate state.
+void CylindersModel::updateVisibleCylinders()
+{
+	if (!d)
+		return;
+
+	updateRows(0, 0);
+	if (rowCount() > 0)
+		emitDataChanged();
+}
+
+// AI-generated (Claude)
 // The dive's cylinders changed: A cylinder was inserted at position pos (shift = 1),
 // removed from position pos (shift = -1), or only edited (shift = 0). Bring the
 // rows up to date, informing the views about the removed and inserted rows.

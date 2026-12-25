@@ -230,6 +230,47 @@ void TestCylindersModelSensorRefresh::testRowsFollowCylinderChanges()
 	QCOMPARE(removed.takeFirst().at(1).toInt(), 1);
 }
 
+// AI-generated (Claude)
+// Changing a tank sensor mapping clears the sample pressures of a cylinder, and the
+// fixup afterwards restores them from the samples. Rows are reconciled by
+// updateVisibleCylinders() once the fixup has run.
+void TestCylindersModelSensorRefresh::testVisibilityFollowsSensorPressures()
+{
+	dive d;
+	setupDiveWithUnusedMiddleCylinders(d);
+	// Cylinder 2 is only used because of its sample pressures
+	d.get_cylinder(2)->sample_start = 200_bar;
+	d.get_cylinder(2)->sample_end = 100_bar;
+
+	CylindersModel model(false);
+	model.updateDive(&d, 0);
+	QCOMPARE(modelCylinders(model), (std::vector<int> { 0, 2, 4 }));
+
+	QSignalSpy inserted(&model, &CylindersModel::rowsInserted);
+	QSignalSpy removed(&model, &CylindersModel::rowsRemoved);
+
+	// What EditSensors does to the cylinder. The pressures are in an
+	// intermediate state until the fixup has run, so the rows are not touched.
+	d.get_cylinder(2)->sample_start = 0_bar;
+	d.get_cylinder(2)->sample_end = 0_bar;
+	emit diveListNotifier.diveComputerEdited(d, d.dcs[0]);
+	QCOMPARE(modelCylinders(model), (std::vector<int> { 0, 2, 4 }));
+
+	// The fixup found no pressures for the new sensor: the cylinder is hidden
+	model.updateVisibleCylinders();
+	QCOMPARE(modelCylinders(model), (std::vector<int> { 0, 4 }));
+	QCOMPARE(removed.count(), 1);
+	QCOMPARE(removed.takeFirst().at(1).toInt(), 1);
+
+	// The fixup filled in pressures from the samples again: the cylinder is shown
+	d.get_cylinder(2)->sample_start = 150_bar;
+	d.get_cylinder(2)->sample_end = 50_bar;
+	model.updateVisibleCylinders();
+	QCOMPARE(modelCylinders(model), (std::vector<int> { 0, 2, 4 }));
+	QCOMPARE(inserted.count(), 1);
+	QCOMPARE(inserted.takeFirst().at(1).toInt(), 1);
+}
+
 // Stubs for symbols referenced (but never actually exercised) by other
 // desktop qt-models source files that end up linked into this test binary
 // alongside CylindersModel, because they all share subsurface_models_desktop.
