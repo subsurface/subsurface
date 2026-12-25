@@ -301,9 +301,15 @@ void TabDiveEquipment::diveComputerEdited(dive &dive, divecomputer &dc)
 
 void TabDiveEquipment::cylinderRemoved(struct dive *dive, int)
 {
-	if (parent.currentDive == dive)
-		for (auto &dc: dive->dcs)
-			dive->fixup_dive_dc(dc);
+	if (parent.currentDive != dive)
+		return;
+
+	for (auto &dc: dive->dcs)
+		dive->fixup_dive_dc(dc);
+
+	// The model has already updated its rows when the fixup runs. The fixup can add mappings
+	// and with them pressures, which can make a cylinder that is not shown used.
+	cylindersModel->updateVisibleCylinders();
 }
 
 void TabDiveEquipment::on_suit_editingFinished()

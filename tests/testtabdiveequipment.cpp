@@ -3,6 +3,7 @@
 #include "testtabdiveequipment.h"
 #include "core/dive.h"
 #include "core/divecomputer.h"
+#include "core/equipment.h"
 #include "core/pref.h"
 #include "core/sample.h"
 #include "core/subsurface-qt/divelistnotifier.h"
@@ -28,7 +29,7 @@ static const int PRESSURE_SENSOR_ID = 7;
 // Build a dive with five cylinders and a dive computer with pressure samples of
 // one sensor. Cylinders 0 and 4 are used because of their pressures. The other
 // ones are unused, apart from cylinder 2 once pressures are mapped to it.
-static void setupDive(dive &d)
+static void setupDive(dive &d, int sensorId = PRESSURE_SENSOR_ID)
 {
 	for (int i = 0; i < 5; ++i)
 		d.get_or_create_cylinder(i)->type.description = "cyl" + std::to_string(i);
@@ -41,7 +42,7 @@ static void setupDive(dive &d)
 		sample s;
 		s.time.seconds = 60 * (i + 1);
 		s.depth = 10_m;
-		add_sample_pressure(&s, PRESSURE_SENSOR_ID, i == 0 ? 200000 : 100000);
+		add_sample_pressure(&s, sensorId, i == 0 ? 200000 : 100000);
 		d.dcs[0].samples.push_back(s);
 	}
 }
@@ -156,6 +157,40 @@ void TestTabDiveEquipment::testSensorEditOfOtherComputerReconcilesRows()
 	emit diveListNotifier.diveComputerEdited(d, d.dcs[1]);
 
 	QCOMPARE(modelCylinders(*model), (std::vector<int> { 0, 4 }));
+}
+
+// Removing a cylinder renumbers the sensor mappings. If that removes the last one, the
+// pressure fixup that follows adds an implied mapping (sensor n to cylinder n), which can
+// give pressures to a cylinder that was hidden until then.
+void TestTabDiveEquipment::testCylinderRemovalFixupShowsCylinder()
+{
+	// The pressures are those of sensor 3, which only maps implicitly to cylinder 3
+	const int sensorId = 3;
+	dive d;
+	setupDive(d, sensorId);
+	d.get_or_create_cylinder(5)->type.description = "cyl5";
+	d.dcs[0].tank_sensor_mappings = { tank_sensor_mapping { sensorId, 5 } };
+
+	MainTab mainTab;
+	mainTab.currentDive = &d;
+	mainTab.currentDC = 0;
+	auto *tab = mainTab.findChild<TabDiveEquipment *>();
+	QVERIFY(tab);
+	d.fixup_dive_dc(d.dcs[0]);
+	tab->updateData({ &d }, &d, 0);
+	CylindersModel *model = cylindersModelOf(*tab);
+	QVERIFY(model);
+	QCOMPARE(modelCylinders(*model), (std::vector<int> { 0, 4, 5 }));
+
+	// What RemoveCylinder does for cylinder 5
+	std::vector<int> mapping = get_cylinder_map_for_remove(d.cylinders.size(), 5);
+	remove_cylinder(&d, 5);
+	cylinder_renumber(d, &mapping[0]);
+	emit diveListNotifier.cylinderRemoved(&d, 5);
+
+	// The implied mapping gave the pressures to cylinder 3
+	QVERIFY(d.get_cylinder(3)->sample_start.mbar != 0);
+	QCOMPARE(modelCylinders(*model), (std::vector<int> { 0, 3, 4 }));
 }
 
 int main(int argc, char *argv[])
