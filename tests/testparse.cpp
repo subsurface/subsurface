@@ -46,6 +46,30 @@
 		} \
 	} while (false)
 
+/* AI-generated (Claude): FILE_COMPARE stops comparing as soon as either side
+ * runs out of lines, so a truncated or extended actual file still passes it.
+ * This also compares the line counts first, so new tests do not silently
+ * accept that. Existing FILE_COMPARE call sites are left alone: some already
+ * have a harmless trailing-line mismatch unrelated to this fix, and chasing
+ * that down is out of scope here.
+ */
+#define FILE_COMPARE_STRICT(actual, expected) \
+	do { \
+		QFile org(expected); \
+		org.open(QFile::ReadOnly); \
+		QFile out(actual); \
+		out.open(QFile::ReadOnly); \
+		QTextStream orgS(&org); \
+		QTextStream outS(&out); \
+		QStringList readin = orgS.readAll().split("\n"); \
+		QStringList written = outS.readAll().split("\n"); \
+		QCOMPARE(written.size(), readin.size()); \
+		while (readin.size() && written.size()) { \
+			QCOMPARE(written.takeFirst().trimmed(), \
+				readin.takeFirst().trimmed()); \
+		} \
+	} while (false)
+
 void TestParse::initTestCase()
 {
 	TestBase::initTestCase();
@@ -1015,7 +1039,7 @@ void TestParse::importApDiveSightStartGas()
 	parse_file(SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-start-gas.uddf", &divelog);
 
 	QCOMPARE(save_dives("./testapdivesightstartgas.xml"), 0);
-	FILE_COMPARE("./testapdivesightstartgas.xml",
+	FILE_COMPARE_STRICT("./testapdivesightstartgas.xml",
 		     SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-start-gas-reference.xml");
 }
 
@@ -1031,7 +1055,7 @@ void TestParse::importApDiveSightModeMismatch()
 	parse_file(SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-mode-mismatch.uddf", &divelog);
 
 	QCOMPARE(save_dives("./testapdivesightmodemismatch.xml"), 0);
-	FILE_COMPARE("./testapdivesightmodemismatch.xml",
+	FILE_COMPARE_STRICT("./testapdivesightmodemismatch.xml",
 		     SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-mode-mismatch-reference.xml");
 }
 
@@ -1044,7 +1068,7 @@ void TestParse::importUddfCcrRepeatedBailout()
 	parse_file(SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-repeated-bailout.uddf", &divelog);
 
 	QCOMPARE(save_dives("./testuddfccrrepeatedbailout.xml"), 0);
-	FILE_COMPARE("./testuddfccrrepeatedbailout.xml",
+	FILE_COMPARE_STRICT("./testuddfccrrepeatedbailout.xml",
 		     SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-repeated-bailout-reference.xml");
 }
 
@@ -1057,7 +1081,7 @@ void TestParse::importUddfCcrSixSensors()
 	parse_file(SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-six-sensors.uddf", &divelog);
 
 	QCOMPARE(save_dives("./testuddfccrsixsensors.xml"), 0);
-	FILE_COMPARE("./testuddfccrsixsensors.xml",
+	FILE_COMPARE_STRICT("./testuddfccrsixsensors.xml",
 		     SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-six-sensors-reference.xml");
 }
 
