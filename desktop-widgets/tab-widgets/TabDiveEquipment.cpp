@@ -259,7 +259,7 @@ void TabDiveEquipment::editCylinderWidget(const QModelIndex &index)
 		return;
 
 	if (index.column() == CylindersModel::REMOVE) {
-		divesEdited(Command::removeCylinder(index.row(), false));
+		divesEdited(Command::removeCylinder(cylindersModel->cylinderIndex(index.row()), false));
 	} else if (index.column() != CylindersModel::NUMBER) {
 		ui.cylinders->edit(index);
 	}

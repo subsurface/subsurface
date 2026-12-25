@@ -3,6 +3,7 @@
 #define CYLINDERMODEL_H
 
 #include <QSortFilterProxyModel>
+#include <vector>
 
 #include "cleanertablemodel.h"
 #include "core/equipment.h"
@@ -55,6 +56,7 @@ public:
 	bool updateBestMixes();
 	void emitDataChanged();
 	bool isPlanner() const { return inPlanner; }
+	int cylinderIndex(int row) const; // Index of the cylinder in the dive shown in the given row, -1 if none
 
 signals:
 	void divesEdited(int num);
@@ -72,7 +74,7 @@ private:
 	dive *d;
 	int dcNr;
 	bool inPlanner;
-	int numRows; // Does not include unused cylinders at the end
+	std::vector<int> rows; // Indices of the displayed cylinders. Does not include hidden unused cylinders.
 	// Used if we temporarily change a line because the user is selecting a weight type
 	int tempRow;
 	cylinder_t tempCyl;
@@ -82,8 +84,8 @@ private:
 	void clearTempCyl();
 	void commitTempCyl(int row);
 	bool cylinderUsed(int i) const;
-	int calcNumRows() const;
-	void updateNumRows();
+	std::vector<int> calcRows() const;
+	void updateRows(int pos, int shift);
 };
 
 #endif

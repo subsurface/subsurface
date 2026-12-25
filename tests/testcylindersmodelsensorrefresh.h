@@ -7,8 +7,13 @@
 class TestCylindersModelSensorRefresh : public TestBase {
 	Q_OBJECT
 private slots:
+	void init();
 	void testDiveComputerEditedRefreshesOwnDive();
 	void testDiveComputerEditedIgnoresOtherDive();
+	void testUnusedMiddleCylindersHidden();
+	void testGasChangeShowsCylinder();
+	void testEditUsesCylinderIndex();
+	void testRowsFollowCylinderChanges();
 };
 
 #endif
