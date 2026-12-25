@@ -1005,6 +1005,20 @@ void TestParse::importUddfCcrNamespace31()
 		     SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-reference.xml");
 }
 
+// AI-generated (Claude): An AP DiveSight CCR dive declares its dive mode in the
+// first waypoint but selects the first diluent a few seconds later. The
+// declaration must not add a gas change to a gas that was never selected
+// (it used to pick air, which is not even the first diluent here); the dive
+// starts on the first diluent cylinder until the explicit switch.
+void TestParse::importApDiveSightStartGas()
+{
+	parse_file(SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-start-gas.uddf", &divelog);
+
+	QCOMPARE(save_dives("./testapdivesightstartgas.xml"), 0);
+	FILE_COMPARE("./testapdivesightstartgas.xml",
+		     SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-start-gas-reference.xml");
+}
+
 // AI-generated (Claude): Each switch to an open circuit bailout gas of a CCR
 // dive used to add another cylinder for the same gas, so repeated bailout
 // drills left several identical, unused bailout cylinders behind. There is
