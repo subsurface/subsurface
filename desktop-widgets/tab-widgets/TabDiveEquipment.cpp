@@ -291,9 +291,10 @@ void TabDiveEquipment::diveComputerEdited(dive &dive, divecomputer &)
 	if (parent.currentDive != &dive)
 		return;
 
-	// The cylinder pressures are shared by all dive computers of the dive. Editing the sensors
-	// of any of them clears the pressures of the cylinder for the whole dive, so they are
-	// restored from the samples of all computers, not only of the displayed one. Then the
+	// The cylinder pressures are shared by all dive computers of the dive. EditSensors has
+	// re-derived those of the affected cylinders already. The fixup is kept for all computers,
+	// not only the displayed one, for the rest of the sanitising it does of their sensor
+	// mappings, and to restore pressures that were cleared by other means. Then the
 	// pressures decide whether an unused cylinder is shown.
 	for (auto &computer: dive.dcs)
 		dive.fixup_dive_dc(computer);

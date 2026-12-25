@@ -221,6 +221,16 @@ if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 		set_tests_properties(TestPasteDives PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 	endif()
 	set(TEST_PASTE_DIVES TestPasteDives)
+
+	add_executable(TestEditSensors testeditsensors.cpp testeditsensors.h)
+	target_link_libraries(TestEditSensors subsurface_commands subsurface_models_desktop
+		subsurface_backend_shared subsurface_corelib
+		${QT_TEST_LIBRARIES} ${SUBSURFACE_LINK_LIBRARIES})
+	add_test(NAME TestEditSensors COMMAND $<TARGET_FILE:TestEditSensors>)
+	if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+		set_tests_properties(TestEditSensors PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+	endif()
+	set(TEST_EDIT_SENSORS TestEditSensors)
 endif()
 TEST(TestMerge testmerge.cpp)
 if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
@@ -361,6 +371,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestRenumber
 	${TEST_PICTURE}
 	${TEST_PASTE_DIVES}
+	${TEST_EDIT_SENSORS}
 	TestMerge
 	${TEST_UPDATE_CHECK}
 	TestTagList
