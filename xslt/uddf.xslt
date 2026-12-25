@@ -12,6 +12,14 @@
        fragment, which is always true when used as a test. -->
   <xsl:variable name="is_ap_divesight" select="/uddf/generator/name = 'AP DiveSight'"/>
 
+  <!-- For CCR dives, groups the open circuit bailout gas switches (see below) by dive and gas
+       reference, so the first one per dive and gas can be found with a key() lookup instead of
+       a preceding-sibling scan and node-set union for every candidate waypoint. The match pattern
+       mirrors the selection of $bailout_switches below and must be kept in sync with it. -->
+  <xsl:key name="bailout_switch_by_dive_and_gas"
+           match="samples/waypoint[switchmix][(preceding-sibling::waypoint[divemode]|self::waypoint[divemode])[last()]/divemode/@type != 'closedcircuit' or (self::waypoint[divemode]|following-sibling::waypoint[divemode])[1]/divemode/@type != 'closedcircuit']"
+           use="concat(generate-id(ancestor::dive), '|', switchmix/@ref)"/>
+
   <xsl:template match="/">
     <divelog program="subsurface-import" version="2">
       <settings>
@@ -401,10 +409,13 @@
       </xsl:for-each>
 
       <!-- For CCR dives, find switches to open circuit and gas switches during open circuit segments, and add bailout cylinders for them.
-           Add one cylinder per gas, however often the diver switches to it. -->
+           Add one cylinder per gas, however often the diver switches to it. The candidate waypoint
+           is kept only if it is the first (in document order) one for its gas reference in this
+           dive, found with the bailout_switch_by_dive_and_gas key. A preceding-sibling scan with a
+           node-set union for every candidate, as before, is quadratic or worse in their number. -->
       <xsl:if test="$divemode = 'closedcircuit'">
-        <xsl:variable name="bailout_switches" select="samples/waypoint[switchmix][(preceding-sibling::waypoint[divemode]|self::waypoint[divemode])[last()]/divemode/@type != 'closedcircuit' or (self::waypoint[divemode]|following-sibling::waypoint[divemode])[1]/divemode/@type != 'closedcircuit']"/>
-        <xsl:for-each select="$bailout_switches[not(switchmix/@ref = preceding-sibling::waypoint[count(. | $bailout_switches) = count($bailout_switches)]/switchmix/@ref)]">
+        <xsl:variable name="dive_id" select="generate-id(.)"/>
+        <xsl:for-each select="samples/waypoint[switchmix][(preceding-sibling::waypoint[divemode]|self::waypoint[divemode])[last()]/divemode/@type != 'closedcircuit' or (self::waypoint[divemode]|following-sibling::waypoint[divemode])[1]/divemode/@type != 'closedcircuit'][generate-id() = generate-id(key('bailout_switch_by_dive_and_gas', concat($dive_id, '|', switchmix/@ref))[1])]">
           <xsl:variable name="reference" select="switchmix/@ref"/>
           <xsl:for-each select="//gasdefinitions/mix[@id=$reference]">
             <cylinder use="OC-gas">
