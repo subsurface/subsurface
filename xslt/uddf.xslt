@@ -400,34 +400,34 @@
         </cylinder>
       </xsl:for-each>
 
-      <!-- For CCR dives, find switches to open circuit and gas switches during open circuit segments, and add bailout cylinders for them -->
+      <!-- For CCR dives, find switches to open circuit and gas switches during open circuit segments, and add bailout cylinders for them.
+           Add one cylinder per gas, however often the diver switches to it. -->
       <xsl:if test="$divemode = 'closedcircuit'">
-        <xsl:for-each select="samples/waypoint[switchmix]">
-          <xsl:if test="(preceding-sibling::waypoint[divemode]|self::waypoint[divemode])[last()]/divemode/@type != 'closedcircuit' or (self::waypoint[divemode]|following-sibling::waypoint[divemode])[1]/divemode/@type != 'closedcircuit'">
-            <xsl:variable name="reference" select="switchmix/@ref"/>
-            <xsl:for-each select="//gasdefinitions/mix[@id=$reference]">
-              <cylinder use="OC-gas">
-                <xsl:attribute name="description">
-                  <xsl:choose>
-                    <xsl:when test="name">
-                      <xsl:value-of select="concat(name, ' (bailout)')"/>
-                    </xsl:when>
-                    <xsl:otherwise>
-                      <xsl:text>unknown</xsl:text>
-                    </xsl:otherwise>
-                  </xsl:choose>
+        <xsl:variable name="bailout_switches" select="samples/waypoint[switchmix][(preceding-sibling::waypoint[divemode]|self::waypoint[divemode])[last()]/divemode/@type != 'closedcircuit' or (self::waypoint[divemode]|following-sibling::waypoint[divemode])[1]/divemode/@type != 'closedcircuit']"/>
+        <xsl:for-each select="$bailout_switches[not(switchmix/@ref = preceding-sibling::waypoint[count(. | $bailout_switches) = count($bailout_switches)]/switchmix/@ref)]">
+          <xsl:variable name="reference" select="switchmix/@ref"/>
+          <xsl:for-each select="//gasdefinitions/mix[@id=$reference]">
+            <cylinder use="OC-gas">
+              <xsl:attribute name="description">
+                <xsl:choose>
+                  <xsl:when test="name">
+                    <xsl:value-of select="concat(name, ' (bailout)')"/>
+                  </xsl:when>
+                  <xsl:otherwise>
+                    <xsl:text>unknown</xsl:text>
+                  </xsl:otherwise>
+                </xsl:choose>
+              </xsl:attribute>
+              <xsl:attribute name="o2">
+                <xsl:value-of select="concat(o2 * 100, '%')"/>
+              </xsl:attribute>
+              <xsl:if test="he &gt; 0">
+                <xsl:attribute name="he">
+                  <xsl:value-of select="concat(he * 100, '%')"/>
                 </xsl:attribute>
-                <xsl:attribute name="o2">
-                  <xsl:value-of select="concat(o2 * 100, '%')"/>
-                </xsl:attribute>
-                <xsl:if test="he &gt; 0">
-                  <xsl:attribute name="he">
-                    <xsl:value-of select="concat(he * 100, '%')"/>
-                  </xsl:attribute>
-                </xsl:if>
-              </cylinder>
-            </xsl:for-each>
-          </xsl:if>
+              </xsl:if>
+            </cylinder>
+          </xsl:for-each>
         </xsl:for-each>
       </xsl:if>
 

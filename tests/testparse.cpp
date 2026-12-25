@@ -1005,6 +1005,19 @@ void TestParse::importUddfCcrNamespace31()
 		     SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-reference.xml");
 }
 
+// AI-generated (Claude): Each switch to an open circuit bailout gas of a CCR
+// dive used to add another cylinder for the same gas, so repeated bailout
+// drills left several identical, unused bailout cylinders behind. There is
+// one cylinder per bailout gas now, in order of first use.
+void TestParse::importUddfCcrRepeatedBailout()
+{
+	parse_file(SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-repeated-bailout.uddf", &divelog);
+
+	QCOMPARE(save_dives("./testuddfccrrepeatedbailout.xml"), 0);
+	FILE_COMPARE("./testuddfccrrepeatedbailout.xml",
+		     SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-repeated-bailout-reference.xml");
+}
+
 // AI-generated (Claude): Only AP DiveSight exports repeat the first controller's
 // sensors and batteries in the second controller's slots. A CCR file from
 // another generator, even one that names its dive computer "INSPIRATION", has
