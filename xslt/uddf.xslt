@@ -803,12 +803,13 @@
         </xsl:for-each>
 
         <!-- Add gaschange events to a cylinder of the appropriate use type when switching divemode -->
-        <!-- AP DiveSight: leave out the declaration of the starting divemode if no gas has been
-             selected yet. It only repeats the dive's dctype, and the event has no gas to refer to,
-             so it would be matched to an arbitrary cylinder instead of the default initial one. This
-             only ever excludes the very first divemode waypoint: every later one already matches
-             because an earlier waypoint had a divemode. -->
-        <xsl:for-each select="samples/waypoint[divemode][not($is_ap_divesight) or preceding-sibling::waypoint[divemode] or switchmix or preceding-sibling::waypoint[switchmix]]">
+        <!-- AP DiveSight: leave out a divemode declaration while no gas has been selected yet, however
+             many of them precede the first switchmix. Each one only repeats the dive's dctype, and the
+             event has no gas to refer to, so it would be matched to an arbitrary cylinder instead of
+             the default initial one. A preceding divemode waypoint is not enough to allow it through:
+             only an actual gas selection, on this waypoint or an earlier one, means there is a gas to
+             refer to. -->
+        <xsl:for-each select="samples/waypoint[divemode][not($is_ap_divesight) or switchmix or preceding-sibling::waypoint[switchmix]]">
           <xsl:variable name="reference" select="(preceding-sibling::waypoint[switchmix]|self::waypoint[switchmix])[last()]/switchmix/@ref"/>
           <xsl:variable name="type">
             <xsl:choose>

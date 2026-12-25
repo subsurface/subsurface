@@ -1059,6 +1059,20 @@ void TestParse::importApDiveSightModeMismatch()
 		     SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-mode-mismatch-reference.xml");
 }
 
+// AI-generated (Claude): A preceding divemode waypoint is not evidence that a
+// gas has been selected: an AP DiveSight dive can declare its mode twice (e.g.
+// open circuit, then closed circuit) before the first switchmix. The second
+// declaration must be left out just like the first, not let through because
+// an earlier waypoint already had a divemode.
+void TestParse::importApDiveSightDoubleMode()
+{
+	parse_file(SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-double-mode.uddf", &divelog);
+
+	QCOMPARE(save_dives("./testapdivesightdoublemode.xml"), 0);
+	FILE_COMPARE_STRICT("./testapdivesightdoublemode.xml",
+		     SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-double-mode-reference.xml");
+}
+
 // AI-generated (Claude): Each switch to an open circuit bailout gas of a CCR
 // dive used to add another cylinder for the same gas, so repeated bailout
 // drills left several identical, unused bailout cylinders behind. There is

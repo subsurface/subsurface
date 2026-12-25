@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AI-generated (Claude): compact UDDF CCR fixture in the style of AP DiveSight.
+     Two divemode declarations (open circuit, then closed circuit) occur before
+     any gas is selected. A preceding divemode waypoint is not evidence that a
+     gas has been selected, so the second declaration must be left out too, not
+     just the first. -->
+<uddf version="3.3.0">
+    <generator>
+        <name>AP DiveSight</name>
+        <version>1</version>
+    </generator>
+    <diver>
+        <owner>
+            <personal>
+                <lastname>Test Diver</lastname>
+            </personal>
+            <equipment>
+                <divecomputer id="TESTCCR">
+                    <serialnumber>000000</serialnumber>
+                </divecomputer>
+            </equipment>
+        </owner>
+    </diver>
+    <gasdefinitions>
+        <mix id="diluent_01">
+            <name>18/45</name>
+            <o2>0.18</o2>
+            <n2>0.37</n2>
+            <he>0.45</he>
+        </mix>
+    </gasdefinitions>
+    <profiledata>
+        <repetitiongroup id="rg1">
+            <dive id="dive1">
+                <informationbeforedive>
+                    <divenumber>1</divenumber>
+                    <datetime>2024-05-01T09:00:00</datetime>
+                </informationbeforedive>
+                <informationafterdive>
+                    <diveduration>240.0</diveduration>
+                    <greatestdepth>20.0</greatestdepth>
+                </informationafterdive>
+                <samples>
+                    <waypoint>
+                        <depth>0.0</depth>
+                        <divetime>0.0</divetime>
+                        <divemode type="opencircuit"/>
+                    </waypoint>
+                    <waypoint>
+                        <depth>0.0</depth>
+                        <divetime>5.0</divetime>
+                        <divemode type="closedcircuit"/>
+                    </waypoint>
+                    <waypoint>
+                        <depth>1.0</depth>
+                        <divetime>10.0</divetime>
+                        <switchmix ref="diluent_01"/>
+                    </waypoint>
+                    <waypoint>
+                        <depth>20.0</depth>
+                        <divetime>120.0</divetime>
+                    </waypoint>
+                    <waypoint>
+                        <depth>0.0</depth>
+                        <divetime>240.0</divetime>
+                    </waypoint>
+                </samples>
+            </dive>
+        </repetitiongroup>
+    </profiledata>
+</uddf>
