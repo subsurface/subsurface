@@ -128,6 +128,36 @@ void TestTabDiveEquipment::testSensorEditHidesCylinderWithoutPressures()
 	QCOMPARE(modelCylinders(*model), (std::vector<int> { 0, 4 }));
 }
 
+// The cylinder pressures are shared by all dive computers of a dive. Editing the sensors
+// of a computer that is not the displayed one (for example by undoing the edit after
+// switching to another computer) can change them just the same.
+void TestTabDiveEquipment::testSensorEditOfOtherComputerReconcilesRows()
+{
+	dive d;
+	setupDive(d);
+	d.dcs.emplace_back();
+	// Cylinder 2 is shown because of its pressures
+	d.get_cylinder(2)->sample_start = 200_bar;
+	d.get_cylinder(2)->sample_end = 100_bar;
+
+	MainTab mainTab;
+	mainTab.currentDive = &d;
+	mainTab.currentDC = 0;
+	auto *tab = mainTab.findChild<TabDiveEquipment *>();
+	QVERIFY(tab);
+	tab->updateData({ &d }, &d, 0);
+	CylindersModel *model = cylindersModelOf(*tab);
+	QVERIFY(model);
+	QCOMPARE(modelCylinders(*model), (std::vector<int> { 0, 2, 4 }));
+
+	// The edit of the second computer clears the pressures of the cylinder
+	d.get_cylinder(2)->sample_start = 0_bar;
+	d.get_cylinder(2)->sample_end = 0_bar;
+	emit diveListNotifier.diveComputerEdited(d, d.dcs[1]);
+
+	QCOMPARE(modelCylinders(*model), (std::vector<int> { 0, 4 }));
+}
+
 int main(int argc, char *argv[])
 {
 	QApplication app(argc, argv);

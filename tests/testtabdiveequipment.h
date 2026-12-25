@@ -11,6 +11,7 @@ private slots:
 	void init();
 	void testSensorEditShowsCylinderOfRestoredPressures();
 	void testSensorEditHidesCylinderWithoutPressures();
+	void testSensorEditOfOtherComputerReconcilesRows();
 };
 
 #endif
