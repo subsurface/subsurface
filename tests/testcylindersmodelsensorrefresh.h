@@ -15,6 +15,7 @@ private slots:
 	void testEditUsesCylinderIndex();
 	void testRowsFollowCylinderChanges();
 	void testVisibilityFollowsSensorPressures();
+	void testRenumberedRowsAreRepainted();
 };
 
 #endif

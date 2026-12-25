@@ -231,6 +231,54 @@ void TestCylindersModelSensorRefresh::testRowsFollowCylinderChanges()
 }
 
 // AI-generated (Claude)
+// A cylinder that is not shown can be removed or added in front of shown ones. They keep
+// their rows, but get another cylinder number: The views have to be told to repaint them.
+void TestCylindersModelSensorRefresh::testRenumberedRowsAreRepainted()
+{
+	dive d;
+	setupDiveWithUnusedMiddleCylinders(d);
+
+	CylindersModel model(false);
+	model.updateDive(&d, 0);
+	QCOMPARE(modelCylinders(model), (std::vector<int> { 0, 4 }));
+	QCOMPARE(model.data(model.index(1, CylindersModel::NUMBER)).toInt(), 5);
+
+	QSignalSpy inserted(&model, &CylindersModel::rowsInserted);
+	QSignalSpy removed(&model, &CylindersModel::rowsRemoved);
+	QSignalSpy changed(&model, &CylindersModel::dataChanged);
+
+	// A hidden cylinder in front of the shown one is removed
+	remove_cylinder(&d, 2);
+	emit diveListNotifier.cylinderRemoved(&d, 2);
+	QCOMPARE(modelCylinders(model), (std::vector<int> { 0, 3 }));
+	QCOMPARE(inserted.count(), 0);
+	QCOMPARE(removed.count(), 0);
+	QCOMPARE(model.data(model.index(1, CylindersModel::NUMBER)).toInt(), 4);
+	QVERIFY(changed.count() > 0);
+	QModelIndex topLeft = changed.last().at(0).toModelIndex();
+	QModelIndex bottomRight = changed.last().at(1).toModelIndex();
+	QVERIFY(topLeft.row() <= 1 && bottomRight.row() >= 1);
+	QVERIFY(topLeft.column() <= CylindersModel::NUMBER && bottomRight.column() >= CylindersModel::NUMBER);
+
+	// A hidden cylinder is added in front of the shown one
+	changed.clear();
+	d.cylinders.add(1, cylinder_t());
+	emit diveListNotifier.cylinderAdded(&d, 1);
+	QCOMPARE(modelCylinders(model), (std::vector<int> { 0, 4 }));
+	QCOMPARE(inserted.count(), 0);
+	QCOMPARE(removed.count(), 0);
+	QCOMPARE(model.data(model.index(1, CylindersModel::NUMBER)).toInt(), 5);
+	QVERIFY(changed.count() > 0);
+
+	// Nothing is renumbered if the cylinders behind the changed one are not shown
+	changed.clear();
+	d.cylinders.add(5, cylinder_t());
+	emit diveListNotifier.cylinderAdded(&d, 5);
+	QCOMPARE(modelCylinders(model), (std::vector<int> { 0, 4 }));
+	QCOMPARE(changed.count(), 0);
+}
+
+// AI-generated (Claude)
 // Changing a tank sensor mapping clears the sample pressures of a cylinder, and the
 // fixup afterwards restores them from the samples. Rows are reconciled by
 // updateVisibleCylinders() once the fixup has run.

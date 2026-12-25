@@ -705,13 +705,17 @@ void CylindersModel::updateRows(int pos, int shift)
 
 	// Renumber the old rows so that they refer to the cylinders after the change.
 	// The row of a removed cylinder is marked with -1.
+	bool renumbered = false;
 	for (int &cyl: rows) {
-		if (shift > 0 && cyl >= pos)
+		if (shift > 0 && cyl >= pos) {
 			++cyl;
-		else if (shift < 0 && cyl == pos)
+			renumbered = true;
+		} else if (shift < 0 && cyl == pos) {
 			cyl = -1;
-		else if (shift < 0 && cyl > pos)
+		} else if (shift < 0 && cyl > pos) {
 			--cyl;
+			renumbered = true;
+		}
 	}
 
 	// First remove the rows that are not shown any more, back to front.
@@ -731,6 +735,12 @@ void CylindersModel::updateRows(int pos, int shift)
 		rows.insert(rows.begin() + row, newRows[row]);
 		endInsertRows();
 	}
+
+	// A row that keeps its position, but refers to another cylinder now, is not covered by the
+	// notifications above, but displays another cylinder number: This is the case if a cylinder
+	// that is not shown was added or removed in front of it.
+	if (renumbered && rowCount() > 0)
+		emitDataChanged();
 }
 
 // Only invoked from planner.
