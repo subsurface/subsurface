@@ -1019,6 +1019,22 @@ void TestParse::importApDiveSightStartGas()
 		     SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-start-gas-reference.xml");
 }
 
+// AI-generated (Claude): The guard that leaves out the start-of-dive mode
+// declaration for AP DiveSight must not depend on the first waypoint's mode
+// matching the dive's overall mode. Here the first waypoint declares open
+// circuit while the dive is a CCR dive overall (because of the later closed
+// circuit waypoint), and no gas has been selected yet; the declaration still
+// has no gas to refer to and must be left out, not matched to an arbitrary
+// cylinder.
+void TestParse::importApDiveSightModeMismatch()
+{
+	parse_file(SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-mode-mismatch.uddf", &divelog);
+
+	QCOMPARE(save_dives("./testapdivesightmodemismatch.xml"), 0);
+	FILE_COMPARE("./testapdivesightmodemismatch.xml",
+		     SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-mode-mismatch-reference.xml");
+}
+
 // AI-generated (Claude): Each switch to an open circuit bailout gas of a CCR
 // dive used to add another cylinder for the same gas, so repeated bailout
 // drills left several identical, unused bailout cylinders behind. There is

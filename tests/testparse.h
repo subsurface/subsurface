@@ -61,6 +61,7 @@ private slots:
 
 	void importApdInspirationUddf();
 	void importApDiveSightStartGas();
+	void importApDiveSightModeMismatch();
 	void importUddfCcrNamespace32();
 	void importUddfCcrNamespace31();
 	void importUddfCcrSixSensors();
