@@ -159,6 +159,19 @@ if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 		set_tests_properties(TestTextHyperlinkEventFilter PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 	endif()
 	set(TEST_TEXT_HYPERLINK_EVENT_FILTER TestTextHyperlinkEventFilter)
+
+	add_executable(TestTabDiveEquipment testtabdiveequipment.cpp testtabdiveequipment.h)
+	target_link_libraries(TestTabDiveEquipment subsurface_generated_ui subsurface_interface
+		subsurface_profile ${SUBSURFACE_MAPWIDGET} subsurface_backend_shared
+		subsurface_models_desktop subsurface_commands subsurface_corelib subsurface_stats
+		${QT_TEST_LIBRARIES} ${SUBSURFACE_LINK_LIBRARIES})
+	# The generated ui header of the tab includes kmessagewidget.h
+	target_include_directories(TestTabDiveEquipment PRIVATE ${CMAKE_SOURCE_DIR}/desktop-widgets)
+	add_test(NAME TestTabDiveEquipment COMMAND $<TARGET_FILE:TestTabDiveEquipment>)
+	if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+		set_tests_properties(TestTabDiveEquipment PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+	endif()
+	set(TEST_TAB_DIVE_EQUIPMENT TestTabDiveEquipment)
 	TEST(TestRegressionRendering testregressionrendering.cpp)
 	target_link_libraries(TestRegressionRendering subsurface_stats ${SUBSURFACE_LINK_LIBRARIES})
 	set(TEST_REGRESSION_RENDERING TestRegressionRendering)
@@ -331,6 +344,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	${TEST_BT_DEVICE_POWER_DIALOG}
 	${TEST_OSTC4_DIALOG}
 	${TEST_TEXT_HYPERLINK_EVENT_FILTER}
+	${TEST_TAB_DIVE_EQUIPMENT}
 	${TEST_REGRESSION_RENDERING}
 	${TEST_STATS_LABEL_RASTER}
 	${TEST_DIVE_TEXT_ITEM}
