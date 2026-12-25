@@ -831,19 +831,28 @@ static void simplify_dc_pressures(struct divecomputer &dc)
 	}
 }
 
-/* Do we need a sensor -> cylinder mapping? */
-static void fixup_start_pressure(struct dive &dive, int cylinder_idx, pressure_t p)
+// AI-generated (Claude)
+// Only touch the given cylinders if a restriction is passed, else all of them.
+static bool cylinder_selected(const std::vector<int> *only, int cylinder_idx)
 {
-	if (cylinder_idx >= 0 && static_cast<size_t>(cylinder_idx) < dive.cylinders.size()) {
+	return !only || std::find(only->begin(), only->end(), cylinder_idx) != only->end();
+}
+
+/* Do we need a sensor -> cylinder mapping? */
+static void fixup_start_pressure(struct dive &dive, int cylinder_idx, pressure_t p, const std::vector<int> *only)
+{
+	if (cylinder_idx >= 0 && static_cast<size_t>(cylinder_idx) < dive.cylinders.size() &&
+	    cylinder_selected(only, cylinder_idx)) {
 		cylinder_t &cyl = dive.cylinders[cylinder_idx];
 		if (p.mbar && !cyl.sample_start.mbar)
 			cyl.sample_start = p;
 	}
 }
 
-static void fixup_end_pressure(struct dive &dive, int cylinder_idx, pressure_t p)
+static void fixup_end_pressure(struct dive &dive, int cylinder_idx, pressure_t p, const std::vector<int> *only)
 {
-	if (cylinder_idx >= 0 && static_cast<size_t>(cylinder_idx) < dive.cylinders.size()) {
+	if (cylinder_idx >= 0 && static_cast<size_t>(cylinder_idx) < dive.cylinders.size() &&
+	    cylinder_selected(only, cylinder_idx)) {
 		cylinder_t &cyl = dive.cylinders[cylinder_idx];
 		if (p.mbar && !cyl.sample_end.mbar)
 			cyl.sample_end = p;
@@ -863,7 +872,7 @@ static void fixup_end_pressure(struct dive &dive, int cylinder_idx, pressure_t p
  * for computers like the Uemis Zurich that end up saving
  * quite a bit of samples after the dive has ended).
  */
-static void fixup_dive_pressures(struct dive &dive, struct divecomputer &dc)
+static void derive_dive_pressures(struct dive &dive, const struct divecomputer &dc, const std::vector<int> *only)
 {
 	/* Walk the samples from the beginning to find starting pressures.. */
 	for (auto &sample: dc.samples) {
@@ -875,7 +884,7 @@ static void fixup_dive_pressures(struct dive &dive, struct divecomputer &dc)
 				return sample.sensor[sensor_idx] == a.sensor_id;
 			});
 			if (mapping != dc.tank_sensor_mappings.end())
-				fixup_start_pressure(dive, mapping->cylinder_index, sample.pressure[sensor_idx]);
+				fixup_start_pressure(dive, mapping->cylinder_index, sample.pressure[sensor_idx], only);
 		}
 	}
 
@@ -889,11 +898,35 @@ static void fixup_dive_pressures(struct dive &dive, struct divecomputer &dc)
 				return it->sensor[sensor_idx] == a.sensor_id;
 			});
 			if (mapping != dc.tank_sensor_mappings.end())
-				fixup_end_pressure(dive, mapping->cylinder_index, it->pressure[sensor_idx]);
+				fixup_end_pressure(dive, mapping->cylinder_index, it->pressure[sensor_idx], only);
 		}
 	}
+}
+
+static void fixup_dive_pressures(struct dive &dive, struct divecomputer &dc)
+{
+	derive_dive_pressures(dive, dc, nullptr);
 
 	simplify_dc_pressures(dc);
+}
+
+// AI-generated (Claude)
+// Samples are not touched here (in particular, no simplify_dc_pressures()): they
+// already went through that when the dive was first fixed up.
+void dive::rederive_sample_pressures(const std::vector<int> &cylinder_indices)
+{
+	std::vector<int> valid;
+	for (int idx: cylinder_indices) {
+		if (idx < 0 || static_cast<size_t>(idx) >= cylinders.size())
+			continue;
+		cylinders[idx].sample_start = 0_bar;
+		cylinders[idx].sample_end = 0_bar;
+		valid.push_back(idx);
+	}
+
+	// Like on loading a dive: DC by DC, the first one providing a pressure wins.
+	for (const auto &dc: dcs)
+		derive_dive_pressures(*this, dc, &valid);
 }
 
 /*

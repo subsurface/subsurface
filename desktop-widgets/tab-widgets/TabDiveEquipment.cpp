@@ -259,7 +259,7 @@ void TabDiveEquipment::editCylinderWidget(const QModelIndex &index)
 		return;
 
 	if (index.column() == CylindersModel::REMOVE) {
-		divesEdited(Command::removeCylinder(index.row(), false));
+		divesEdited(Command::removeCylinder(cylindersModel->cylinderIndex(index.row()), false));
 	} else if (index.column() != CylindersModel::NUMBER) {
 		ui.cylinders->edit(index);
 	}
@@ -286,17 +286,33 @@ void TabDiveEquipment::divesEdited(int i)
 	ui.multiDiveWarningMessage->show();
 }
 
-void TabDiveEquipment::diveComputerEdited(dive &dive, divecomputer &dc)
+void TabDiveEquipment::diveComputerEdited(dive &dive, divecomputer &)
 {
-	if (parent.currentDive == &dive && parent.currentDive->get_dc(parent.currentDC) == &dc)
-		dive.fixup_dive_dc(dc);
+	if (parent.currentDive != &dive)
+		return;
+
+	// The cylinder pressures are shared by all dive computers of the dive. EditSensors has
+	// re-derived those of the affected cylinders already. The fixup is kept for all computers,
+	// not only the displayed one, for the rest of the sanitising it does of their sensor
+	// mappings, and to restore pressures that were cleared by other means. Then the
+	// pressures decide whether an unused cylinder is shown.
+	for (auto &computer: dive.dcs)
+		dive.fixup_dive_dc(computer);
+
+	cylindersModel->updateVisibleCylinders();
 }
 
 void TabDiveEquipment::cylinderRemoved(struct dive *dive, int)
 {
-	if (parent.currentDive == dive)
-		for (auto &dc: dive->dcs)
-			dive->fixup_dive_dc(dc);
+	if (parent.currentDive != dive)
+		return;
+
+	for (auto &dc: dive->dcs)
+		dive->fixup_dive_dc(dc);
+
+	// The model has already updated its rows when the fixup runs. The fixup can add mappings
+	// and with them pressures, which can make a cylinder that is not shown used.
+	cylindersModel->updateVisibleCylinders();
 }
 
 void TabDiveEquipment::on_suit_editingFinished()
