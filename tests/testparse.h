@@ -60,8 +60,13 @@ private slots:
 	void parseDL7();
 
 	void importApdInspirationUddf();
+	void importApDiveSightStartGas();
+	void importApDiveSightModeMismatch();
+	void importApDiveSightDoubleMode();
 	void importUddfCcrNamespace32();
 	void importUddfCcrNamespace31();
+	void importUddfCcrSixSensors();
+	void importUddfCcrRepeatedBailout();
 	void importUddfNonVersionNamespaceIsNotStripped();
 	void importUddfZeroBeforePositive();
 

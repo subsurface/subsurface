@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AI-generated (Claude): compact UDDF CCR fixture with repeated bailout drills.
+     The diver bails out to EAN50 twice, with a return to the loop in between,
+     and then also to air, switching between the two on open circuit. Each
+     bailout gas must end up as one cylinder, not one per switch. -->
+<uddf version="3.2.0">
+    <generator>
+        <name>Subsurface Test</name>
+        <version>1</version>
+    </generator>
+    <diver>
+        <owner>
+            <personal>
+                <lastname>Test Diver</lastname>
+            </personal>
+            <equipment>
+                <divecomputer id="TESTCCR">
+                    <serialnumber>000000</serialnumber>
+                </divecomputer>
+            </equipment>
+        </owner>
+    </diver>
+    <gasdefinitions>
+        <mix id="diluent_air">
+            <name>air</name>
+            <o2>0.21</o2>
+            <n2>0.79</n2>
+        </mix>
+        <mix id="diluent_tmx">
+            <name>18/45</name>
+            <o2>0.18</o2>
+            <n2>0.37</n2>
+            <he>0.45</he>
+        </mix>
+        <mix id="bailout_ean50">
+            <name>EAN50</name>
+            <o2>0.50</o2>
+            <n2>0.50</n2>
+        </mix>
+    </gasdefinitions>
+    <profiledata>
+        <repetitiongroup id="rg1">
+            <dive id="dive1">
+                <informationbeforedive>
+                    <divenumber>1</divenumber>
+                    <datetime>2024-05-01T09:00:00</datetime>
+                </informationbeforedive>
+                <informationafterdive>
+                    <diveduration>480.0</diveduration>
+                    <greatestdepth>20.0</greatestdepth>
+                </informationafterdive>
+                <samples>
+                    <waypoint>
+                        <depth>0.0</depth>
+                        <divetime>0.0</divetime>
+                        <divemode type="closedcircuit"/>
+                        <switchmix ref="diluent_tmx"/>
+                    </waypoint>
+                    <waypoint>
+                        <depth>20.0</depth>
+                        <divetime>60.0</divetime>
+                    </waypoint>
+                    <waypoint>
+                        <depth>20.0</depth>
+                        <divetime>120.0</divetime>
+                        <switchmix ref="bailout_ean50"/>
+                        <divemode type="opencircuit"/>
+                    </waypoint>
+                    <waypoint>
+                        <depth>20.0</depth>
+                        <divetime>180.0</divetime>
+                        <switchmix ref="diluent_tmx"/>
+                        <divemode type="closedcircuit"/>
+                    </waypoint>
+                    <waypoint>
+                        <depth>20.0</depth>
+                        <divetime>240.0</divetime>
+                        <switchmix ref="bailout_ean50"/>
+                        <divemode type="opencircuit"/>
+                    </waypoint>
+                    <waypoint>
+                        <depth>15.0</depth>
+                        <divetime>300.0</divetime>
+                        <switchmix ref="diluent_air"/>
+                    </waypoint>
+                    <waypoint>
+                        <depth>10.0</depth>
+                        <divetime>360.0</divetime>
+                        <switchmix ref="bailout_ean50"/>
+                    </waypoint>
+                    <waypoint>
+                        <depth>10.0</depth>
+                        <divetime>420.0</divetime>
+                        <switchmix ref="diluent_tmx"/>
+                        <divemode type="closedcircuit"/>
+                    </waypoint>
+                    <waypoint>
+                        <depth>0.0</depth>
+                        <divetime>480.0</divetime>
+                    </waypoint>
+                </samples>
+            </dive>
+        </repetitiongroup>
+    </profiledata>
+</uddf>
