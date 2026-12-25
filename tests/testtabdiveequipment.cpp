@@ -159,6 +159,37 @@ void TestTabDiveEquipment::testSensorEditOfOtherComputerReconcilesRows()
 	QCOMPARE(modelCylinders(*model), (std::vector<int> { 0, 4 }));
 }
 
+// The pressures that are cleared by EditSensors are shared by all dive computers of the
+// dive. If the cleared cylinder also has pressures from the displayed computer, those
+// have to be restored before the rows are reconciled, or the cylinder would be hidden
+// although the displayed computer has pressure samples for it.
+void TestTabDiveEquipment::testSensorEditOfOtherComputerKeepsPressuresOfDisplayedOne()
+{
+	dive d;
+	setupDive(d);
+	d.dcs[0].tank_sensor_mappings = { tank_sensor_mapping { PRESSURE_SENSOR_ID, 2 } };
+	d.dcs.emplace_back();
+
+	MainTab mainTab;
+	mainTab.currentDive = &d;
+	mainTab.currentDC = 0;
+	auto *tab = mainTab.findChild<TabDiveEquipment *>();
+	QVERIFY(tab);
+	d.fixup_dive_dc(d.dcs[0]);
+	tab->updateData({ &d }, &d, 0);
+	CylindersModel *model = cylindersModelOf(*tab);
+	QVERIFY(model);
+	QCOMPARE(modelCylinders(*model), (std::vector<int> { 0, 2, 4 }));
+
+	// The edit of the second computer clears the shared pressures of cylinder 2
+	d.get_cylinder(2)->sample_start = 0_bar;
+	d.get_cylinder(2)->sample_end = 0_bar;
+	emit diveListNotifier.diveComputerEdited(d, d.dcs[1]);
+
+	QCOMPARE(d.get_cylinder(2)->sample_start.mbar, 200000);
+	QCOMPARE(modelCylinders(*model), (std::vector<int> { 0, 2, 4 }));
+}
+
 // Removing a cylinder renumbers the sensor mappings. If that removes the last one, the
 // pressure fixup that follows adds an implied mapping (sensor n to cylinder n), which can
 // give pressures to a cylinder that was hidden until then.

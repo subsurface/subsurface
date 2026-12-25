@@ -286,16 +286,18 @@ void TabDiveEquipment::divesEdited(int i)
 	ui.multiDiveWarningMessage->show();
 }
 
-void TabDiveEquipment::diveComputerEdited(dive &dive, divecomputer &dc)
+void TabDiveEquipment::diveComputerEdited(dive &dive, divecomputer &)
 {
 	if (parent.currentDive != &dive)
 		return;
 
-	if (parent.currentDive->get_dc(parent.currentDC) == &dc)
-		dive.fixup_dive_dc(dc);
-
 	// The cylinder pressures are shared by all dive computers of the dive. Editing the sensors
-	// of any of them can change them, and with them whether an unused cylinder is shown.
+	// of any of them clears the pressures of the cylinder for the whole dive, so they are
+	// restored from the samples of all computers, not only of the displayed one. Then the
+	// pressures decide whether an unused cylinder is shown.
+	for (auto &computer: dive.dcs)
+		dive.fixup_dive_dc(computer);
+
 	cylindersModel->updateVisibleCylinders();
 }
 
