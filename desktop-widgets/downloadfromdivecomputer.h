@@ -73,6 +73,7 @@ private:
 	void markChildrenAsDisabled();
 	void markChildrenAsEnabled();
 	void updateTransportSelection(bool changeSelection);
+	void applyRememberedDC(const QString &vendor, const QString &product, const QString &device);
 	void showRememberedDCs();
 	void checkShowError(states state);
 	void showUpdateDialog();
@@ -95,6 +96,7 @@ private:
 #if defined(BT_SUPPORT)
 	BtDeviceSelectionDialog *btDeviceSelectionDialog;
 	BTDiscovery *btd;
+	bool applyingRememberedDC;
 #endif
 	void setSyncDiveComputerTime(bool value);
 

@@ -34,6 +34,7 @@ DownloadFromDCWidget::DownloadFromDCWidget(const QString &filename, QWidget *par
 	dumpWarningShown(false),
 #if defined (BT_SUPPORT)
 	btd(nullptr),
+	applyingRememberedDC(false),
 #endif
 	currentState(INITIAL)
 {
@@ -150,28 +151,36 @@ int DownloadFromDCWidget::deviceIndex(QString deviceText)
 
 
 // DC button slots
-// we need two versions as one of the helper functions used is only available if
-// Bluetooth support is enabled
-#ifdef BT_SUPPORT
-#define DCBUTTON(num) \
-void DownloadFromDCWidget::DC##num##Clicked() \
-{ \
-	ui.vendor->setCurrentIndex(ui.vendor->findText(qPrefDiveComputer::vendor##num())); \
-	productModel.setStringList(productList[qPrefDiveComputer::vendor##num()]); \
-	ui.product->setCurrentIndex(ui.product->findText(qPrefDiveComputer::product##num())); \
-	ui.device->setCurrentIndex(deviceIndex(qPrefDiveComputer::device##num())); \
-	ui.bluetoothMode->setChecked(isBluetoothAddress(qPrefDiveComputer::device##num())); \
-}
-#else
-#define DCBUTTON(num) \
-void DownloadFromDCWidget::DC##num##Clicked() \
-{ \
-	ui.vendor->setCurrentIndex(ui.vendor->findText(qPrefDiveComputer::vendor##num())); \
-	productModel.setStringList(productList[qPrefDiveComputer::vendor##num()]); \
-	ui.product->setCurrentIndex(ui.product->findText(qPrefDiveComputer::product##num())); \
-	ui.device->setCurrentIndex(deviceIndex(qPrefDiveComputer::device##num())); \
-}
+// AI-generated (Claude)
+// Apply a remembered dive computer. Changing vendor and product fires signals that
+// update the Bluetooth controls while the device field still holds an unrelated value
+// (a serial port, or nothing). Suppress the Bluetooth scan until the remembered device
+// is in place, then set the Bluetooth controls from the remembered device.
+void DownloadFromDCWidget::applyRememberedDC(const QString &vendor, const QString &product, const QString &device)
+{
+#if defined(BT_SUPPORT)
+	applyingRememberedDC = true;
 #endif
+	ui.vendor->setCurrentIndex(ui.vendor->findText(vendor));
+	productModel.setStringList(productList[vendor]);
+	ui.product->setCurrentIndex(ui.product->findText(product));
+	ui.device->setCurrentIndex(deviceIndex(device));
+#if defined(BT_SUPPORT)
+	// A model that only supports Bluetooth has the (disabled) checkbox ticked
+	// by updateTransportSelection(); leave that alone.
+	if (ui.bluetoothMode->isEnabled())
+		ui.bluetoothMode->setChecked(isBluetoothAddress(device));
+	ui.chooseBluetoothDevice->setEnabled(ui.bluetoothMode->isChecked());
+	applyingRememberedDC = false;
+#endif
+}
+
+#define DCBUTTON(num) \
+void DownloadFromDCWidget::DC##num##Clicked() \
+{ \
+	applyRememberedDC(qPrefDiveComputer::vendor##num(), qPrefDiveComputer::product##num(), \
+			  qPrefDiveComputer::device##num()); \
+}
 
 DCBUTTON(1)
 DCBUTTON(2)
@@ -760,7 +769,8 @@ void DownloadFromDCWidget::enableBluetoothMode(int state)
 		2. If Bluetooth is enabled and we have a Bluetooth address, skip scan.
 		3. If Bluetooth is not enabled, but it's a Bluetooth address, clear it. */
 	if (state == Qt::Checked) {
-		if (!isBluetoothAddress(ui.device->currentText()))
+		// don't scan while a remembered dive computer is being applied
+		if (!applyingRememberedDC && !isBluetoothAddress(ui.device->currentText()))
 			selectRemoteBluetoothDevice();
 	} else
 		if (isBluetoothAddress(ui.device->currentText()))
