@@ -95,6 +95,10 @@ struct parser_state {
 	sqlite3 *sql_handle = nullptr;				/* for SQL based parsers */
 	bool event_active = false;
 	event cur_event;
+	// AI-generated (Claude)
+	// Per dive computer of cur_dive (by index): true if its mode was set by an
+	// explicit dctype / divemode inside <divecomputer>. Reset for every dive.
+	std::vector<bool> dc_divemode_explicit;
 	parser_state();
 	~parser_state();
 };
@@ -135,6 +139,7 @@ void sample_start(struct parser_state *state);
 void sample_end(struct parser_state *state);
 void divecomputer_start(struct parser_state *state);
 void divecomputer_end(struct parser_state *state);
+void mark_dc_divemode_explicit(struct parser_state *state, const struct divecomputer *dc);
 void userid_start(struct parser_state *state);
 void userid_stop(struct parser_state *state);
 void utf8_string_std(const char *buffer, std::string *res);
