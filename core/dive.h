@@ -74,6 +74,7 @@ struct dive {
 	bool hidden_by_filter = false;
 	non_copying_unique_ptr<full_text_cache> full_text; /* word cache for full text search */
 	bool invalid = false;
+	enum divemode_t divemode = UNDEF_COMP_TYPE; // overall dive mode; UNDEF_COMP_TYPE if not (yet) set
 
 	dive();
 	~dive();
@@ -90,6 +91,8 @@ struct dive {
 	void clear();
 	int number_of_computers() const;
 	void fixup_dive();
+	divemode_t majority_dc_divemode() const;	/* most frequent dive computer mode; ties go to the lowest-index DC */
+	divemode_t get_divemode() const;	/* overall mode if set, otherwise the majority dive computer mode */
 	void fixup_dive_dc(struct divecomputer &dc);
 	timestamp_t endtime() const;		/* maximum over divecomputers (with samples) */
 	duration_t totaltime() const;		/* maximum over divecomputers (with samples) */

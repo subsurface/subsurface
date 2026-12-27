@@ -1081,6 +1081,39 @@ void dive::fixup_dive_dc(struct divecomputer &dc)
 		fake_dc(&dc);
 }
 
+// AI-generated (Claude)
+/* Return the dive mode reported by most dive computers. Modes outside
+ * [0, NUM_DIVEMODE) are ignored. On a tie, the tied mode of the dive
+ * computer with the lowest index wins. If no dive computer has a valid
+ * mode, return OC. */
+divemode_t dive::majority_dc_divemode() const
+{
+	std::array<int, NUM_DIVEMODE> counts = {};
+	for (const divecomputer &dc: dcs) {
+		if (dc.divemode >= 0 && dc.divemode < NUM_DIVEMODE)
+			++counts[dc.divemode];
+	}
+
+	// Strict comparison keeps the first (lowest-index) DC's mode on a tie.
+	divemode_t best = OC;
+	int best_count = 0;
+	for (const divecomputer &dc: dcs) {
+		if (dc.divemode < 0 || dc.divemode >= NUM_DIVEMODE)
+			continue;
+		if (counts[dc.divemode] > best_count) {
+			best = dc.divemode;
+			best_count = counts[dc.divemode];
+		}
+	}
+	return best;
+}
+
+// AI-generated (Claude)
+divemode_t dive::get_divemode() const
+{
+	return divemode != UNDEF_COMP_TYPE ? divemode : majority_dc_divemode();
+}
+
 void dive::fixup_dive()
 {
 	sanitize_cylinder_info(*this);
@@ -1095,6 +1128,11 @@ void dive::fixup_dive()
 
 	for (auto &dc: dcs)
 		fixup_dive_dc(dc);
+
+	// AI-generated (Claude)
+	// Only fill in the overall dive mode if it is unset; never overwrite it.
+	if (divemode == UNDEF_COMP_TYPE)
+		divemode = majority_dc_divemode();
 
 	fixup_water_salinity(*this);
 	if (!surface_pressure.mbar)
