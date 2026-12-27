@@ -456,8 +456,12 @@ void DownloadFromDCWidget::on_downloadCancelRetryButton_clicked()
 #if defined(BT_SUPPORT)
 	data->setBluetoothMode(ui.bluetoothMode->isChecked());
 	if (data->bluetoothMode()) {
-		// Get the selected device address
-		if (btDeviceSelectionDialog != NULL) {
+		// AI-generated (Claude)
+		// The device field is authoritative. Only use the dialog's selection (which
+		// carries the prefix chosen by its mode selector) if it is what the field
+		// shows; the dialog outlives its selection, so it may be stale or empty.
+		if (btDeviceSelectionDialog != NULL &&
+		    btDeviceSelectionDialog->getSelectedDeviceText() == ui.device->currentText()) {
 			data->setDevName(btDeviceSelectionDialog->getSelectedDeviceAddress());
 			data->setDevBluetoothName(btDeviceSelectionDialog->getSelectedDeviceName());
 		} else {
