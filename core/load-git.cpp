@@ -237,6 +237,19 @@ static void parse_dive_location(char *, struct git_parser_state *state)
 static void parse_dive_diveguide(char *, struct git_parser_state *state)
 { state->active_dive->diveguide = get_first_converted_string(state); }
 
+// AI-generated (Claude)
+// This sets the overall dive mode only. The modes of the dive computers come from "dctype".
+// Unknown values leave the overall mode unset, so that fixup_dive() derives it.
+static void parse_dive_divemode(char *line, struct git_parser_state *state)
+{
+	for (int i = 0; i < NUM_DIVEMODE; i++) {
+		if (strcmp(line, divemode_text[i]) == 0) {
+			state->active_dive->divemode = (divemode_t)i;
+			return;
+		}
+	}
+}
+
 static void parse_dive_buddy(char *, struct git_parser_state *state)
 { state->active_dive->buddy = get_first_converted_string(state); }
 
@@ -1090,7 +1103,7 @@ static const std::array dive_action {
 	/* For historical reasons, we accept divemaster and diveguide */
 	D(airpressure), D(airtemp), D(buddy), D(chill), D(current), D(cylinder), D(diveguide),
 	keyword_action { "divemaster", parse_dive_diveguide },
-	D(divesiteid), D(duration), D(gps), D(invalid), D(location), D(notes), D(notrip), D(rating), D(suit), D(surge),
+	D(divemode), D(divesiteid), D(duration), D(gps), D(invalid), D(location), D(notes), D(notrip), D(rating), D(suit), D(surge),
 	D(tags), D(visibility), D(watersalinity), D(watertemp), D(wavesize), D(weightsystem)
 };
 

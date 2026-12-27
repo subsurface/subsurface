@@ -15,6 +15,7 @@ private slots:
 	void testGitStorageLocal();
 	void testGitSaveClassify();
 	void testGitStorageReferencedEmptyDiveSite();
+	void testGitStorageOverallDivemode();
 	void testGitStorageCloud();
 	void testGitStorageCloudOfflineSync();
 	void testGitStorageCloudMerge();
