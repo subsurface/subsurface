@@ -1267,6 +1267,12 @@ std::array<std::unique_ptr<dive>, 2> dive_table::split_divecomputer(const struct
 		dcs.push_back(std::move(dc));
 	}
 
+	// AI-generated (Claude)
+	// The set of dive computers changed in both dives: recompute the overall
+	// dive mode, replacing any value copied from the source dive.
+	out1->divemode = out1->majority_dc_divemode();
+	out2->divemode = out2->majority_dc_divemode();
+
 	// Recalculate gas data, etc.
 	fixup_dive(*out1);
 	fixup_dive(*out2);
@@ -1529,6 +1535,11 @@ std::unique_ptr<dive> dive_table::merge_two_dives(const struct dive &a_in, const
 	/* we take the first dive site, unless it's empty */
 	d->dive_site = a->dive_site && !a->dive_site->is_empty() ? a->dive_site : b->dive_site;
 
+	// AI-generated (Claude)
+	// The set of dive computers changed: recompute the overall dive mode
+	// from the merged dive computers instead of keeping either source value.
+	d->divemode = d->majority_dc_divemode();
+
 	fixup_dive(*d);
 
 	return d;
@@ -1604,6 +1615,10 @@ std::unique_ptr<dive> dive_table::clone_delete_divecomputer(const struct dive &d
 		return res;
 
 	res->dcs.erase(res->dcs.begin() + dc_number);
+
+	// AI-generated (Claude)
+	// The set of dive computers changed: recompute the overall dive mode.
+	res->divemode = res->majority_dc_divemode();
 
 	force_fixup_dive(*res);
 
