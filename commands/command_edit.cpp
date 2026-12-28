@@ -415,32 +415,17 @@ void EditDiveSiteNew::redo()
 }
 
 // ***** Mode *****
-// Editing the dive mode has very peculiar semantics for historic reasons:
-// Since the dive-mode depends on the dive computer, the i-th dive computer
-// of each dive will be edited. If the dive has less than i dive computers,
-// the default dive computer will be edited.
-// The index "i" will be stored as an additional payload with the command.
-// Thus, we need an explicit constructor. Since the actual handling is done
-// by the base class, which knows nothing about this index, it will not be
-// sent via signals. Currently this is not needed. Should it turn out to
-// become necessary, then we might either
-//	- Not derive EditMode from EditBase.
-//	- Change the semantics of the mode-editing.
-// The future will tell.
-EditMode::EditMode(int indexIn, int newValue, bool currentDiveOnly)
-	: EditTemplate(newValue, currentDiveOnly), index(indexIn)
-{
-}
-
+// AI-generated (Claude)
+// The overall dive mode is a plain dive field. It is independent of the modes
+// that the dive computers recorded, which this command never modifies.
 void EditMode::set(struct dive *d, int i) const
 {
-	d->get_dc(index)->divemode = (enum divemode_t)i;
-	update_setpoint_events(d, d->get_dc(index));
+	d->divemode = static_cast<enum divemode_t>(i);
 }
 
 int EditMode::data(struct dive *d) const
 {
-	return d->get_dc(index)->divemode;
+	return d->divemode;	// Not get_divemode(): undo restores an unset mode as unset
 }
 
 QString EditMode::fieldName() const
@@ -1526,7 +1511,7 @@ EditDive::EditDive(dive *oldDiveIn, dive *newDiveIn, dive_site *createDs, dive_s
 		changedFields |= DiveField::SUIT;
 	if (taglist_get_tagstring(oldDive->tags) != taglist_get_tagstring(newDive->tags)) // This is cheating. Do we have a taglist comparison function?
 		changedFields |= DiveField::TAGS;
-	if (oldDive->dcs[0].divemode != newDive->dcs[0].divemode)
+	if (oldDive->divemode != newDive->divemode)
 		changedFields |= DiveField::MODE;
 	if (oldDive->notes != newDive->notes)
 		changedFields |= DiveField::NOTES;

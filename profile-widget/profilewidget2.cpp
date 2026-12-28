@@ -89,7 +89,6 @@ ProfileWidget2::ProfileWidget2(DivePlannerPointsModel *plannerModelIn, double dp
 	connect(&diveListNotifier, &DiveListNotifier::cylinderEdited, this, &ProfileWidget2::profileChanged);
 	connect(&diveListNotifier, &DiveListNotifier::eventsChanged, this, &ProfileWidget2::profileChanged);
 	connect(&diveListNotifier, &DiveListNotifier::pictureOffsetChanged, this, &ProfileWidget2::pictureOffsetChanged);
-	connect(&diveListNotifier, &DiveListNotifier::divesChanged, this, &ProfileWidget2::divesChanged);
 	connect(&diveListNotifier, &DiveListNotifier::deviceEdited, this, &ProfileWidget2::replot);
 	connect(&diveListNotifier, &DiveListNotifier::diveComputerEdited, this, &ProfileWidget2::diveComputerEdited);
 #endif // SUBSURFACE_DESKTOP
@@ -258,14 +257,6 @@ void ProfileWidget2::plotDive(const struct dive *dIn, int dcIn, int flags)
 		qPrefTechnicalDetails::set_calcndltts(false);
 		report_error("%s", qPrintable(tr("Show NDL / TTS was disabled because of excessive processing time")));
 	}
-}
-
-void ProfileWidget2::divesChanged(const QVector<dive *> &dives, DiveField field)
-{
-	// If the mode of the currently displayed dive changed, replot
-	if (field.mode &&
-	    std::find(dives.begin(), dives.end(), d) != dives.end())
-		replot();
 }
 
 void ProfileWidget2::actionRequestedReplot(bool)

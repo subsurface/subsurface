@@ -22,6 +22,9 @@ private slots:
 	void moveDiveComputerToFrontKeepsOverallMode();
 	void addDiveDerivesOverallMode();
 	void defaultDiveIsOpenCircuit();
+	void editModeOnlyChangesOverallMode();
+	void editModeMultipleDives();
+	void editModeSurvivesXmlReload();
 };
 
 #endif // TESTDIVEMODECOMMANDS_H

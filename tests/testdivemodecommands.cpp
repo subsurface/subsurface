@@ -4,7 +4,10 @@
 #include "commands/command.h"
 #include "core/dive.h"
 #include "core/divefilter.h"
+#include "core/divecomputer.h"
 #include "core/divelog.h"
+#include "core/event.h"
+#include "core/file.h"
 #include "core/equipment.h"
 #include "core/sample.h"
 #include "core/pref.h"
@@ -14,6 +17,7 @@
 #include <memory>
 #include <vector>
 #include <QAction>
+#include <QTemporaryDir>
 
 namespace {
 
@@ -209,6 +213,112 @@ void TestDivemodeCommands::defaultDiveIsOpenCircuit()
 	QCOMPARE(d->dcs.size(), 1u);
 	QCOMPARE(d->dcs[0].divemode, OC);
 	QCOMPARE(d->divemode, OC);
+}
+
+// AI-generated (Claude)
+// A snapshot of everything inside the dive computers that the edit of the overall
+// mode must leave alone: the mode and the events of each dive computer.
+namespace {
+using DcSnapshot = std::vector<std::pair<divemode_t, std::vector<std::tuple<int, int, int, std::string>>>>;
+
+DcSnapshot dcSnapshot(const dive &d)
+{
+	DcSnapshot res;
+	for (const divecomputer &dc: d.dcs) {
+		std::vector<std::tuple<int, int, int, std::string>> events;
+		for (const event &ev: dc.events)
+			events.push_back({ ev.time.seconds, static_cast<int>(ev.type), ev.value, ev.name });
+		res.push_back({ dc.divemode, events });
+	}
+	return res;
+}
+
+// Select the given dives; the first one becomes the current dive.
+void selectDives(std::vector<dive *> dives)
+{
+	setSelection(dives, dives[0], 0);
+}
+} // namespace
+
+// AI-generated (Claude)
+// The edit changes dive::divemode and nothing in the dive computers: neither their
+// modes nor their events (in particular no setpoint events are added or removed).
+void TestDivemodeCommands::editModeOnlyChangesOverallMode()
+{
+	dive *d = addDive(1000, { OC, CCR }, OC);
+	add_event(&d->dcs[1], 0, SAMPLE_EVENT_PO2, 0, 700, "SP change");
+	add_event(&d->dcs[1], 60, SAMPLE_EVENT_BOOKMARK, 0, CCR, "modechange");
+	selectDives({ d });
+	DcSnapshot dcs = dcSnapshot(*d);
+	State before = logState();
+
+	QCOMPARE(Command::editMode(PSCR, false), 1);
+	State after = { { PSCR, { OC, CCR } } };
+	QVERIFY(dcSnapshot(*d) == dcs);
+	checkUndoRedo(before, after);
+	QVERIFY(dcSnapshot(*d) == dcs);
+
+	// Back to the mode of the majority of the dive computers (a tie: the first one wins)
+	std::unique_ptr<QAction> undo(Command::undoAction(nullptr));
+	std::unique_ptr<QAction> redo(Command::redoAction(nullptr));
+	undo->trigger();
+	QCOMPARE(Command::editMode(CCR, false), 1);
+	QVERIFY((logState() == State { { CCR, { OC, CCR } } }));
+	QVERIFY(dcSnapshot(*d) == dcs);
+	undo->trigger();
+	QVERIFY(logState() == before);
+}
+
+// AI-generated (Claude)
+// Like the other Information-tab fields, the edit applies to all selected dives
+// that have the same value as the current dive.
+void TestDivemodeCommands::editModeMultipleDives()
+{
+	dive *a = addDive(1000, { OC, CCR }, OC);
+	dive *b = addDive(2000, { CCR }, OC);
+	dive *c = addDive(3000, { OC }, OC);
+	dive *e = addDive(4000, { OC }, CCR);	// selected, but a different value: not edited
+	selectDives({ a, b, c, e });
+	State before = logState();
+
+	// The return value is the number of dives the edit was offered to (the selection),
+	// as for all other edit commands; the state below shows which ones were changed.
+	QCOMPARE(Command::editMode(FREEDIVE, false), 4);
+	State after = {
+		{ FREEDIVE, { OC, CCR } },
+		{ FREEDIVE, { CCR } },
+		{ FREEDIVE, { OC } },
+		{ CCR, { OC } },
+	};
+	checkUndoRedo(before, after);
+
+	// Only the current dive (the other two edited dives keep the mode of the first edit)
+	selectDives({ a, b });
+	QCOMPARE(Command::editMode(PSCR, true), 1);
+	QVERIFY((logState() == State { { PSCR, { OC, CCR } }, { FREEDIVE, { CCR } }, { FREEDIVE, { OC } }, { CCR, { OC } } }));
+}
+
+// AI-generated (Claude)
+// The edited overall mode is written to XML (as divemode on <dive>) and read back
+// unchanged, while the dive computer modes are unchanged. The git storage is covered
+// by TestGitStorage::testGitStorageOverallDivemode.
+void TestDivemodeCommands::editModeSurvivesXmlReload()
+{
+	dive *d = addDive(1000, { OC, CCR }, OC);
+	selectDives({ d });
+	QCOMPARE(Command::editMode(FREEDIVE, false), 1);
+	State edited = logState();
+
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	QByteArray path = dir.filePath("modes.ssrf").toUtf8();
+	QCOMPARE(save_dives(path.constData()), 0);
+
+	divelog.clear();
+	Command::clear();
+	QCOMPARE(parse_file(path.constData(), &divelog), 0);
+	QCOMPARE(static_cast<int>(divelog.dives.size()), 1);
+	QVERIFY(logState() == edited);
 }
 
 QTEST_MAIN(TestDivemodeCommands)

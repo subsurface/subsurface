@@ -167,9 +167,9 @@ int editNotes(const QString &newValue, bool currentDiveOnly)
 	return execute_edit(new EditNotes(newValue, currentDiveOnly));
 }
 
-int editMode(int index, int newValue, bool currentDiveOnly)
+int editMode(int newValue, bool currentDiveOnly)
 {
-	return execute_edit(new EditMode(index, newValue, currentDiveOnly));
+	return execute_edit(new EditMode(newValue, currentDiveOnly));
 }
 
 int editInvalid(int newValue, bool currentDiveOnly)
