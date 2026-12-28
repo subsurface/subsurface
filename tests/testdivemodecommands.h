@@ -20,6 +20,8 @@ private slots:
 	void splitDiveComputerUndoRedo();
 	void splitDiveKeepsOverallMode();
 	void moveDiveComputerToFrontKeepsOverallMode();
+	void addDiveDerivesOverallMode();
+	void defaultDiveIsOpenCircuit();
 };
 
 #endif // TESTDIVEMODECOMMANDS_H

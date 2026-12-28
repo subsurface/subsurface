@@ -98,6 +98,11 @@ private slots:
 	void divemodeWriterOverrideWritesDctypeOnEveryDc();
 	void divemodeOldVersionSimulation();
 	void divemodeRoundTripOverride();
+
+	void divemodeImportLibdivecomputerCcr();
+	void divemodeImportUddfCcr();
+	void divemodeImportLegacyDiveLevelFile();
+	void divemodeImportMergeRecomputes();
 private:
 	sqlite3 *_sqlite3_handle = NULL;
 };

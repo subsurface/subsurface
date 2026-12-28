@@ -1536,8 +1536,10 @@ void TestParse::importSeacGaugeDiveIsOpenCircuit()
 	QCOMPARE(sqlite3_open(qPrintable(path), &_sqlite3_handle), 0);
 	QCOMPARE(parse_seac_buffer(_sqlite3_handle, 0, 0, 0, &divelog), 0);
 	QCOMPARE(divelog.dives.size(), 2);
-	for (auto &d: divelog.dives)
+	for (auto &d: divelog.dives) {
 		QCOMPARE(d->dcs[0].divemode, OC);
+		QCOMPARE(d->divemode, OC);	// derived from the dive computer
+	}
 	sqlite3_close(_sqlite3_handle);
 	_sqlite3_handle = nullptr;
 	divelog.clear();
@@ -1550,8 +1552,10 @@ void TestParse::importSeacGaugeDiveIsOpenCircuit()
 	QCOMPARE(divelog.dives.size(), 2);
 	QCOMPARE(divelog.dives[0]->number, 16);
 	QCOMPARE(divelog.dives[0]->dcs[0].divemode, OC);
+	QCOMPARE(divelog.dives[0]->divemode, OC);
 	QCOMPARE(divelog.dives[1]->number, 17);
 	QCOMPARE(divelog.dives[1]->dcs[0].divemode, FREEDIVE);
+	QCOMPARE(divelog.dives[1]->divemode, FREEDIVE);
 }
 
 // AI-generated (Claude)
@@ -1824,6 +1828,100 @@ void TestParse::divemodeRoundTripOverride()
 	QCOMPARE(divelog.dives[0]->divemode, OC);
 	QVERIFY(divemodeDcModes(*divelog.dives[0]) == expected);
 	QCOMPARE(divemodeSave(*divelog.dives[0]), first);
+}
+
+// AI-generated (Claude)
+// Every import path stores the mode in the dive computer and leaves the overall
+// dive mode to be derived by fixup_dive(). Each test below asserts both the
+// dive computer mode and the derived overall mode of the imported dive.
+
+// AI-generated (Claude)
+// The raw Shearwater logs in this database are parsed by libdivecomputer
+// (libdc_buffer_parser), which reports the mode of the Petrel 3 dive as CCR.
+void TestParse::divemodeImportLibdivecomputerCcr()
+{
+	QCOMPARE(sqlite3_open(SUBSURFACE_TEST_DATA "/dives/TestDiveShearwaterCloud.db", &_sqlite3_handle), 0);
+	QCOMPARE(parse_shearwater_cloud_buffer(_sqlite3_handle, 0, 0, 0, &divelog), 0);
+	QCOMPARE(divelog.dives.size(), 2);
+
+	int ccr = 0;
+	for (auto &d: divelog.dives) {
+		QCOMPARE(d->dcs.size(), 1u);
+		if (d->dcs[0].model == "Shearwater Petrel 3") {
+			QCOMPARE(d->dcs[0].divemode, CCR);
+			QCOMPARE(d->divemode, CCR);
+			++ccr;
+		} else {
+			QCOMPARE(d->dcs[0].divemode, OC);
+			QCOMPARE(d->divemode, OC);
+		}
+	}
+	QCOMPARE(ccr, 1);
+}
+
+// AI-generated (Claude)
+// The UDDF stylesheet writes dctype on <divecomputer>, never on <dive>.
+void TestParse::divemodeImportUddfCcr()
+{
+	for (const char *file: { "/dives/test-uddf-ccr-3.1.uddf", "/dives/test-uddf-ccr-3.2.uddf" }) {
+		divelog.clear();
+		QCOMPARE(parse_file(QByteArray(SUBSURFACE_TEST_DATA).append(file).constData(), &divelog), 0);
+		QCOMPARE(divelog.dives.size(), 1);
+		const dive &d = *divelog.dives[0];
+		QCOMPARE(d.dcs.size(), 1u);
+		QCOMPARE(d.dcs[0].divemode, CCR);
+		QCOMPARE(d.divemode, CCR);
+	}
+}
+
+// AI-generated (Claude)
+// A legacy file, read through the file loader (not the buffer parser used by
+// the other tests), with the mode only on <dive> and no dctype.
+void TestParse::divemodeImportLegacyDiveLevelFile()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	QString path = dir.filePath("legacy.xml");
+	std::string xml = divemodeXml(" divemode='CCR'", divemodeDc(""));
+	QFile f(path);
+	QVERIFY(f.open(QIODevice::WriteOnly));
+	QCOMPARE(f.write(xml.c_str(), xml.size()), static_cast<qint64>(xml.size()));
+	f.close();
+
+	QCOMPARE(parse_file(qPrintable(path), &divelog), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->dcs.size(), 1u);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
+}
+
+// AI-generated (Claude)
+// An import merged into an existing dive recomputes the overall mode from the
+// merged dive computers: here the existing dive's overall mode is OC although
+// its only dive computer is CCR, and the merge adds a second CCR dive computer.
+void TestParse::divemodeImportMergeRecomputes()
+{
+	auto dc = [](const std::string &model, const std::string &depth) {
+		return "<divecomputer model='" + model + "' dctype='CCR'>\n<depth max='" + depth + " m' mean='5.0 m' />\n"
+		       "<sample time='0:10 min' depth='" + depth + " m' />\n</divecomputer>\n";
+	};
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='OC'", dc("ModelA", "10.0"))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->divemode, OC);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+
+	struct divelog import;
+	QCOMPARE(parse_xml_buffer("divemode-import.xml", divemodeXml("", dc("ModelB", "11.0")).c_str(),
+				  divemodeXml("", dc("ModelB", "11.0")).size(), &import, NULL), 0);
+	QCOMPARE(import.dives.size(), 1);
+	QCOMPARE(import.dives[0]->divemode, CCR);	// derived on import
+
+	divelog.add_imported_dives(import, import_flags::merge_all_trips);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->dcs.size(), 2u);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+	QCOMPARE(divelog.dives[0]->dcs[1].divemode, CCR);
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
 }
 
 QTEST_GUILESS_MAIN(TestParse)

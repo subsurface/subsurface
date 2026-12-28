@@ -180,4 +180,35 @@ void TestDivemodeCommands::moveDiveComputerToFrontKeepsOverallMode()
 	checkUndoRedo(before, after);
 }
 
+// AI-generated (Claude)
+// A dive without an overall mode, as the planner and the importers create them,
+// gets the mode of its dive computer when added.
+void TestDivemodeCommands::addDiveDerivesOverallMode()
+{
+	auto d = std::make_unique<dive>();
+	d->when = 1000;
+	d->dcs[0].divemode = CCR;
+	d->dcs[0].duration = 100_sec;
+	d->dcs[0].maxdepth = 10_m;
+	d->cylinders.push_back(cylinder_t());
+	d->cylinders.push_back(cylinder_t());
+	d->cylinders.back().cylinder_use = DILUENT;
+	QCOMPARE(d->divemode, UNDEF_COMP_TYPE);
+
+	State before;
+	Command::addDive(std::move(d), false, true);
+	State after = { { CCR, { CCR } } };
+	checkUndoRedo(before, after);
+}
+
+// AI-generated (Claude)
+// The dive created by the "add dive" action on desktop and mobile.
+void TestDivemodeCommands::defaultDiveIsOpenCircuit()
+{
+	auto d = divelog.dives.default_dive();
+	QCOMPARE(d->dcs.size(), 1u);
+	QCOMPARE(d->dcs[0].divemode, OC);
+	QCOMPARE(d->divemode, OC);
+}
+
 QTEST_MAIN(TestDivemodeCommands)
