@@ -193,7 +193,7 @@ void TabDiveInformation::updateProfile()
 	ui->oxygenHeliumText->setText(gaslist);
 
 	ui->diveTimeText->setText(get_dive_duration_string(currentDive->duration.seconds, tr("h"), tr("min"), tr("sec"),
-			" ", currentDive->dcs[0].divemode == FREEDIVE));
+			" ", currentDive->get_divemode() == FREEDIVE));
 
 	// AI-generated (Claude)
 	// When per_cylinder_mean_depth_and_duration() returns zeroed depths (e.g. for
