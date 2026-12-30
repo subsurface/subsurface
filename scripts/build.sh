@@ -451,6 +451,20 @@ fi
 
 CFLAGS="$MAC_OPTS -I$INSTALL_ROOT/include $LIBDC_CFLAGS" "$SRC"/${SRC_DIR}/libdivecomputer/configure --prefix="$INSTALL_ROOT" --disable-examples $EXTRA_LIBDC
 
+if [ "$PLATFORM" = Darwin ] && [[ "$EXTRA_LIBDC" != *--without-libmtp* ]] ; then
+	# libdivecomputer silently builds without MTP support when configure
+	# cannot find libmtp.pc; Garmin devices that use MTP then fail at
+	# download time. Refuse to continue instead of shipping such a build.
+	# This has to run before the config.h hack below.
+	if ! grep -q '^#define HAVE_LIBMTP 1' config.h ; then
+		echo "ERROR: libdivecomputer was configured without libmtp support." >&2
+		echo "libmtp.pc was not found via PKG_CONFIG_PATH/PKG_CONFIG_LIBDIR under $INSTALL_ROOT;" >&2
+		echo "the libmtp dependency is probably missing or failed to build." >&2
+		echo "Downloads from Garmin devices that use MTP would not work." >&2
+		exit 1
+	fi
+fi
+
 if [ "$PLATFORM" = Darwin ] ; then
 	# remove some copmpiler options that aren't supported on Mac
 	# otherwise the log gets very noisy
