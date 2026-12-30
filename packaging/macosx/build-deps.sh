@@ -228,6 +228,8 @@ popd
 # libmtp
 #
 get_dep libmtp
+# libmtp needs libusb; fail early with a clear message rather than ending up without libmtp
+[ -f "$INSTALL_ROOT/lib/pkgconfig/libusb-1.0.pc" ] || croak "libusb-1.0.pc not found in $INSTALL_ROOT/lib/pkgconfig, cannot build libmtp"
 pushd libmtp
 if [ "$RUNNER_OS" = "macOS" ]; then
     # GitHub macOS Action
@@ -245,9 +247,16 @@ if [ "$RUNNER_OS" = "macOS" ]; then
     rm -rf gettext-0.22.5*
 fi
 sed -i.bak 's/OSFLAGS="-framework IOKit"/LIBS="$LIBS -framework IOKit"/' configure.ac
-CFLAGS="$MAC_OPTS" ./autogen.sh --prefix="$INSTALL_ROOT"
-make -j4
-make install
+# gettext 0.24.1 and later no longer install gettext.m4 into share/aclocal, so
+# AM_GNU_GETTEXT_VERSION is undefined. libmtp has no po/ directory, so nothing
+# needs it; AM_ICONV is still provided by the m4 files copied above
+sed -i.bak '/AM_GNU_GETTEXT_VERSION/d' configure.ac
+CFLAGS="$MAC_OPTS" ./autogen.sh --prefix="$INSTALL_ROOT" || croak "libmtp: autogen.sh / configure failed"
+make -j4 || croak "libmtp: make failed"
+make install || croak "libmtp: make install failed"
+# the rest of the build silently loses MTP support if libmtp is missing, so check it was installed
+[ -f "$INSTALL_ROOT/lib/pkgconfig/libmtp.pc" ] || croak "libmtp: $INSTALL_ROOT/lib/pkgconfig/libmtp.pc was not installed"
+ls "$INSTALL_ROOT"/lib/libmtp*.dylib > /dev/null 2>&1 || croak "libmtp: no libmtp dylib found in $INSTALL_ROOT/lib"
 popd
 
 #
