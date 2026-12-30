@@ -99,9 +99,14 @@ jobs:
       run: |
         echo "path=$(cd ${GITHUB_WORKSPACE}/..; pwd)/install-root" >> $GITHUB_OUTPUT
 
-    - name: cache deps
+    # The deps cache is restored here but deliberately saved by an explicit step
+    # right after 'build deps' (see below), not by the post-job phase of a combined
+    # actions/cache step. The post-job save would run after the Subsurface and CLI
+    # builds, which also write into the install-root (the CLI build reinstalls
+    # libdivecomputer without libmtp), and would store whatever state is left there.
+    - name: restore deps cache
       id: cache-deps
-      uses: actions/cache@v6.1.0
+      uses: actions/cache/restore@v6.1.0
       with:
         path: ${{ steps.get-install-root.outputs.path }}
         key: macos-deps-${{ runner.arch }}-qt${{ matrix.qtversion }}-${{ hashFiles('.github/workflows/mac.yml', 'scripts/build.sh', 'packaging/macosx/build-deps.sh', 'scripts/get-dep-lib.sh') }}
@@ -132,6 +137,38 @@ jobs:
 
         # now setup Subsurface and build the dependencies, using the generic build script
         bash -e -x ./subsurface/scripts/build.sh -build-deps-only -ftdi ${BUILD_EXTRA_ARGS}
+
+    # runs on a cache hit and on a miss, so neither a stale cache nor a failed
+    # dependency build can end up producing a build without MTP support
+    - name: verify libmtp in the dependencies
+      env:
+        INSTALL_ROOT: ${{ steps.get-install-root.outputs.path }}
+      run: |
+        status=0
+        if [ ! -f "${INSTALL_ROOT}/lib/pkgconfig/libmtp.pc" ]; then
+          echo "ERROR: ${INSTALL_ROOT}/lib/pkgconfig/libmtp.pc is missing"
+          status=1
+        fi
+        if ! compgen -G "${INSTALL_ROOT}/lib/libmtp*.dylib" > /dev/null; then
+          echo "ERROR: no libmtp dylib found in ${INSTALL_ROOT}/lib"
+          status=1
+        fi
+        if [ "$status" -ne 0 ]; then
+          echo "The dependency bundle has no libmtp, so libdivecomputer would be built without MTP"
+          echo "support and downloads from Garmin devices that use MTP would fail."
+          echo "Check the 'build deps' step for a libmtp build failure; if the bundle came from the"
+          echo "cache, it was saved by an older workflow and must be rebuilt."
+          exit 1
+        fi
+        echo "libmtp found in ${INSTALL_ROOT}"
+
+    # save the verified dependencies before anything else writes into the install-root
+    - name: save deps cache
+      if: steps.cache-deps.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6.1.0
+      with:
+        path: ${{ steps.get-install-root.outputs.path }}
+        key: ${{ steps.cache-deps.outputs.cache-primary-key }}
 
     - name: build Subsurface
       id: build
