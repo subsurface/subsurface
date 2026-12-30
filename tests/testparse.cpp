@@ -18,6 +18,7 @@
 #include <libxml/parser.h>
 #include <libxslt/transform.h>
 #include <libxslt/xsltutils.h>
+#include <QFile>
 #include <QTextStream>
 #include <QTemporaryDir>
 #include <QXmlStreamReader>
@@ -1517,5 +1518,38 @@ void TestParse::importGarminFitExcludedOverridesGasmix()
 	QCOMPARE(divelog.dives[0]->cylinders[1].cylinder_use, NOT_USED);
 }
 #endif
+
+// AI-generated (Claude)
+// SEAC dive_type 1 is open circuit, 2 is gauge and 3 is freedive. Gauge is not a
+// valid dive computer mode and is stored as open circuit, as for libdivecomputer.
+void TestParse::importSeacGaugeDiveIsOpenCircuit()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	QString path = dir.filePath("seac.db");
+	QVERIFY(QFile::copy(SUBSURFACE_TEST_DATA "/dives/TestDiveSeacSync.db", path));
+	QVERIFY(QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner));
+
+	// The unmodified fixture: both dives are dive_type 1, open circuit.
+	QCOMPARE(sqlite3_open(qPrintable(path), &_sqlite3_handle), 0);
+	QCOMPARE(parse_seac_buffer(_sqlite3_handle, 0, 0, 0, &divelog), 0);
+	QCOMPARE(divelog.dives.size(), 2);
+	for (auto &d: divelog.dives)
+		QCOMPARE(d->dcs[0].divemode, OC);
+	sqlite3_close(_sqlite3_handle);
+	_sqlite3_handle = nullptr;
+	divelog.clear();
+
+	// Dive 16 (the earlier one) becomes a gauge dive, dive 17 a freedive.
+	QCOMPARE(sqlite3_open(qPrintable(path), &_sqlite3_handle), 0);
+	QCOMPARE(sqlite3_exec(_sqlite3_handle, "UPDATE headers_dive SET dive_type = '2' WHERE dive_number = 16", NULL, NULL, NULL), SQLITE_OK);
+	QCOMPARE(sqlite3_exec(_sqlite3_handle, "UPDATE headers_dive SET dive_type = '3' WHERE dive_number = 17", NULL, NULL, NULL), SQLITE_OK);
+	QCOMPARE(parse_seac_buffer(_sqlite3_handle, 0, 0, 0, &divelog), 0);
+	QCOMPARE(divelog.dives.size(), 2);
+	QCOMPARE(divelog.dives[0]->number, 16);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, OC);
+	QCOMPARE(divelog.dives[1]->number, 17);
+	QCOMPARE(divelog.dives[1]->dcs[0].divemode, FREEDIVE);
+}
 
 QTEST_GUILESS_MAIN(TestParse)

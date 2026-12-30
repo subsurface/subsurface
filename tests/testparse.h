@@ -82,6 +82,8 @@ private slots:
 	void importGarminFitSidemountPromotesSecondTank();
 	void importGarminFitExcludedOverridesGasmix();
 #endif
+
+	void importSeacGaugeDiveIsOpenCircuit();
 private:
 	sqlite3 *_sqlite3_handle = NULL;
 };
