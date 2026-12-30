@@ -1557,6 +1557,11 @@ void DivePlannerPointsModel::createPlan(bool saveAsNew)
 		if (saveAsNew) {
 			// we were planning an old dive and save as a new dive
 			d->id = dive_getUniqID(); // Things will break horribly if we create dives with the same id.
+			// AI-generated (Claude)
+			// The new dive is a copy of the old one, with the planned dive computer. If the
+			// planner changed the mode of that dive computer, the overall mode follows the dive
+			// computers again, otherwise the overall mode of the old dive is kept.
+			d->divemode = current_dive->divemode_with_dc_mode(dcNr, d->get_dc(dcNr)->divemode);
 			addDive(d, false, false);
 		} else {
 			// we were planning an old dive and rewrite the plan
