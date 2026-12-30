@@ -4,6 +4,8 @@
 
 #include "core/dive.h"
 #include "core/divecomputer.h"
+#include "core/divelog.h"
+#include "core/statistics.h"
 
 // Build a dive with one dive computer per entry; entries may be out of range.
 static dive diveWithModes(std::initializer_list<int> modes)
@@ -110,3 +112,33 @@ void TestDiveDivemode::test_fixup_keeps_set_value()
 }
 
 QTEST_GUILESS_MAIN(TestDiveDivemode)
+
+// AI-generated (Claude)
+// The summary statistics by dive type count a dive in the type of its overall mode,
+// not of its first dive computer.
+void TestDiveDivemode::test_statistics_by_type_uses_overall_mode()
+{
+	divelog.clear();
+	auto make = [](timestamp_t when, divemode_t dc0, divemode_t overall) {
+		auto d = std::make_unique<dive>();
+		d->when = when;
+		d->duration = 30_min;
+		d->maxdepth = 20_m;
+		d->dcs[0].divemode = dc0;
+		d->dcs[0].duration = 30_min;
+		d->dcs[0].maxdepth = 20_m;
+		d->divemode = overall;
+		return d;
+	};
+	divelog.dives.register_dive(make(1000, OC, CCR));		// first dive computer OC, overall CCR
+	divelog.dives.register_dive(make(2000, CCR, OC));		// first dive computer CCR, overall OC
+	divelog.dives.register_dive(make(3000, FREEDIVE, UNDEF_COMP_TYPE));	// no overall mode: the dive computer
+
+	stats_summary stats = calculate_stats_summary(false);
+	QCOMPARE(stats.stats_by_type[0].selection_size, 3u);
+	QCOMPARE(stats.stats_by_type[OC + 1].selection_size, 1u);
+	QCOMPARE(stats.stats_by_type[CCR + 1].selection_size, 1u);
+	QCOMPARE(stats.stats_by_type[PSCR + 1].selection_size, 0u);
+	QCOMPARE(stats.stats_by_type[FREEDIVE + 1].selection_size, 1u);
+	divelog.clear();
+}

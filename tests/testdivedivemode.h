@@ -9,6 +9,7 @@ class TestDiveDivemode : public TestBase {
 	Q_OBJECT
 private slots:
 	void test_default_unset();
+	void test_statistics_by_type_uses_overall_mode();
 	void test_copy_copies_divemode();
 	void test_majority_single_dc();
 	void test_majority_two_same();
