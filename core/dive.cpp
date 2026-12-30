@@ -1082,30 +1082,64 @@ void dive::fixup_dive_dc(struct divecomputer &dc)
 }
 
 // AI-generated (Claude)
+/* The mode of the dive computer i, where the dive computer replace_idx (if it is
+ * not negative) is taken to have the mode replace_mode. */
+static divemode_t dc_mode_replaced(const std::vector<divecomputer> &dcs, size_t i, int replace_idx, divemode_t replace_mode)
+{
+	return static_cast<int>(i) == replace_idx ? replace_mode : dcs[i].divemode;
+}
+
+// AI-generated (Claude)
+/* The one place of the "most frequent mode" rule: the mode of most dive
+ * computers, modes outside [0, NUM_DIVEMODE) are ignored, on a tie the tied
+ * mode of the dive computer with the lowest index wins and if no dive computer
+ * has a valid mode the result is OC. */
+static divemode_t majority_divemode(const std::vector<divecomputer> &dcs, int replace_idx, divemode_t replace_mode)
+{
+	std::array<int, NUM_DIVEMODE> counts = {};
+	for (size_t i = 0; i < dcs.size(); ++i) {
+		divemode_t mode = dc_mode_replaced(dcs, i, replace_idx, replace_mode);
+		if (mode >= 0 && mode < NUM_DIVEMODE)
+			++counts[mode];
+	}
+
+	// Strict comparison keeps the first (lowest-index) DC's mode on a tie.
+	divemode_t best = OC;
+	int best_count = 0;
+	for (size_t i = 0; i < dcs.size(); ++i) {
+		divemode_t mode = dc_mode_replaced(dcs, i, replace_idx, replace_mode);
+		if (mode < 0 || mode >= NUM_DIVEMODE)
+			continue;
+		if (counts[mode] > best_count) {
+			best = mode;
+			best_count = counts[mode];
+		}
+	}
+	return best;
+}
+
+// AI-generated (Claude)
 /* Return the dive mode reported by most dive computers. Modes outside
  * [0, NUM_DIVEMODE) are ignored. On a tie, the tied mode of the dive
  * computer with the lowest index wins. If no dive computer has a valid
  * mode, return OC. */
 divemode_t dive::majority_dc_divemode() const
 {
-	std::array<int, NUM_DIVEMODE> counts = {};
-	for (const divecomputer &dc: dcs) {
-		if (dc.divemode >= 0 && dc.divemode < NUM_DIVEMODE)
-			++counts[dc.divemode];
-	}
+	return majority_divemode(dcs, -1, UNDEF_COMP_TYPE);
+}
 
-	// Strict comparison keeps the first (lowest-index) DC's mode on a tie.
-	divemode_t best = OC;
-	int best_count = 0;
-	for (const divecomputer &dc: dcs) {
-		if (dc.divemode < 0 || dc.divemode >= NUM_DIVEMODE)
-			continue;
-		if (counts[dc.divemode] > best_count) {
-			best = dc.divemode;
-			best_count = counts[dc.divemode];
-		}
-	}
-	return best;
+// AI-generated (Claude)
+/* Overall mode of this dive after the dive computer dc_nr gets the mode new_mode
+ * (for example because a replanned dive computer replaces it). If the mode of that
+ * dive computer is not changed, the dive computer set is effectively the same
+ * and the overall mode is kept as it is, so that a mode that the user set
+ * explicitly survives. Otherwise the overall mode is derived again from the dive
+ * computers, with the same rule as majority_dc_divemode(). */
+divemode_t dive::divemode_with_dc_mode(int dc_nr, divemode_t new_mode) const
+{
+	if (dc_nr < 0 || static_cast<size_t>(dc_nr) >= dcs.size() || dcs[dc_nr].divemode == new_mode)
+		return divemode;
+	return majority_divemode(dcs, dc_nr, new_mode);
 }
 
 // AI-generated (Claude)

@@ -790,10 +790,18 @@ void PasteDives::redo()
 // ***** ReplanDive *****
 ReplanDive::ReplanDive(dive *source) : d(current_dive),
 	when(0),
-	salinity(0)
+	salinity(0),
+	divemode(UNDEF_COMP_TYPE)
 {
 	if (!d)
 		return;
+
+	// AI-generated (Claude)
+	// The planner can change the mode of the dive computer that replaces the first
+	// one. If it does, the overall dive mode follows the dive computers again;
+	// if not, it is kept, so that a mode set by the user survives. This has to be
+	// done before the dive computer is taken out of the source dive.
+	divemode = d->divemode_with_dc_mode(0, source->dcs[0].divemode);
 
 	// Fix source. Things might be inconsistent after modifying the profile.
 	source->maxdepth = source->dcs[0].maxdepth = 0_m;
@@ -834,15 +842,26 @@ void ReplanDive::undo()
 	std::swap(d->surface_pressure, surface_pressure);
 	std::swap(d->duration, duration);
 	std::swap(d->salinity, salinity);
+
+	// AI-generated (Claude)
+	// Exchange the overall mode, but only after fixup_dive(), which fills an unset mode:
+	// the value is restored exactly, also if the previous mode was unset. MODE means the
+	// overall mode, so it is only announced if it changed.
+	divemode_t previousDivemode = d->divemode;
 	divelog.dives.fixup_dive(*d);
+	int changedFields = DiveField::DATETIME | DiveField::DURATION | DiveField::DEPTH |
+				  DiveField::NOTES | DiveField::SALINITY | DiveField::ATM_PRESS;
+	if (previousDivemode != divemode)
+		changedFields |= DiveField::MODE;
+	d->divemode = divemode;
+	divemode = previousDivemode;
 	d->invalidate_cache(); // Ensure that dive is written in git_save()
 
 	QVector<dive *> divesToNotify = { d };
 	// Note that we have to emit cylindersReset before divesChanged, because the divesChanged
 	// updates the profile, which is out-of-sync and gets confused.
 	emit diveListNotifier.cylindersReset(divesToNotify);
-	emit diveListNotifier.divesChanged(divesToNotify, DiveField::DATETIME | DiveField::DURATION | DiveField::DEPTH | DiveField::MODE |
-							  DiveField::NOTES | DiveField::SALINITY | DiveField::ATM_PRESS);
+	emit diveListNotifier.divesChanged(divesToNotify, changedFields);
 	if (!placingCommand())
 		setSelection({ d }, d, -1);
 }

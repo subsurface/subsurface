@@ -93,6 +93,7 @@ struct dive {
 	void fixup_dive();
 	divemode_t majority_dc_divemode() const;	/* most frequent dive computer mode; ties go to the lowest-index DC */
 	divemode_t get_divemode() const;	/* overall mode if set, otherwise the majority dive computer mode */
+	divemode_t divemode_with_dc_mode(int dc_nr, divemode_t new_mode) const;	/* overall mode after the mode of a dive computer was changed */
 	void fixup_dive_dc(struct divecomputer &dc);
 	timestamp_t endtime() const;		/* maximum over divecomputers (with samples) */
 	duration_t totaltime() const;		/* maximum over divecomputers (with samples) */

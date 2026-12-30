@@ -25,6 +25,12 @@ private slots:
 	void editModeOnlyChangesOverallMode();
 	void editModeMultipleDives();
 	void editModeSurvivesXmlReload();
+	void replanChangesDcModeRecomputesOverall();
+	void replanKeepingDcModeKeepsOverallOverride();
+	void replanRestoresUnsetOverallMode();
+	void replanMultipleDiveComputers();
+	void replanAnnouncesModeOnlyIfOverallChanged();
+	void divemodeWithDcMode();
 };
 
 #endif // TESTDIVEMODECOMMANDS_H

@@ -12,6 +12,7 @@
 #include "core/sample.h"
 #include "core/pref.h"
 #include "core/selection.h"
+#include "core/subsurface-qt/divelistnotifier.h"
 
 #include <algorithm>
 #include <memory>
@@ -319,6 +320,218 @@ void TestDivemodeCommands::editModeSurvivesXmlReload()
 	QCOMPARE(parse_file(path.constData(), &divelog), 0);
 	QCOMPARE(static_cast<int>(divelog.dives.size()), 1);
 	QVERIFY(logState() == edited);
+}
+
+// AI-generated (Claude)
+namespace {
+// The dive that the desktop planner hands to Command::replanDive(): a dive with the
+// planned dive computer in its first dive computer. Its dive computer and cylinders
+// are consumed by the command.
+std::unique_ptr<dive> plannedDive(divemode_t mode)
+{
+	auto d = std::make_unique<dive>();
+	d->when = 1000;
+	d->dcs[0].divemode = mode;
+	d->dcs[0].duration = 100_sec;
+	d->dcs[0].maxdepth = 10_m;
+	d->cylinders.push_back(cylinder_t());
+	d->cylinders.push_back(cylinder_t());
+	d->cylinders.back().cylinder_use = DILUENT;
+	return d;
+}
+
+// Replan the current dive with a planned dive computer of the given mode
+void replan(divemode_t mode)
+{
+	auto source = plannedDive(mode);
+	Command::replanDive(source.get());
+}
+
+// The fields of the divesChanged() notifications of the dives, as long as it exists
+struct ModeSpy {
+	std::vector<bool> mode;
+	QMetaObject::Connection connection;
+	ModeSpy()
+	{
+		connection = QObject::connect(&diveListNotifier, &DiveListNotifier::divesChanged,
+					      [this](const QVector<dive *> &, DiveField field) { mode.push_back(field.mode); });
+	}
+	~ModeSpy() { QObject::disconnect(connection); }
+};
+} // namespace
+
+// AI-generated (Claude)
+// A replan that changes the mode of the dive computer changes the overall mode too.
+void TestDivemodeCommands::replanChangesDcModeRecomputesOverall()
+{
+	dive *d = addDive(1000, { OC }, OC);
+	selectDives({ d });
+	State before = logState();
+
+	replan(CCR);
+	State after = { { CCR, { CCR } } };
+	checkUndoRedo(before, after);
+}
+
+// AI-generated (Claude)
+// A replan that keeps the mode of the dive computer keeps an overall mode that the
+// user set. If the mode of the dive computer does change, the user value is replaced
+// and undo brings it back.
+void TestDivemodeCommands::replanKeepingDcModeKeepsOverallOverride()
+{
+	dive *d = addDive(1000, { OC }, PSCR);
+	selectDives({ d });
+	State before = logState();
+
+	replan(OC);
+	QVERIFY((logState() == State { { PSCR, { OC } } }));
+	checkUndoRedo(before, before);
+
+	// The command is still on the undo stack, undo it and replan with another mode
+	std::unique_ptr<QAction> undo(Command::undoAction(nullptr));
+	undo->trigger();
+	replan(CCR);
+	State after = { { CCR, { CCR } } };
+	checkUndoRedo(before, after);
+	undo->trigger();
+	QVERIFY(logState() == before);
+}
+
+// AI-generated (Claude)
+// Undo restores an unset overall mode as unset, although fixup_dive() fills it in.
+void TestDivemodeCommands::replanRestoresUnsetOverallMode()
+{
+	dive *d = addDive(1000, { OC }, UNDEF_COMP_TYPE);
+	selectDives({ d });
+	State before = logState();
+	QCOMPARE(d->divemode, UNDEF_COMP_TYPE);
+
+	replan(CCR);
+	State after = { { CCR, { CCR } } };
+	checkUndoRedo(before, after);
+}
+
+// AI-generated (Claude)
+// Only the first dive computer is replaced, the others stay as they are. The overall
+// mode follows the dive computers by the majority rule, the first one wins a tie.
+void TestDivemodeCommands::replanMultipleDiveComputers()
+{
+	// OC + CCR, a tie that the first dive computer wins; the planned CCR makes CCR + CCR
+	{
+		dive *d = addDive(1000, { OC, CCR }, OC);
+		selectDives({ d });
+		State before = logState();
+		replan(CCR);
+		checkUndoRedo(before, State { { CCR, { CCR, CCR } } });
+		divelog.clear();
+		Command::clear();
+	}
+	// OC + CCR with a user value, replanned to PSCR: a tie again, PSCR is the first dive computer
+	{
+		dive *d = addDive(1000, { OC, CCR }, FREEDIVE);
+		selectDives({ d });
+		State before = logState();
+		replan(PSCR);
+		checkUndoRedo(before, State { { PSCR, { PSCR, CCR } } });
+		divelog.clear();
+		Command::clear();
+	}
+	// OC + CCR + CCR: the majority stays CCR when the first dive computer becomes PSCR
+	{
+		dive *d = addDive(1000, { OC, CCR, CCR }, CCR);
+		selectDives({ d });
+		State before = logState();
+		replan(PSCR);
+		checkUndoRedo(before, State { { CCR, { PSCR, CCR, CCR } } });
+		divelog.clear();
+		Command::clear();
+	}
+	// CCR + OC + OC, replanned to OC: all dive computers are OC now
+	{
+		dive *d = addDive(1000, { CCR, OC, OC }, OC);
+		selectDives({ d });
+		State before = logState();
+		replan(OC);
+		checkUndoRedo(before, State { { OC, { OC, OC, OC } } });
+	}
+}
+
+// AI-generated (Claude)
+// DiveField::MODE means the overall mode: it is only announced if that changed.
+void TestDivemodeCommands::replanAnnouncesModeOnlyIfOverallChanged()
+{
+	std::unique_ptr<QAction> undo(Command::undoAction(nullptr));
+	std::unique_ptr<QAction> redo(Command::redoAction(nullptr));
+
+	// Overall mode changes: announced by the replan, by undo and by redo
+	{
+		dive *d = addDive(1000, { OC }, OC);
+		selectDives({ d });
+		ModeSpy spy;
+		replan(CCR);
+		undo->trigger();
+		redo->trigger();
+		QVERIFY((spy.mode == std::vector<bool> { true, true, true }));
+		divelog.clear();
+		Command::clear();
+	}
+	// The dive computer mode changes but the majority is the same as before
+	{
+		dive *d = addDive(1000, { OC, CCR, CCR }, CCR);
+		selectDives({ d });
+		ModeSpy spy;
+		replan(PSCR);
+		undo->trigger();
+		redo->trigger();
+		QVERIFY((spy.mode == std::vector<bool> { false, false, false }));
+		divelog.clear();
+		Command::clear();
+	}
+	// The user value is kept
+	{
+		dive *d = addDive(1000, { OC }, PSCR);
+		selectDives({ d });
+		ModeSpy spy;
+		replan(OC);
+		undo->trigger();
+		redo->trigger();
+		QVERIFY((spy.mode == std::vector<bool> { false, false, false }));
+	}
+}
+
+// AI-generated (Claude)
+// The rule that Command::replanDive() and the planner use when a replanned dive is
+// saved as a new dive (DivePlannerPointsModel::createPlan(true)): the overall mode of
+// the old dive is kept if the mode of the planned dive computer is the same as the
+// one that it replaces, otherwise it is derived from the dive computers again.
+void TestDivemodeCommands::divemodeWithDcMode()
+{
+	dive d;
+	d.dcs.clear();
+	for (divemode_t mode: { OC, CCR })
+		d.dcs.emplace_back().divemode = mode;
+
+	// The same mode: the overall mode is not touched, whatever it is
+	for (divemode_t overall: { OC, CCR, PSCR, FREEDIVE, UNDEF_COMP_TYPE }) {
+		d.divemode = overall;
+		QCOMPARE(d.divemode_with_dc_mode(0, OC), overall);
+		QCOMPARE(d.divemode_with_dc_mode(1, CCR), overall);
+	}
+
+	// Another mode: derived again, the first dive computer wins a tie
+	d.divemode = FREEDIVE;
+	QCOMPARE(d.divemode_with_dc_mode(0, CCR), CCR);	// CCR + CCR
+	QCOMPARE(d.divemode_with_dc_mode(0, PSCR), PSCR);	// PSCR + CCR, tie
+	QCOMPARE(d.divemode_with_dc_mode(1, OC), OC);	// OC + OC
+	QCOMPARE(d.divemode_with_dc_mode(1, PSCR), OC);	// OC + PSCR, tie
+	// The dive itself is not modified
+	QCOMPARE(d.divemode, FREEDIVE);
+	QCOMPARE(d.dcs[0].divemode, OC);
+	QCOMPARE(d.dcs[1].divemode, CCR);
+
+	// Not a dive computer of the dive: nothing to do
+	QCOMPARE(d.divemode_with_dc_mode(2, CCR), FREEDIVE);
+	QCOMPARE(d.divemode_with_dc_mode(-1, CCR), FREEDIVE);
 }
 
 QTEST_MAIN(TestDivemodeCommands)

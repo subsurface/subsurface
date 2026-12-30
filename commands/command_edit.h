@@ -336,6 +336,7 @@ class ReplanDive : public Base {
 	pressure_t surface_pressure;
 	duration_t duration;
 	int salinity;
+	divemode_t divemode;	// AI-generated (Claude): overall dive mode, see the constructor
 public:
 	// Dive computer(s) and cylinders(s) of the source dive will be reset!
 	ReplanDive(dive *source);
