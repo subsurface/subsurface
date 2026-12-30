@@ -6,6 +6,7 @@
 #include "core/divesite.h"
 #include "core/pref.h"
 
+#include <algorithm>
 #include <memory>
 
 void TestCommunitySiteLinks::initTestCase()
@@ -122,6 +123,33 @@ void TestCommunitySiteLinks::testMergeKeepsTheLink()
 	other->ref = "osm:node/123";
 	Command::mergeDiveSites(kept, { merged, other });
 	QCOMPARE(kept->ref, std::string());
+}
+
+// The sites at one place are those within a metre and those with the same
+// link, wherever they are; the site asked about comes first.
+void TestCommunitySiteLinks::testFindsSitesAtTheSamePlace()
+{
+	const location_t here = create_location(-33.868200, 151.297300);
+	dive_site *wall = divelog.sites.create("E1 to the wall", here);
+	dive_site *loop = divelog.sites.create("E1 shallow loop", here);
+	dive_site *beside = divelog.sites.create("Half a meter north", create_location(-33.8681955, 151.297300));
+	dive_site *near = divelog.sites.create("Five meters north", create_location(-33.868155, 151.297300));
+	dive_site *nowhere = divelog.sites.create("No position");
+	dive_site *alsoNowhere = divelog.sites.create("No position either");
+
+	std::vector<dive_site *> found = divelog.sites.get_all_at_same_place(*loop);
+	QCOMPARE(found.size(), (size_t)3);
+	QCOMPARE(found[0], loop);
+	QVERIFY(std::find(found.begin(), found.end(), wall) != found.end());
+	QVERIFY(std::find(found.begin(), found.end(), beside) != found.end());
+
+	// No position is not a place that sites share.
+	QCOMPARE(divelog.sites.get_all_at_same_place(*nowhere), std::vector<dive_site *>{ nowhere });
+
+	// A link is, for a site further away and for one without a position.
+	near->ref = alsoNowhere->ref = "osm:node/3338691785";
+	found = divelog.sites.get_all_at_same_place(*near);
+	QCOMPARE(found, (std::vector<dive_site *>{ near, alsoNowhere }));
 }
 
 // Taking a community site's name and position is one undo step, and a value

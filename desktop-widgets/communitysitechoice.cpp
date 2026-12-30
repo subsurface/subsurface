@@ -145,6 +145,33 @@ int CommunitySiteChoice::setForSelectedDives(QWidget *parent, QString name, QGeo
 	}
 }
 
+// The diver chose one of their own sites on a flag's card: no question, as it
+// was picked by name and can be undone.
+void CommunitySiteChoice::useSiteForSelectedDives(uint32_t uuid)
+{
+	dive_site *ds = divelog.sites.get_by_uuid(uuid);
+	if (current_dive && ds)
+		Command::editDiveSite(ds, false);
+}
+
+// The diver clicked "New site here" on a flag's card: ask for the name, then
+// make a site at the same place for the selected dives. It takes the position
+// and the community link, but no notes or description.
+void CommunitySiteChoice::makeSiteAtSamePlace(QWidget *parent, uint32_t uuid)
+{
+	const dive_site *ds = divelog.sites.get_by_uuid(uuid);
+	if (!current_dive || !ds)
+		return;
+	// Copy what's needed: the site can go while the question is open.
+	const location_t location = ds->location;
+	const std::string ref = ds->ref;
+	const dive *asked = current_dive;
+	const QString name = askName(parent);
+	if (name.isEmpty() || current_dive != asked)
+		return;
+	Command::editDiveSiteNewLinked(name, location, ref, false);
+}
+
 // The diver clicked "Use this site" on the map's card. A dive without a site
 // just gets it. A dive that already has one could mean either "my site is
 // this one" (link it, keeping everything the diver wrote) or "this dive was

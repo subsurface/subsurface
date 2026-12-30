@@ -54,6 +54,8 @@ public:
 	Q_INVOKABLE bool hasLinkedFlag(const QString &ref) const;
 	Q_INVOKABLE int selectedDiveCount() const;
 	Q_INVOKABLE void useCommunitySite(const QString &ref);
+	Q_INVOKABLE unsigned int siteUuid(struct dive_site *ds) const;
+	Q_INVOKABLE QVariantMap flagCard(unsigned int uuid) const;
 	void setSelected(const std::vector<dive_site *> divesites);
 	QString pluginObject();
 	bool editMode() const;
@@ -85,6 +87,10 @@ signals:
 	void logRevisionChanged();
 	// The diver chose the community site ref, e.g. "osm:node/123", for the selected dives.
 	void communitySiteChosen(const QString &ref);
+	// On a flag's card, the diver chose one of their own sites for the
+	// selected dives, or wants a new one where the flag is.
+	void ownSiteChosen(unsigned int uuid);
+	void newSiteWanted(unsigned int uuid);
 };
 
 #endif

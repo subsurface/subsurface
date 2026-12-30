@@ -1753,6 +1753,15 @@ Either step can be undone with _Edit -> Undo_. As with other edits of several di
 _Editing several selected dives simultaneously_), the site changes for the selected dives
 that had the same site as the current dive.
 
+Once one of your sites is linked, its flag takes the place of the community site's dot. Hover
+over the flag to see a card with your sites at that place: those within about a meter of it, and
+those linked to the same community site. If dives are selected, each site except the dive's own
+has a button that uses it for them, and *New site here...* asks for a name, makes another site
+with the same position and link, and uses that for them, for example for a second dive that
+starts from the same place. A flag also has this card if several of your sites are at the
+same place, linked or not. Clicking a flag still
+selects the dives there.
+
 Only places that are dive sites in their own right can be chosen. A place where divers get
 in, or a thing to see during a dive, is shown on the map but can't be a dive's site.
 

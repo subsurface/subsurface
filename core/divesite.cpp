@@ -54,6 +54,25 @@ std::vector<dive_site *> dive_site_table::get_all_by_ref(const std::string &ref)
 	return res;
 }
 
+// AI-generated (Claude)
+// The site itself, and the others that are at the same place: within about a
+// metre of it, or linked to the same community site (the diver can have kept
+// another position for one of them). The site given comes first.
+std::vector<dive_site *> dive_site_table::get_all_at_same_place(const dive_site &site) const
+{
+	const unsigned int same_place_m = 1;
+	std::vector<dive_site *> res;
+	for (const auto &ds: *this) {
+		if (ds.get() == &site)
+			res.insert(res.begin(), ds.get());
+		else if ((!site.ref.empty() && ds->ref == site.ref) ||
+			 (site.has_gps_location() && ds->has_gps_location() &&
+			  get_distance(site.location, ds->location) <= same_place_m))
+			res.push_back(ds.get());
+	}
+	return res;
+}
+
 /* there could be multiple sites at the same GPS fix - return the first one */
 dive_site *dive_site_table::get_by_gps(const location_t *loc) const
 {

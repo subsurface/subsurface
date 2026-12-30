@@ -267,9 +267,10 @@ int editDiveSiteNew(const QString &newName, bool currentDiveOnly)
 }
 
 // AI-generated (Claude)
-// Make a new site from a community site, linked to it by ref, and use it for
-// the dives; one undo step. Other sites can be linked to ref already: the
-// caller decides whether to use one of those instead.
+// Make a new site from a community site, linked to it by ref (which can be
+// empty, for no link), and use it for the dives; one undo step. Other sites
+// can be linked to ref already: the caller decides whether to use one of
+// those instead.
 int editDiveSiteNewLinked(const QString &newName, location_t location, const std::string &ref, bool currentDiveOnly)
 {
 	return execute_edit(new EditDiveSiteNew(newName, location, ref, currentDiveOnly));

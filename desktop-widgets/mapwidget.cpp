@@ -65,6 +65,12 @@ void MapWidget::doneLoading(QQuickWidget::Status status)
 	m_mapHelper->setProperty("canUseCommunitySites", true);
 	connect(m_mapHelper, &MapWidgetHelper::communitySiteChosen, this,
 		[this](const QString &ref) { CommunitySiteChoice::useForSelectedDives(this, ref); });
+	// And a flag's card can choose one of the user's own sites, or make one.
+	// Queued, as this rebuilds the card that the click came from.
+	connect(m_mapHelper, &MapWidgetHelper::ownSiteChosen, this,
+		[](unsigned int uuid) { CommunitySiteChoice::useSiteForSelectedDives(uuid); }, Qt::QueuedConnection);
+	connect(m_mapHelper, &MapWidgetHelper::newSiteWanted, this,
+		[this](unsigned int uuid) { CommunitySiteChoice::makeSiteAtSamePlace(this, uuid); }, Qt::QueuedConnection);
 }
 
 void MapWidget::centerOnDiveSite(struct dive_site *ds)

@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QGeoCoordinate>
 #include <QString>
+#include <cstdint>
 
 class QWidget;
 
@@ -21,6 +22,12 @@ public:
 	// ask whether to link that site to the community site or use another site.
 	// ref is a copy: the community sites can be read again while it asks.
 	static void useForSelectedDives(QWidget *parent, QString ref);
+
+	// From the card on one of the user's own flags: use that site, or ask for
+	// a name and make a new site at the same place, with the same link. The
+	// sites are given by uuid, as they can go while the card is shown.
+	static void useSiteForSelectedDives(uint32_t uuid);
+	static void makeSiteAtSamePlace(QWidget *parent, uint32_t uuid);
 
 	// From the site search, where choosing a site replaces the dive's site as
 	// usual: use the user's site linked to ref, asking which if there are

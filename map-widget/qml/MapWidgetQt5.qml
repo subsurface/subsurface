@@ -88,6 +88,8 @@ Item {
 				// A card that the move took near the edge changes sides.
 				if (communityCard.visible)
 					communityCard.updateSide()
+				if (flagCard.visible)
+					flagCard.updateSide()
 			}
 		}
 
@@ -99,6 +101,15 @@ Item {
 				return false
 			var r = parseInt(colour.substr(1, 2), 16), g = parseInt(colour.substr(3, 2), 16), b = parseInt(colour.substr(5, 2), 16)
 			return 0.299 * r + 0.587 * g + 0.114 * b > 160
+		}
+
+		// AI-generated (Claude)
+		// text with %1, %2 and so on replaced by the values. Chained calls of
+		// arg() would also replace a "%2" in a site's name.
+		function fillIn(text, values) {
+			return text.replace(/%([1-9])/g, function(marker, number) {
+				return number <= values.length ? values[number - 1] : marker
+			})
 		}
 
 		// AI-generated (Claude)
@@ -189,6 +200,17 @@ Item {
 					MouseArea {
 						drag.target: (mapHelper.editMode && model.isSelected) ? mapItem : undefined
 						anchors.fill: parent
+						// AI-generated (Claude): the flag's card, on the desktop.
+						hoverEnabled: mapHelper.canUseCommunitySites
+						onContainsMouseChanged: {
+							if (containsMouse)
+								flagCard.show(model.divesite, mapItemImage.width, mapItemImage.height)
+							else
+								flagCard.leave()
+						}
+						// The flags are made anew as the log changes, without
+						// saying that the mouse left them.
+						Component.onDestruction: if (flagCard) flagCard.leave()
 						onClicked: {
 							if (!mapHelper.editMode && model.divesite)
 								mapHelper.selectedLocationChanged(model.divesite)
@@ -292,6 +314,7 @@ Item {
 				communityCard.hasSite = true
 				communityCard.hovered = true
 				communityCardLeaveTimer.stop()
+				flagCard.hovered = false
 			}
 			// Show what is known about a site, from its dot or as read again.
 			function fill(site) {
@@ -516,6 +539,231 @@ Item {
 					anchors.fill: parent
 					hoverEnabled: true
 					acceptedButtons: Qt.NoButton
+					z: -1
+				}
+			}
+		}
+
+		// AI-generated (Claude)
+		// The card on one of the user's own flags, shown while the mouse is over
+		// the flag or the card: the user's sites at that place, each of which can
+		// be used for the selected dives, and a way to make another there. Only
+		// flags with something to choose have one; see MapWidgetHelper::flagCard().
+		// Clicking a flag still selects its dives, which is why this card is for
+		// hovering only: a click would change the dives it is about to edit. Flags
+		// can't be reached from the keyboard, but what the card does can be done
+		// there too, in the dive's location field and on the dive site's page.
+		MapQuickItem {
+			id: flagCard
+			property real uuid: 0
+			property real flagWidth: 0
+			property real flagHeight: 0
+			property bool hovered: false
+			property real anchorX: 0
+			property real anchorY: 0
+			// Read again whenever the log changes, e.g. after a site was chosen.
+			property var info: { mapHelper.logRevision; return mapHelper.flagCard(uuid) }
+			property var sites: info.sites !== undefined ? info.sites : []
+			property int diveCount: { mapHelper.logRevision; return mapHelper.selectedDiveCount() }
+			property real maxTextWidth: Math.max(120, map.width / 2)
+			onInfoChanged: {
+				if (info.coordinate !== undefined) {
+					coordinate = info.coordinate
+					updateSide()
+				}
+			}
+			visible: mapHelper.canUseCommunitySites && !mapHelper.editMode && sites.length > 0 &&
+				 (hovered || flagCardArea.containsMouse)
+			anchorPoint.x: anchorX
+			anchorPoint.y: anchorY
+			z: 11
+
+			// The mouse is over the flag of this site, drawn this large.
+			function show(site, width, height) {
+				flagCardLeaveTimer.stop()
+				communityCard.hovered = false
+				flagCard.flagWidth = width
+				flagCard.flagHeight = height
+				flagCard.uuid = mapHelper.siteUuid(site)
+				flagCard.hovered = true
+				flagCardList.contentY = 0
+				updateSide()
+			}
+			// The mouse left the flag: hide the card soon, unless it moved onto the card.
+			function leave() {
+				flagCardLeaveTimer.restart()
+			}
+			// Beside the flag, which stands on its left edge: to its right, or to
+			// its left near the map's right edge. On a map too narrow for either
+			// it goes below or above, so that the flag can still be clicked. It
+			// never goes past the map's edges.
+			function updateSide() {
+				var spot = map.fromCoordinate(flagCard.coordinate, false)
+				var width = flagCardBox.width
+				var height = flagCardBox.height
+				var left = spot.x + flagCard.flagWidth
+				var top = spot.y - flagCard.flagHeight / 2 - height / 2
+				if (left + width > map.width) {
+					left = spot.x - width
+					if (left < 0) {
+						left = spot.x
+						top = spot.y + height <= map.height ? spot.y : spot.y - flagCard.flagHeight - height
+					}
+				}
+				left = Math.max(0, Math.min(left, map.width - width))
+				flagCard.anchorX = spot.x - left
+				top = Math.max(0, Math.min(top, map.height - height))
+				flagCard.anchorY = spot.y - top
+			}
+			Timer {
+				id: flagCardLeaveTimer
+				interval: 300
+				onTriggered: flagCard.hovered = false
+			}
+
+			sourceItem: Rectangle {
+				id: flagCardBox
+				width: flagCardColumn.width + 12
+				height: flagCardColumn.height + 8
+				onWidthChanged: flagCard.updateSide()
+				onHeightChanged: flagCard.updateSide()
+				radius: 3
+				color: "white"
+				border.color: "#555555"
+				Column {
+					id: flagCardColumn
+					x: 6; y: 4
+					spacing: 3
+					Text {
+						textFormat: Text.PlainText
+						text: flagCard.sites.length === 1 ? qsTr("Your site here") : qsTr("Your sites here")
+						font.pointSize: 9.0
+						font.bold: true
+					}
+					// About five sites; the rest scroll.
+					Flickable {
+						id: flagCardList
+						width: flagCardRows.width + (flagCardBar.visible ? 8 : 0)
+						height: Math.min(flagCardRows.height, 130)
+						contentWidth: flagCardRows.width
+						contentHeight: flagCardRows.height
+						interactive: contentHeight > height
+						boundsBehavior: Flickable.StopAtBounds
+						clip: true
+						Column {
+							id: flagCardRows
+							spacing: 3
+							Repeater {
+								model: flagCard.sites
+								delegate: Row {
+									id: flagRow
+									spacing: 8
+									// What the name leaves room for, so that the button stays on the map.
+									property real besideName: modelData.isDiveSite ? flagHere.width + 8 : flagUse.visible ? flagUse.width + 8 : 0
+									Text {
+										anchors.verticalCenter: parent.verticalCenter
+										textFormat: Text.PlainText
+										text: {
+											var dives = modelData.dives === 1 ? qsTr("1 dive") : qsTr("%n dives", "", modelData.dives)
+											//: One of the diver's own sites and its number of dives, e.g. "Gordons Bay (12 dives)".
+											return map.fillIn(qsTr("%1 (%2)"), [modelData.name, dives])
+										}
+										width: Math.min(implicitWidth, flagCard.maxTextWidth, Math.max(60, map.width - 40 - flagRow.besideName))
+										elide: Text.ElideMiddle
+										font.pointSize: 9.0
+									}
+									Text {
+										id: flagHere
+										visible: modelData.isDiveSite
+										anchors.verticalCenter: parent.verticalCenter
+										text: qsTr("This dive's site")
+										font.pointSize: 9.0
+										font.italic: true
+									}
+									Rectangle {
+										id: flagUse
+										visible: flagCard.diveCount > 0 && !modelData.isDiveSite
+										width: flagUseText.width + 12
+										height: flagUseText.height + 6
+										radius: 3
+										color: flagUseArea.pressed ? "#0f4a78" : "#1769aa"
+										Text {
+											id: flagUseText
+											x: 6; y: 3
+											text: flagCard.diveCount === 1 ? qsTr("Use for this dive")
+														       : qsTr("Use for the %n selected dives", "", flagCard.diveCount)
+											width: Math.min(implicitWidth, flagCard.maxTextWidth - 12)
+											wrapMode: Text.Wrap
+											font.pointSize: 9.0
+											color: "white"
+										}
+										MouseArea {
+											id: flagUseArea
+											anchors.fill: parent
+											cursorShape: Qt.PointingHandCursor
+											onClicked: mapHelper.ownSiteChosen(modelData.uuid)
+										}
+									}
+								}
+							}
+						}
+						// Shows that there is more, and where in the list this is.
+						Rectangle {
+							id: flagCardBar
+							visible: flagCardRows.height > flagCardList.height
+							parent: flagCardList
+							x: flagCardList.width - 4
+							y: flagCardList.visibleArea.yPosition * flagCardList.height
+							width: 4
+							height: flagCardList.visibleArea.heightRatio * flagCardList.height
+							radius: 2
+							color: "#aaaaaa"
+						}
+					}
+					Text {
+						visible: flagCard.diveCount > 0
+						text: qsTr("New site here...")
+						font.pointSize: 9.0
+						font.underline: true
+						color: "#1769aa"
+						MouseArea {
+							anchors.fill: parent
+							cursorShape: Qt.PointingHandCursor
+							onClicked: mapHelper.newSiteWanted(flagCard.uuid)
+						}
+					}
+					Text {
+						visible: text !== ""
+						textFormat: Text.PlainText
+						text: {
+							var info = flagCard.info
+							if (info.communityName === undefined || info.communityName === "")
+								return ""
+							// With several sites here, say which one is linked.
+							if (flagCard.sites.length > 1) {
+								//: A dive site's link, e.g. "“E1 shallow loop” is linked to “Gordons Bay” from OpenStreetMap".
+								return info.sourceName !== "" ? map.fillIn(qsTr("“%1” is linked to “%2” from %3"), [info.flaggedName, info.communityName, info.sourceName])
+											      : map.fillIn(qsTr("“%1” is linked to %2"), [info.flaggedName, info.communityName])
+							}
+							//: A dive site's link, e.g. "Linked to “Gordons Bay” from OpenStreetMap".
+							return info.sourceName !== "" ? map.fillIn(qsTr("Linked to “%1” from %2"), [info.communityName, info.sourceName])
+										      : qsTr("Linked to %1").arg(info.communityName)
+						}
+						width: Math.min(implicitWidth, flagCard.maxTextWidth)
+						wrapMode: Text.Wrap
+						font.pointSize: 9.0
+						color: "#555555"
+					}
+				}
+				// Keeps the card open while the mouse is over it, and under the
+				// buttons (z: -1), so they get the clicks. Clicks elsewhere on the
+				// card stop here: on a flag beneath they would change the selection.
+				// So does the wheel at the end of the list, which would zoom the map.
+				MouseArea {
+					id: flagCardArea
+					anchors.fill: parent
+					hoverEnabled: true
+					onWheel: {}
 					z: -1
 				}
 			}

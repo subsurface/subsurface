@@ -20,6 +20,7 @@ private slots:
 	void testUpdateIsOneUndoStep();
 	void testMergeKeepsTheLink();
 	void testMergeKeepsASharedLink();
+	void testFindsSitesAtTheSamePlace();
 };
 
 #endif
