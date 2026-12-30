@@ -1924,4 +1924,59 @@ void TestParse::divemodeImportMergeRecomputes()
 	QCOMPARE(divelog.dives[0]->divemode, CCR);
 }
 
+// AI-generated (Claude)
+// The mode column of the summary CSV is the overall dive mode: the dive level divemode
+// if the XML has one (it is only written if it differs from the majority of the dive
+// computers), otherwise the mode of most dive computers, the first one wins a tie.
+// Open circuit without an explicit mode is an empty field, as it always was.
+void TestParse::exportCSVDiveSummaryDiveMode()
+{
+	struct Case {
+		std::string diveAttrs;
+		std::string dcs;
+		std::string expected;
+	};
+	// divemodeDc() sets the model itself, so build the dive computers by hand
+	auto dcm = [](const std::string &model, const std::string &dctype) {
+		return "<divecomputer model='" + model + "'" + (dctype.empty() ? "" : " dctype='" + dctype + "'") +
+		       ">\n<depth max='10.0 m' mean='5.0 m' />\n<sample time='0:10 min' depth='5.0 m' />\n</divecomputer>\n";
+	};
+	std::vector<Case> cases = {
+		{ "", dcm("A", ""), "" },					// OC
+		{ "", dcm("A", "CCR"), "CCR" },					// one dive computer
+		{ " divemode='CCR'", dcm("A", "OC"), "CCR" },			// overall differs from DC 1
+		{ " divemode='Freedive'", dcm("A", "CCR") + dcm("B", "CCR"), "Freedive" },
+		{ "", dcm("A", "") + dcm("B", "CCR") + dcm("C", "CCR"), "CCR" },	// DC 1 in the minority
+		{ "", dcm("A", "") + dcm("B", "CCR"), "" },			// tie: the first dive computer, OC
+		{ "", dcm("A", "CCR") + dcm("B", ""), "CCR" },			// tie: the first dive computer, CCR
+		{ "", dcm("A", "PSCR") + dcm("B", "CCR") + dcm("C", "CCR") + dcm("D", "PSCR"), "PSCR" },
+		{ "", dcm("A", "Freedive") + dcm("B", "") + dcm("C", "") , "" },
+	};
+	std::string dives;
+	int number = 1;
+	for (const Case &c: cases) {
+		dives += "<dive number='" + std::to_string(number) + "' date='2020-01-" + (number < 10 ? "0" : "") + std::to_string(number) +
+			 "' time='10:00:00' duration='10:00 min'" + c.diveAttrs + ">\n"
+			 "<cylinder size='3.0 l' workpressure='200.0 bar' description='Dil' o2='21.0%' start='200.0 bar' end='150.0 bar' use='diluent' />\n"
+			 "<cylinder size='12.0 l' workpressure='200.0 bar' description='AL80' start='200.0 bar' end='150.0 bar' />\n" +
+			 c.dcs + "</dive>\n";
+		++number;
+	}
+	std::string xml = "<divelog program='subsurface' version='3'>\n<dives>\n" + dives + "</dives>\n</divelog>\n";
+	QCOMPARE(divemodeParse(xml), 0);
+	QCOMPARE(divelog.dives.size(), static_cast<int>(cases.size()));
+
+	export_dives_xslt("testcsvexportdivemode.csv", 0, 0, "xml2summarycsv.xslt", false);
+	QFile f("testcsvexportdivemode.csv");
+	QVERIFY(f.open(QIODevice::ReadOnly));
+	QStringList lines = QString::fromUtf8(f.readAll()).split('\n', Qt::SkipEmptyParts);
+	QCOMPARE(lines.size(), static_cast<int>(cases.size()) + 1); // header
+	QCOMPARE(lines[0].split(',')[7], QString("mode"));
+	for (size_t i = 0; i < cases.size(); ++i) {
+		QStringList fields = lines[i + 1].split(',');
+		QCOMPARE(fields[0], QString::number(i + 1));
+		QCOMPARE(fields[7], QString::fromStdString(cases[i].expected));
+	}
+}
+
 QTEST_GUILESS_MAIN(TestParse)

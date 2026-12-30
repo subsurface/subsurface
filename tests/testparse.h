@@ -103,6 +103,7 @@ private slots:
 	void divemodeImportUddfCcr();
 	void divemodeImportLegacyDiveLevelFile();
 	void divemodeImportMergeRecomputes();
+	void exportCSVDiveSummaryDiveMode();
 private:
 	sqlite3 *_sqlite3_handle = NULL;
 };

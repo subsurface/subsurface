@@ -139,10 +139,13 @@
     </xsl:choose>
     <xsl:value-of select="$fs"/>
 
-    <!-- Dive mode -->
-    <xsl:if test="divecomputer[1]/@dctype != ''">
+    <!-- Dive mode: the overall dive mode -->
+    <xsl:variable name="overallDiveMode">
+      <xsl:call-template name="overallDiveMode"/>
+    </xsl:variable>
+    <xsl:if test="$overallDiveMode != ''">
       <xsl:call-template name="CsvEscape">
-        <xsl:with-param name="value" select="divecomputer[1]/@dctype"/>
+        <xsl:with-param name="value" select="$overallDiveMode"/>
       </xsl:call-template>
     </xsl:if>
     <xsl:value-of select="$fs"/>
@@ -580,4 +583,74 @@
       <xsl:with-param name="value" select="@gps"/>
     </xsl:call-template>
   </xsl:template>
+
+  <!-- AI-generated (Claude) -->
+  <!-- The overall dive mode of the dive that is the context node. The dive level
+       divemode attribute is the overall mode, the XML writer only writes it if it
+       differs from the majority of the dive computers. Without it the overall mode is
+       the mode of most dive computers (a missing dctype is OC), the first of the
+       dive computers wins a tie. Open circuit without an explicit mode is
+       written as an empty field, as before. -->
+  <xsl:template name="overallDiveMode">
+    <xsl:choose>
+      <xsl:when test="@divemode != ''">
+        <xsl:value-of select="@divemode"/>
+      </xsl:when>
+      <xsl:when test="divecomputer">
+        <xsl:variable name="nCCR" select="count(divecomputer[@dctype = 'CCR'])"/>
+        <xsl:variable name="nPSCR" select="count(divecomputer[@dctype = 'PSCR'])"/>
+        <xsl:variable name="nFree" select="count(divecomputer[@dctype = 'Freedive'])"/>
+        <xsl:variable name="nOC" select="count(divecomputer) - $nCCR - $nPSCR - $nFree"/>
+        <xsl:variable name="max1" select="number($nOC &gt; $nCCR) * $nOC + number($nOC &lt;= $nCCR) * $nCCR"/>
+        <xsl:variable name="max2" select="number($nPSCR &gt; $nFree) * $nPSCR + number($nPSCR &lt;= $nFree) * $nFree"/>
+        <xsl:variable name="max" select="number($max1 &gt; $max2) * $max1 + number($max1 &lt;= $max2) * $max2"/>
+        <xsl:call-template name="firstDiveModeWithCount">
+          <xsl:with-param name="index" select="1"/>
+          <xsl:with-param name="count" select="$max"/>
+          <xsl:with-param name="nOC" select="$nOC"/>
+          <xsl:with-param name="nCCR" select="$nCCR"/>
+          <xsl:with-param name="nPSCR" select="$nPSCR"/>
+          <xsl:with-param name="nFree" select="$nFree"/>
+        </xsl:call-template>
+      </xsl:when>
+    </xsl:choose>
+  </xsl:template>
+
+  <!-- The mode of the first dive computer from index on, whose mode has the given count.
+       This is the winner of a tie. Nothing is written for open circuit. -->
+  <xsl:template name="firstDiveModeWithCount">
+    <xsl:param name="index"/>
+    <xsl:param name="count"/>
+    <xsl:param name="nOC"/>
+    <xsl:param name="nCCR"/>
+    <xsl:param name="nPSCR"/>
+    <xsl:param name="nFree"/>
+    <xsl:variable name="dctype" select="string(divecomputer[position() = $index]/@dctype)"/>
+    <xsl:variable name="modeCount">
+      <xsl:choose>
+        <xsl:when test="$dctype = 'CCR'"><xsl:value-of select="$nCCR"/></xsl:when>
+        <xsl:when test="$dctype = 'PSCR'"><xsl:value-of select="$nPSCR"/></xsl:when>
+        <xsl:when test="$dctype = 'Freedive'"><xsl:value-of select="$nFree"/></xsl:when>
+        <xsl:otherwise><xsl:value-of select="$nOC"/></xsl:otherwise>
+      </xsl:choose>
+    </xsl:variable>
+    <xsl:choose>
+      <xsl:when test="$modeCount = $count">
+        <xsl:if test="$dctype = 'CCR' or $dctype = 'PSCR' or $dctype = 'Freedive'">
+          <xsl:value-of select="$dctype"/>
+        </xsl:if>
+      </xsl:when>
+      <xsl:when test="$index &lt; count(divecomputer)">
+        <xsl:call-template name="firstDiveModeWithCount">
+          <xsl:with-param name="index" select="$index + 1"/>
+          <xsl:with-param name="count" select="$count"/>
+          <xsl:with-param name="nOC" select="$nOC"/>
+          <xsl:with-param name="nCCR" select="$nCCR"/>
+          <xsl:with-param name="nPSCR" select="$nPSCR"/>
+          <xsl:with-param name="nFree" select="$nFree"/>
+        </xsl:call-template>
+      </xsl:when>
+    </xsl:choose>
+  </xsl:template>
+
 </xsl:stylesheet>
