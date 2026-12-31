@@ -148,6 +148,9 @@ public:
 	// Every site that can be a dive's site and whose name contains text,
 	// ignoring case, in the order they were read.
 	std::vector<const Site *> pickableMatching(const QString &text) const;
+	// The nearest site to location that can be a dive's site and is no more
+	// than maxMetres away, or nullptr if there is none.
+	const Site *nearestPickable(const location_t &location, unsigned int maxMetres) const;
 
 signals:
 	void attributionChanged();

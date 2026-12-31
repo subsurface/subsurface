@@ -145,6 +145,28 @@ void TestCommunitySites::testCallsSitesByWhatTheyHave()
 	}
 }
 
+// The site a flag's card suggests linking to is the nearest that can be a
+// dive's site, if one is near enough. 0.001 degrees north is about 111 m.
+void TestCommunitySites::testFindsTheNearestDiveSite()
+{
+	CommunitySiteModel model;
+	const location_t here = create_location(-33.916000, 151.264000);
+	QCOMPARE(model.nearestPickable(here, 150), nullptr);
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"attribution\":\"OpenStreetMap\",\"features\":["
+		"{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[151.264,-33.915]},\"properties\":{\"tags\":{\"name\":\"Further\",\"scuba_diving:divespot\":\"yes\"}}},"
+		"{\"id\":\"node/2\",\"geometry\":{\"coordinates\":[151.264,-33.9155]},\"properties\":{\"tags\":{\"name\":\"Nearer\",\"scuba_diving:divespot\":\"yes\"}}},"
+		"{\"id\":\"node/3\",\"geometry\":{\"coordinates\":[151.264,-33.916]},\"properties\":{\"tags\":{\"name\":\"Drum\",\"scuba_diving:divespot\":\"attraction\"}}},"
+		"{\"id\":\"node/4\",\"geometry\":{\"coordinates\":[0,0]},\"properties\":{\"tags\":{\"name\":\"Null Island\",\"scuba_diving:divespot\":\"yes\"}}}"
+		"]}"));
+	const CommunitySiteModel::Site *found = model.nearestPickable(here, 150);
+	QVERIFY(found);
+	QCOMPARE(found->ref, QString("osm:node/2"));
+	QCOMPARE(model.nearestPickable(here, 50), nullptr);
+	// A site without a position is near nothing.
+	QCOMPARE(model.nearestPickable(location_t(), 150), nullptr);
+}
+
 // The details say what kind of site it is and how deep, when the tags say so.
 void TestCommunitySites::testDescribesSites()
 {

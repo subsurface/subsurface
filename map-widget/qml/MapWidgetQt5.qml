@@ -754,6 +754,33 @@ Item {
 						font.pointSize: 9.0
 						color: "#555555"
 					}
+					// A community site this one may well be, and a way to say so.
+					Text {
+						visible: flagCard.info.nearbyRef !== undefined
+						textFormat: Text.PlainText
+						//: A community site close to one of the diver's own, e.g. "Near “Gordons Bay” (62 m)".
+						text: visible ? map.fillIn(qsTr("Near “%1” (%2)"), [flagCard.info.nearbyName, flagCard.info.nearbyDistance]) : ""
+						width: Math.min(implicitWidth, flagCard.maxTextWidth)
+						wrapMode: Text.Wrap
+						font.pointSize: 9.0
+						color: "#555555"
+					}
+					Text {
+						visible: flagCard.info.nearbyRef !== undefined
+						textFormat: Text.PlainText
+						// With several sites here, say which one it links.
+						text: flagCard.sites.length > 1 ? qsTr("Link “%1” to it").arg(flagCard.info.flaggedName) : qsTr("Link to it")
+						width: Math.min(implicitWidth, flagCard.maxTextWidth)
+						elide: Text.ElideMiddle
+						font.pointSize: 9.0
+						font.underline: true
+						color: "#1769aa"
+						MouseArea {
+							anchors.fill: parent
+							cursorShape: Qt.PointingHandCursor
+							onClicked: mapHelper.linkWanted(flagCard.uuid, flagCard.info.nearbyRef)
+						}
+					}
 				}
 				// Keeps the card open while the mouse is over it, and under the
 				// buttons (z: -1), so they get the clicks. Clicks elsewhere on the

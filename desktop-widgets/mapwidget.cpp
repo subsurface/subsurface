@@ -71,6 +71,9 @@ void MapWidget::doneLoading(QQuickWidget::Status status)
 		[](unsigned int uuid) { CommunitySiteChoice::useSiteForSelectedDives(uuid); }, Qt::QueuedConnection);
 	connect(m_mapHelper, &MapWidgetHelper::newSiteWanted, this,
 		[this](unsigned int uuid) { CommunitySiteChoice::makeSiteAtSamePlace(this, uuid); }, Qt::QueuedConnection);
+	// Or link that site to a community site nearby.
+	connect(m_mapHelper, &MapWidgetHelper::linkWanted, this,
+		[this](unsigned int uuid, const QString &ref) { CommunitySiteChoice::linkSite(this, uuid, ref); }, Qt::QueuedConnection);
 }
 
 void MapWidget::centerOnDiveSite(struct dive_site *ds)

@@ -172,6 +172,19 @@ void CommunitySiteChoice::makeSiteAtSamePlace(QWidget *parent, uint32_t uuid)
 	Command::editDiveSiteNewLinked(name, location, ref, false);
 }
 
+// The diver clicked "Link" on a flag's card, which names both sites: no
+// question, as the link changes nothing else and can be undone.
+void CommunitySiteChoice::linkSite(QWidget *parent, uint32_t uuid, const QString &ref)
+{
+	dive_site *ds = divelog.sites.get_by_uuid(uuid);
+	const CommunitySiteModel::Site *found = CommunitySiteModel::instance()->find(ref);
+	// The card offers this only for a site without a link: never replace one.
+	if (!ds || !ds->ref.empty() || !found || !found->pickable)
+		return;
+	Command::editDiveSiteRef(ds, ref.toStdString());
+	CommunitySiteCompare::offer(parent, ds, false);
+}
+
 // The diver clicked "Use this site" on the map's card. A dive without a site
 // just gets it. A dive that already has one could mean either "my site is
 // this one" (link it, keeping everything the diver wrote) or "this dive was

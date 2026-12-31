@@ -961,6 +961,27 @@ std::vector<const CommunitySiteModel::Site *> CommunitySiteModel::pickableMatchi
 	return found;
 }
 
+// AI-generated (Claude)
+// The community site that one of the user's sites may well be. A linear
+// search: it's called for the flag under the mouse, not for every flag.
+const CommunitySiteModel::Site *CommunitySiteModel::nearestPickable(const location_t &location, unsigned int maxMetres) const
+{
+	if (!has_location(&location))
+		return nullptr;
+	const Site *nearest = nullptr;
+	unsigned int nearestMetres = 0;
+	for (const Site &site: sites) {
+		if (!site.pickable)
+			continue;
+		unsigned int metres = get_distance(location, create_location(site.coordinate.latitude(), site.coordinate.longitude()));
+		if (metres <= maxMetres && (!nearest || metres < nearestMetres)) {
+			nearest = &site;
+			nearestMetres = metres;
+		}
+	}
+	return nearest;
+}
+
 // A site's position, name, details, colour and links, for the map's QML.
 QVariant CommunitySiteModel::data(const QModelIndex &index, int role) const
 {

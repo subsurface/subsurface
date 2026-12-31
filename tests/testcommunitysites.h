@@ -12,6 +12,7 @@ private slots:
 	void testReadsSites();
 	void testDescribesSites();
 	void testCallsSitesByWhatTheyHave();
+	void testFindsTheNearestDiveSite();
 	void testSkipsUnusableFeatures();
 	void testRejectsWhatIsNotAFeatureCollection();
 	void testSourcesNameTheirLinks();

@@ -1762,6 +1762,10 @@ starts from the same place. A flag also has this card if several of your sites a
 same place, linked or not. Clicking a flag still
 selects the dives there.
 
+If a site of yours isn't linked but a community dive site is within 150 meters of it, the
+card names that site and says how far away it is. *Link to it* links your site to it, then
+shows the two side by side if they differ (see below).
+
 Only places that are dive sites in their own right can be chosen. A place where divers get
 in, or a thing to see during a dive, is shown on the map but can't be a dive's site. A thing
 to see that has no name goes by its description and number, if it has them.

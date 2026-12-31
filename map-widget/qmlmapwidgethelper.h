@@ -91,6 +91,8 @@ signals:
 	// selected dives, or wants a new one where the flag is.
 	void ownSiteChosen(unsigned int uuid);
 	void newSiteWanted(unsigned int uuid);
+	// The diver says that this site of theirs is the community site ref.
+	void linkWanted(unsigned int uuid, const QString &ref);
 };
 
 #endif

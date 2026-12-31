@@ -435,9 +435,16 @@ unsigned int MapWidgetHelper::siteUuid(struct dive_site *ds) const
 }
 
 // AI-generated (Claude)
+// How near a community site must be for a flag's card to suggest linking to
+// it. Sites logged from a boat's or a phone's position are often this far off;
+// much further and it is more likely to be another site.
+static const unsigned int suggestLinkMetres = 150;
+
+// AI-generated (Claude)
 // What the card on a flag shows: the user's sites at the flag's place and the
-// community site it is linked to. Empty if the site is gone or there is
-// nothing to choose: one site, linked to nothing.
+// community site it is linked to or, if it isn't, one nearby that it could be
+// linked to. Empty if the site is gone or there is nothing to choose: one
+// site, linked to nothing and near nothing.
 QVariantMap MapWidgetHelper::flagCard(unsigned int uuid) const
 {
 	const dive_site *flagged = uuid ? divelog.sites.get_by_uuid(uuid) : nullptr;
@@ -445,7 +452,9 @@ QVariantMap MapWidgetHelper::flagCard(unsigned int uuid) const
 	if (!coordinate.isValid())
 		return QVariantMap();
 	const std::vector<dive_site *> here = divelog.sites.get_all_at_same_place(*flagged);
-	if (here.size() < 2 && flagged->ref.empty())
+	const CommunitySiteModel::Site *nearby = flagged->ref.empty() ?
+		m_communitySiteModel->nearestPickable(flagged->location, suggestLinkMetres) : nullptr;
+	if (here.size() < 2 && flagged->ref.empty() && !nearby)
 		return QVariantMap();
 
 	QVariantList sites;
@@ -466,6 +475,12 @@ QVariantMap MapWidgetHelper::flagCard(unsigned int uuid) const
 	// The reference itself if no source has the site, e.g. one turned off.
 	result["communityName"] = community ? community->title : ref;
 	result["sourceName"] = community ? community->sourceName : QString();
+	if (nearby) {
+		const location_t there = create_location(nearby->coordinate.latitude(), nearby->coordinate.longitude());
+		result["nearbyRef"] = nearby->ref;
+		result["nearbyName"] = nearby->title;
+		result["nearbyDistance"] = distance_string(static_cast<int>(get_distance(flagged->location, there)));
+	}
 	return result;
 }
 

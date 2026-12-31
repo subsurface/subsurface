@@ -29,6 +29,10 @@ public:
 	static void useSiteForSelectedDives(uint32_t uuid);
 	static void makeSiteAtSamePlace(QWidget *parent, uint32_t uuid);
 
+	// From the same card: link the site to the community site ref, then offer
+	// to compare the two.
+	static void linkSite(QWidget *parent, uint32_t uuid, const QString &ref);
+
 	// From the site search, where choosing a site replaces the dive's site as
 	// usual: use the user's site linked to ref, asking which if there are
 	// several, or make one. Returns the number of dives changed. The strings
