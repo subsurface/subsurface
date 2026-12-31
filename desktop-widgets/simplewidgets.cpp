@@ -145,6 +145,14 @@ void ShiftImageTimesDialog::syncCameraClicked()
 	ui.DCImage->setScene(scene);
 
 	dcImageEpoch = picture_get_timestamp(qPrintable(fileNames.at(0)));
+	// AI-generated (Claude)
+	// By default, QDateTimeEdit converts to the timezone of this computer. Our timestamps
+	// are local times stored as UTC, so the widget has to use UTC to show them unchanged.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+	ui.dcTime->setTimeZone(QTimeZone::utc());
+#else
+	ui.dcTime->setTimeSpec(Qt::UTC);
+#endif
 #if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
 	QDateTime dcDateTime = QDateTime::fromSecsSinceEpoch(dcImageEpoch, QTimeZone::utc());
 #else
