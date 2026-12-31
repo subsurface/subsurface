@@ -13,30 +13,56 @@
 #include "core/format.h"
 #include "core/qthelper.h"
 #include "core/subsurfacestartup.h"
-#include "core/settings/qPrefProxy.h"
-#include "core/settings/qPrefCloudStorage.h"
 #include "core/git-access.h"
+#include "core/pref.h"
 
 #include <QDir>
+#include <QElapsedTimer>
+#include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTextStream>
-#include <QNetworkProxy>
 #include <QTextCodec>
-#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
-#include <QRandomGenerator>
-#endif
 #include <QTemporaryDir>
 
-// provide a declaration for a local helper function in git-access.cpp
-void delete_remote_branch(git_repository *repo, const std::string &remote, const std::string &branch);
+// make sure that the git daemon doesn't outlive the test if it crashes
+#if defined(Q_OS_LINUX) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <signal.h>
+#include <sys/prctl.h>
+#endif
 
 Q_DECLARE_METATYPE(std::string);
 
-std::string email;
-std::string gitUrl;
-std::string cloudTestRepo;
-std::string localCacheDir;
-std::string localCacheRepo;
-std::string randomBranch;
+// AI-generated (Claude)
+//
+// This test needs neither the Subsurface cloud, nor the internet, nor the user's real
+// data. Everything it touches lives in one temporary directory, which becomes the
+// current directory (the relative paths of the local repositories and of the reference
+// files below are therefore relative to it) and also provides HOME and the XDG
+// directories, so that the cloud cache normally kept in ~/.subsurface/cloudstorage and
+// any settings end up there too.
+//
+// The "cloud" slots run against a bare repository that is served by "git daemon" on
+// the loopback interface, with a free port picked for every run. Unlike a file:// URL,
+// which Subsurface treats as a plain local repository, a git:// URL goes through the
+// same clone, sync, offline and merge code that the cloud storage uses. This needs the
+// git executable with its daemon; if that is missing the whole test is skipped with a
+// message. A fixture that does not start properly fails the test.
+//
+// The slots are meant to run in the order in which they are declared: the cloud slots
+// build on the repository and on the files that the previous ones left behind.
+
+static std::string gitUrl;
+static std::string cloudTestRepo;
+static std::string localCacheDir;
+static std::string localCacheRepo;
+static const std::string testBranch = "testbranch";
+
+static QTemporaryDir *runDir;
+static QProcess *gitDaemon;
+static QString originalCwd;
 
 static void moveDir(const std::string &oldName, const std::string &newName)
 {
@@ -46,30 +72,87 @@ static void moveDir(const std::string &oldName, const std::string &newName)
 	QCOMPARE(oldDir.rename(oldName.c_str(), newName.c_str()), true);
 }
 
-static void localRemoteCleanup()
+// AI-generated (Claude)
+// Find the git executable, and make sure that it comes with its daemon.
+static QString findGitWithDaemon()
 {
-	// cleanup the local cache dir
-	struct git_info info;
-	QDir localCacheDirectory(localCacheDir.c_str());
-	QCOMPARE(localCacheDirectory.removeRecursively(), true);
+	QString git = QStandardPaths::findExecutable("git");
+	if (git.isEmpty())
+		return QString();
+	QProcess process;
+	process.start(git, { "--exec-path" });
+	if (!process.waitForFinished(10000) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
+		return QString();
+	QString execPath = QString::fromLocal8Bit(process.readAllStandardOutput()).trimmed();
+	if (!QFileInfo::exists(execPath + "/git-daemon") && !QFileInfo::exists(execPath + "/git-daemon.exe"))
+		return QString();
+	return git;
+}
 
-	// when this is first executed, we expect the branch not to exist on the remote server;
-	// if that's true, this will print a harmless error to stderr
-	is_git_repository(cloudTestRepo.c_str(), &info) && open_git_repository(&info);
-
-	// this odd comparison is used to tell that we were able to connect to the remote repo;
-	// in the error case we get the full cloudTestRepo name back as "branch"
-	if (info.branch != randomBranch || info.repo == nullptr) {
-		// dang, we weren't able to connect to the server - let's not fail the test
-		// but just give up
-		QSKIP("wasn't able to connect to server");
+// AI-generated (Claude)
+static void stopGitDaemon()
+{
+	if (!gitDaemon)
+		return;
+	if (gitDaemon->state() != QProcess::NotRunning) {
+		gitDaemon->terminate();
+		if (!gitDaemon->waitForFinished(5000)) {
+			gitDaemon->kill();
+			gitDaemon->waitForFinished(5000);
+		}
 	}
+	delete gitDaemon;
+	gitDaemon = nullptr;
+}
 
-	// force delete any remote branch of that name on the server (and ignore any errors)
-	delete_remote_branch(info.repo, info.url, info.branch);
-
-	// and since this will have created a local repo, remove that one, again so the tests start clean
-	QCOMPARE(localCacheDirectory.removeRecursively(), true);
+// AI-generated (Claude)
+// Serve the repositories below basePath with "git daemon" on a free loopback port. Picking
+// the port and starting the daemon is not atomic, so a daemon that can't bind its port is
+// retried with a new one. Returns an empty string on success, otherwise a description of
+// what went wrong. If the loopback interface can't be used at all, "noloopback" is returned.
+static QString startGitDaemon(const QString &git, const QString &basePath, const QString &logFile, int &port)
+{
+	QString problem;
+	for (int attempt = 0; attempt < 5; attempt++) {
+		{
+			QTcpServer probe;
+			if (!probe.listen(QHostAddress::LocalHost, 0))
+				return "noloopback";
+			port = probe.serverPort();
+		}
+		gitDaemon = new QProcess;
+		gitDaemon->setStandardOutputFile(QProcess::nullDevice());
+		gitDaemon->setStandardErrorFile(logFile);
+#if defined(Q_OS_LINUX) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+		gitDaemon->setChildProcessModifier([] { prctl(PR_SET_PDEATHSIG, SIGTERM); });
+#endif
+		gitDaemon->start(git, { "daemon", "--reuseaddr", "--export-all", "--enable=receive-pack",
+					"--base-path=" + basePath, "--listen=127.0.0.1",
+					"--port=" + QString::number(port), basePath });
+		if (!gitDaemon->waitForStarted(10000)) {
+			problem = "git daemon did not start: " + gitDaemon->errorString();
+			stopGitDaemon();
+			continue;
+		}
+		// wait until the daemon accepts connections, and make sure that it is our daemon
+		// that does, and not another process that grabbed the port in the meantime
+		QElapsedTimer timer;
+		timer.start();
+		bool listening = false;
+		while (!listening && timer.elapsed() < 10000 && gitDaemon->state() == QProcess::Running) {
+			QTcpSocket socket;
+			socket.connectToHost(QHostAddress::LocalHost, port);
+			listening = socket.waitForConnected(250);
+			// this also notices that the daemon has exited, which QProcess only does while waiting
+			if (!listening && gitDaemon->waitForFinished(50))
+				break;
+		}
+		if (listening && !gitDaemon->waitForFinished(100))
+			return QString();
+		problem = QString("git daemon did not listen on port %1").arg(port);
+		stopGitDaemon();
+	}
+	return problem;
 }
 
 // AI-generated (Claude)
@@ -139,95 +222,90 @@ static std::string appendLocalCommit(git_repository *repo)
 	return result;
 }
 
+// AI-generated (Claude)
 void TestGitStorage::initTestCase()
 {
 	// Set UTF8 text codec as in real applications
 	QTextCodec::setCodecForLocale(QTextCodec::codecForMib(106));
 
-	// first, setup the preferences an proxy information
+	// only the default preferences are used: neither the user's settings nor any proxy
+	// information are read, since nothing in here talks to the internet
 	prefs = default_prefs;
 	QCoreApplication::setOrganizationName("Subsurface");
 	QCoreApplication::setOrganizationDomain("subsurface.hohndel.org");
 	QCoreApplication::setApplicationName("Subsurface");
-	qPrefProxy::load();
-	qPrefCloudStorage::load();
 
-	// setup our cloud test repo / credentials but allow the user to pick a different account by
-	// setting these environment variables
-	// Of course that email needs to exist as cloud storage account and have the given password
-	//
-	// To reduce the risk of collisions on the server, we have ten accounts set up for this purpose
-	// please don't use them for other reasons as they will get deleted regularly
-	email = qgetenv("SSRF_USER_EMAIL").toStdString();
-	std::string password(qgetenv("SSRF_USER_PASSWORD").data());
+	// the git daemon is needed for the fixture; check this first, as a missing tool is a skip
+	QString git = findGitWithDaemon();
+	if (git.isEmpty())
+		QSKIP("the git executable with its daemon was not found, can't create the remote repository fixture");
 
-	if (email.empty()) {
-#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
-		email = format_string_std("gitstorage%d@hohndel.org", QRandomGenerator::global()->bounded(10));
-#else
-		// on Qt 5.9 we go back to using qsrand()/qrand()
-		qsrand(time(NULL));
-		email = format_string_std("gitstorage%d@hohndel.org", qrand() % 10);
-#endif
-	}
-	if (password.empty())
-		password = "please-only-use-this-in-the-git-tests";
-	gitUrl = prefs.cloud_base_url;
-	if (gitUrl.empty() || gitUrl.back() != '/')
-		gitUrl += "/";
-	gitUrl += "git";
-	prefs.cloud_storage_email_encoded = email;
-	prefs.cloud_storage_password = password.c_str();
-	gitUrl += "/" + email;
-	// all user storage for historical reasons always uses the user's email both as
-	// repo name and as branch. To allow us to keep testing and not step on parallel
-	// runs we'll use actually random branch names - yes, this still has a chance of
-	// conflict, but I'm not going to implement a distributed lock manager for this
-	if (starts_with(email, "gitstorage")) {
-#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
-		randomBranch = format_string_std("%x%x", QRandomGenerator::global()->bounded(0x1000000),
-				QRandomGenerator::global()->bounded(0x1000000));
-#else
-		// on Qt 5.9 we go back to using qsrand()/qrand() -- if we get to this code, qsrand() was already called
-		// even on a 32bit system RAND_MAX is at least 32767 so this will also give us 12 random hex digits
-		randomBranch = format_string_std("%x%x%x%x", qrand() % 0x1000, qrand() % 0x1000,
-				qrand() % 0x1000, qrand() % 0x1000);
-#endif
-	} else {
-		// user supplied their own credentials, fall back to the usual "email is branch" pattern
-		randomBranch = email;
-	}
-	cloudTestRepo = gitUrl + "[" + randomBranch + ']';
-	localCacheDir = get_local_dir(gitUrl.c_str(), randomBranch.c_str());
-	localCacheRepo = localCacheDir + "[" + randomBranch + "]";
+	// isolate the test from the real data of the user. This has to happen before anything
+	// asks for the Subsurface data directory, as that is determined once and cached.
+	runDir = new QTemporaryDir;
+	QVERIFY(runDir->isValid());
+	QString root = QDir(runDir->path()).canonicalPath();
+	QString home = root + "/home";
+	QString work = root + "/work";
+	QString remote = root + "/remote";
+	QVERIFY(QDir().mkpath(home));
+	QVERIFY(QDir().mkpath(work));
+	QVERIFY(QDir().mkpath(remote));
+	qputenv("HOME", home.toLocal8Bit());
+	qputenv("XDG_CONFIG_HOME", (home + "/.config").toLocal8Bit());
+	qputenv("XDG_DATA_HOME", (home + "/.local/share").toLocal8Bit());
+	qputenv("XDG_CACHE_HOME", (home + "/.cache").toLocal8Bit());
+	if (!QString::fromStdString(system_default_directory()).startsWith(home))
+		QSKIP("the data directory of Subsurface can't be redirected on this platform, not touching the real one");
+	originalCwd = QDir::currentPath();
+	QVERIFY(QDir::setCurrent(work));
+
+	// initialize libgit2 only now, so that it doesn't pick up the user's git configuration
+	git_libgit2_init();
+
+	// the remote: an empty bare repository, served by git daemon on the loopback interface
+	git_repository *bare = nullptr;
+	QVERIFY(git_repository_init(&bare, qPrintable(remote + "/repo.git"), true) == 0);
+	git_repository_free(bare);
+	int port = 0;
+	QString problem = startGitDaemon(git, remote, root + "/git-daemon.log", port);
+	if (problem == "noloopback")
+		QSKIP("can't listen on the loopback interface, can't create the remote repository fixture");
+	QVERIFY2(problem.isEmpty(), qPrintable(problem));
+
+	gitUrl = format_string_std("git://127.0.0.1:%d/repo.git", port);
+	cloudTestRepo = gitUrl + "[" + testBranch + ']';
+	localCacheDir = get_local_dir(gitUrl, testBranch);
+	localCacheRepo = localCacheDir + "[" + testBranch + "]";
+	QVERIFY(QString::fromStdString(localCacheDir).startsWith(home));
 	report_info("repo used: %s", cloudTestRepo.c_str());
 	report_info("local cache: %s", localCacheRepo.c_str());
-
-	// make sure we deal with any proxy settings that are needed
-	QNetworkProxy proxy;
-	proxy.setType(QNetworkProxy::ProxyType(prefs.proxy_type));
-	proxy.setHostName(QString::fromStdString(prefs.proxy_host));
-	proxy.setPort(prefs.proxy_port);
-	if (prefs.proxy_auth) {
-		proxy.setUser(QString::fromStdString(prefs.proxy_user));
-		proxy.setPassword(QString::fromStdString(prefs.proxy_pass));
-	}
-	QNetworkProxy::setApplicationProxy(proxy);
 
 	// we will keep switching between online and offline mode below; let's always start online
 	git_local_only = false;
 
-	// initialize libgit2
-	git_libgit2_init();
+	// the reference the cloud slots compare their results to, in case they run on their own
+	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/SampleDivesV2.ssrf", &divelog), 0);
+	QCOMPARE(save_dives("./SampleDivesV3.ssrf"), 0);
+	clear_dive_file_data();
 
-	// cleanup local and remote branches
-	localRemoteCleanup();
+	// this creates the branch on the remote, as the remote repository is empty
 	QCOMPARE(parse_file(cloudTestRepo.c_str(), &divelog), 0);
 }
 
+// AI-generated (Claude)
 void TestGitStorage::cleanupTestCase()
 {
-	localRemoteCleanup();
+	stopGitDaemon();
+	clear_dive_file_data();
+	// leave the temporary directory, so that it can be removed
+	if (!originalCwd.isEmpty())
+		QVERIFY(QDir::setCurrent(originalCwd));
+	if (runDir) {
+		QVERIFY(runDir->remove());
+		delete runDir;
+		runDir = nullptr;
+	}
 }
 
 void TestGitStorage::cleanup()
@@ -271,9 +349,9 @@ void TestGitStorage::testGitStorageLocal()
 	QCOMPARE(parse_file((repoNameRead + "[test]").c_str(), &divelog), 0);
 	QCOMPARE(save_dives("./SampleDivesV3viagit.ssrf"), 0);
 	QFile org("./SampleDivesV3.ssrf");
-	org.open(QFile::ReadOnly);
+	QVERIFY(org.open(QFile::ReadOnly));
 	QFile out("./SampleDivesV3viagit.ssrf");
-	out.open(QFile::ReadOnly);
+	QVERIFY(out.open(QFile::ReadOnly));
 	QTextStream orgS(&org);
 	QTextStream outS(&out);
 	QString readin = orgS.readAll();
@@ -531,9 +609,9 @@ void TestGitStorage::testGitStorageCloud()
 	QCOMPARE(save_dives("./SampleDivesV3viacloud.ssrf"), 0);
 	QVERIFY(classifyGitSave(cloudTestRepo) == git_save_kind::normal);
 	QFile org("./SampleDivesV3.ssrf");
-	org.open(QFile::ReadOnly);
+	QVERIFY(org.open(QFile::ReadOnly));
 	QFile out("./SampleDivesV3viacloud.ssrf");
-	out.open(QFile::ReadOnly);
+	QVERIFY(out.open(QFile::ReadOnly));
 	QTextStream orgS(&org);
 	QTextStream outS(&out);
 	QString readin = orgS.readAll();
@@ -568,9 +646,9 @@ void TestGitStorage::testGitStorageCloudOfflineSync()
 	QCOMPARE(parse_file(cloudTestRepo.c_str(), &divelog), 0);
 	QCOMPARE(save_dives("./SampleDivesV3plus10viacloud.ssrf"), 0);
 	QFile org("./SampleDivesV3plus10local.ssrf");
-	org.open(QFile::ReadOnly);
+	QVERIFY(org.open(QFile::ReadOnly));
 	QFile out("./SampleDivesV3plus10viacloud.ssrf");
-	out.open(QFile::ReadOnly);
+	QVERIFY(out.open(QFile::ReadOnly));
 	QTextStream orgS(&org);
 	QTextStream outS(&out);
 	QString readin = orgS.readAll();
@@ -583,9 +661,9 @@ void TestGitStorage::testGitStorageCloudOfflineSync()
 	QCOMPARE(parse_file(cloudTestRepo.c_str(), &divelog), 0);
 	QCOMPARE(save_dives("./SampleDivesV3plus10fromcloud.ssrf"), 0);
 	org.close();
-	org.open(QFile::ReadOnly);
+	QVERIFY(org.open(QFile::ReadOnly));
 	QFile out2("./SampleDivesV3plus10fromcloud.ssrf");
-	out2.open(QFile::ReadOnly);
+	QVERIFY(out2.open(QFile::ReadOnly));
 	QTextStream orgS2(&org);
 	QTextStream outS2(&out2);
 	readin = orgS2.readAll();
@@ -658,9 +736,9 @@ void TestGitStorage::testGitStorageCloudMerge()
 	QCOMPARE(save_dives("./SampleDivesV3plus10-11-12-merged.ssrf"), 0);
 	// finally compare what we have
 	QFile org("./SampleDivesV3plus10-11-12-merged.ssrf");
-	org.open(QFile::ReadOnly);
+	QVERIFY(org.open(QFile::ReadOnly));
 	QFile out("./SampleDivesV3plus10-11-12.ssrf");
-	out.open(QFile::ReadOnly);
+	QVERIFY(out.open(QFile::ReadOnly));
 	QTextStream orgS(&org);
 	QTextStream outS(&out);
 	QString readin = orgS.readAll();
@@ -674,7 +752,7 @@ void TestGitStorage::testGitStorageCloudMerge()
 	divelog.process_loaded_dives();
 	QCOMPARE(save_dives("./SampleDivesV3plus10-11-12-merged-client1.ssrf"), 0);
 	QFile client1("./SampleDivesV3plus10-11-12-merged-client1.ssrf");
-	client1.open(QFile::ReadOnly);
+	QVERIFY(client1.open(QFile::ReadOnly));
 	QTextStream client1S(&client1);
 	readin = client1S.readAll();
 	QCOMPARE(readin, written);
@@ -714,9 +792,9 @@ void TestGitStorage::testGitStorageCloudMerge2()
 	QCOMPARE(save_dives("./SampleDivesMinus1-merged.ssrf"), 0);
 	QCOMPARE(save_dives(cloudTestRepo.c_str()), 0);
 	QFile org("./SampleDivesMinus1-merged.ssrf");
-	org.open(QFile::ReadOnly);
+	QVERIFY(org.open(QFile::ReadOnly));
 	QFile out("./SampleDivesMinus1.ssrf");
-	out.open(QFile::ReadOnly);
+	QVERIFY(out.open(QFile::ReadOnly));
 	QTextStream orgS(&org);
 	QTextStream outS(&out);
 	QString readin = orgS.readAll();
