@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 // AI-generated (Claude)
 #include "desktop-widgets/communitysitechoice.h"
+#include "desktop-widgets/communitysitecompare.h"
 #include "commands/command.h"
 #include "core/dive.h"
 #include "core/divelog.h"
@@ -169,6 +170,13 @@ void CommunitySiteChoice::useForSelectedDives(QWidget *parent, QString ref)
 	if (current->ref == ref.toStdString())
 		return;
 
+	// Link the dive's own site, then compare the community site's name and
+	// position with it.
+	auto linkCurrent = [&]() {
+		Command::editDiveSiteRef(current, ref.toStdString());
+		CommunitySiteCompare::offer(parent, current, false);
+	};
+
 	const std::vector<dive_site *> linked = divelog.sites.get_all_by_ref(ref.toStdString());
 	if (!linked.empty()) {
 		const SiteAnswer answer = askWhichSite(parent, name, linked, current);
@@ -178,7 +186,7 @@ void CommunitySiteChoice::useForSelectedDives(QWidget *parent, QString ref)
 		if (answer.action == SiteAnswer::USE)
 			Command::editDiveSite(answer.site, false);
 		else if (answer.action == SiteAnswer::LINK)
-			Command::editDiveSiteRef(current, ref.toStdString());
+			linkCurrent();
 		else if (answer.action == SiteAnswer::NEW)
 			makeLinkedSite(parent, name, coordinate, ref);
 		return;
@@ -197,11 +205,13 @@ void CommunitySiteChoice::useForSelectedDives(QWidget *parent, QString ref)
 
 	QString info;
 	if (current->ref.empty())
-		info = tr("Linking keeps everything you wrote about “%1”: its name, position and notes. "
-			  "It only adds a link to “%2” from %3.").arg(currentName, name, source);
+		info = tr("Linking adds a link to “%2” from %3 to your site “%1”. It then shows the two "
+			  "names and positions side by side, so you can choose which to keep. Your notes "
+			  "stay as they are.").arg(currentName, name, source);
 	else
-		info = tr("“%1” is already linked to another community site. Linking replaces that link; "
-			  "its name, position and notes stay as they are.").arg(currentName);
+		info = tr("“%1” is already linked to another community site. Linking replaces that link. "
+			  "It then shows the two names and positions side by side, so you can choose which "
+			  "to keep. Your notes stay as they are.").arg(currentName);
 	info += "\n\n" + tr("The link belongs to the site, so it applies to every dive at “%1”.").arg(currentName);
 	QPushButton *link = box.addButton(tr("Yes, link “%1”").arg(buttonText(currentName)), QMessageBox::AcceptRole);
 	QPushButton *make = box.addButton(tr("No, make a new site"), QMessageBox::ActionRole);
@@ -213,7 +223,7 @@ void CommunitySiteChoice::useForSelectedDives(QWidget *parent, QString ref)
 	if (!current_dive || current_dive->dive_site != current)
 		return;
 	if (box.clickedButton() == link)
-		Command::editDiveSiteRef(current, ref.toStdString());
+		linkCurrent();
 	else if (box.clickedButton() == make)
 		makeLinkedSite(parent, name, coordinate, ref);
 }

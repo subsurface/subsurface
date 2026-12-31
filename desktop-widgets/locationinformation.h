@@ -34,6 +34,7 @@ public slots:
 	void on_diveSiteRef_editingFinished();
 	void on_diveSiteRef_textEdited(const QString &s);
 	void on_diveSiteRefButton_clicked();
+	void on_diveSiteCompareButton_clicked();
 	void on_diveSiteDistance_textChanged(const QString &s);
 	void reverseGeocode();
 	void mergeSelectedDiveSites();
@@ -48,11 +49,12 @@ private:
 	void keyPressEvent(QKeyEvent *e) override;
 	void clearLabels();
 	void coordinatesSetWarning(bool warn);
-	void updateRef();
+	void updateRef(bool keepText = false);
 	void refSetWarning(bool warn);
 	GPSLocationInformationModel filter_model;
 	dive_site *diveSite;
 	int64_t closeDistance; // Distance of "close" dive sites in mm
+	int addButtonWidth = 0; // AI-generated (Claude): of "Add to OpenStreetMap…", see updateRef
 };
 
 class DiveLocationFilterProxyModel : public QSortFilterProxyModel {

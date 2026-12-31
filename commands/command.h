@@ -8,6 +8,7 @@
 #include "core/taxonomy.h"
 #include <QVector>
 #include <QAction>
+#include <optional>
 #include <vector>
 
 struct divecomputer;
@@ -66,6 +67,8 @@ void editDiveSiteName(dive_site *ds, const QString &value);
 void editDiveSiteDescription(dive_site *ds, const QString &value);
 void editDiveSiteNotes(dive_site *ds, const QString &value);
 void editDiveSiteRef(dive_site *ds, const std::string &value);
+// AI-generated (Claude): copy a community site's name and/or position into a site, as one step.
+void editDiveSiteFromCommunity(dive_site *ds, const std::optional<std::string> &name, const std::optional<location_t> &location);
 void editDiveSiteCountry(dive_site *ds, const QString &value);
 void editDiveSiteLocation(dive_site *ds, location_t value);
 void editDiveSiteTaxonomy(dive_site *ds, taxonomy_data &value); // value is consumed (i.e. will be erased after call)!

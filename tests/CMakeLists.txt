@@ -202,6 +202,16 @@ if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 		set_tests_properties(TestPasteDives PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 	endif()
 	set(TEST_PASTE_DIVES TestPasteDives)
+	# AI-generated (Claude): the community site link and update commands, set up the same way.
+	add_executable(TestCommunitySiteLinks testcommunitysitelinks.cpp testcommunitysitelinks.h)
+	target_link_libraries(TestCommunitySiteLinks subsurface_commands subsurface_models_desktop
+		subsurface_backend_shared subsurface_corelib
+		${QT_TEST_LIBRARIES} ${SUBSURFACE_LINK_LIBRARIES})
+	add_test(NAME TestCommunitySiteLinks COMMAND $<TARGET_FILE:TestCommunitySiteLinks>)
+	if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+		set_tests_properties(TestCommunitySiteLinks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+	endif()
+	set(TEST_COMMUNITY_SITE_LINKS TestCommunitySiteLinks)
 endif()
 TEST(TestMerge testmerge.cpp)
 if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
@@ -343,6 +353,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestRenumber
 	${TEST_PICTURE}
 	${TEST_PASTE_DIVES}
+	${TEST_COMMUNITY_SITE_LINKS}
 	TestMerge
 	${TEST_UPDATE_CHECK}
 	TestTagList

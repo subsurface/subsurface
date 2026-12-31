@@ -8,6 +8,7 @@
 
 #include <QVector>
 #include <vector>
+#include <optional>
 
 struct DiveAndLocation {
 	struct dive *d;
@@ -130,6 +131,22 @@ private:
 
 	dive_site *ds;
 	std::string value; // Value to be set
+};
+
+// AI-generated (Claude)
+// Copy a community site's name, position or both into one of the user's
+// sites, as one undo step. A value not given stays as it was.
+class EditDiveSiteFromCommunity : public Base {
+public:
+	EditDiveSiteFromCommunity(dive_site *ds, const std::optional<std::string> &name, const std::optional<location_t> &location);
+private:
+	bool workToBeDone() override;
+	void undo() override;
+	void redo() override;
+
+	dive_site *ds;
+	std::optional<std::string> name; // Values to be set, swapped with the site's on each redo/undo
+	std::optional<location_t> location;
 };
 
 class EditDiveSiteCountry : public Base {

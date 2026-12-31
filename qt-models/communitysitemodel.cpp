@@ -55,6 +55,23 @@ QString CommunitySiteModel::divespotAddress()
 	return QString(divespotUrl);
 }
 
+// What the community site could give the user's site linked to it. Positions
+// are compared as the log stores them, to a millionth of a degree, so a site
+// that took the community site's position doesn't differ from it.
+CommunitySiteModel::Difference CommunitySiteModel::difference(const dive_site &ds, const Site &site)
+{
+	Difference result;
+	const std::string name = site.name.trimmed().toStdString();
+	result.name = !name.empty() && name != ds.name;
+	if (site.coordinate.isValid()) {
+		result.location = create_location(site.coordinate.latitude(), site.coordinate.longitude());
+		result.position = !ds.has_gps_location() || result.location != ds.location;
+		if (result.position && ds.has_gps_location())
+			result.metres = get_distance(ds.location, result.location);
+	}
+	return result;
+}
+
 // The values for the page about one of the user's sites. Depth is in plain
 // metres, as OpenStreetMap tags it, whatever units the user has chosen.
 std::vector<CommunitySiteModel::DivespotField> CommunitySiteModel::divespotFields(const dive_site &ds)
