@@ -47,8 +47,13 @@ public:
 		RolePickable,
 		RoleSourceName,
 		RoleTitle,
-		RoleAttraction
+		RoleKind,
+		RoleDescription
 	};
+
+	// What a place is. Where dots would overlap, the first of these is shown.
+	enum Kind { KindSite, KindEntryPoint, KindAttraction };
+	Q_ENUM(Kind)
 
 	// One community site, as shown on the map.
 	struct Site {
@@ -56,6 +61,7 @@ public:
 		QString name; // or what it can be called by, see nameFromOtherTags()
 		QString title; // the name, or else e.g. "Attraction without a name"
 		QString details; // e.g. "Wreck, 28 m"
+		QString description; // in its mappers' words, unless it is called by that
 		QString url; // a page about the site, if the source has one
 		QString linkText;
 		QString colour;
@@ -63,7 +69,7 @@ public:
 		QString sourceName; // the source's name in the preferences
 		bool hint;
 		bool pickable; // can be chosen as a dive's site
-		bool attraction; // a thing to see on a dive, not a dive site
+		Kind kind;
 	};
 
 	// The page where divers add a dive site to OpenStreetMap.
@@ -217,6 +223,8 @@ private:
 	void abandonStalled();
 	static bool parse(const QByteArray &json, const CommunitySiteSource &source, Parsed &out);
 	static QString details(const QJsonObject &tags);
+	static Kind kindFromTags(const QJsonObject &tags);
+	static QString descriptionFromTags(const QJsonObject &tags);
 	static QString nameFromOtherTags(const QJsonObject &tags);
 	static QString titleWithoutName(const QJsonObject &tags);
 	static std::string localCopy(const CommunitySiteSource &source);

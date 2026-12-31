@@ -46,6 +46,7 @@ static const int abandonAfterSecs = 10 * 60;
 // cover it: names and credits are cut, and no more than this many dots are
 // drawn at once, however many sites are in view.
 static const int maxNameChars = 200;
+static const int maxDescriptionChars = 300;
 static const int maxAttributionChars = 300;
 static const size_t maxRows = 3000;
 
@@ -518,11 +519,23 @@ static QString divespotValue(const QJsonObject &tags)
 }
 
 // AI-generated (Claude)
-// Whether scuba_diving:divespot says that this is a way into the water. Older
-// edits call it "entry".
-static bool isEntryPoint(const QString &divespot)
+// What a place is, from scuba_diving:divespot: a way into the water, which
+// older edits call "entry", a thing to see on a dive or, if it doesn't say,
+// a dive site.
+CommunitySiteModel::Kind CommunitySiteModel::kindFromTags(const QJsonObject &tags)
 {
-	return divespot == "entry" || divespot == "access_point";
+	QString divespot = divespotValue(tags);
+	if (divespot == "entry" || divespot == "access_point")
+		return KindEntryPoint;
+	return divespot == "attraction" ? KindAttraction : KindSite;
+}
+
+// AI-generated (Claude)
+// What the mappers wrote about a place, such as "Must be CDAA certified".
+QString CommunitySiteModel::descriptionFromTags(const QJsonObject &tags)
+{
+	QString description = tags.value("description").toString().trimmed();
+	return description.isEmpty() ? tags.value("description:en").toString().trimmed() : description;
 }
 
 // AI-generated (Claude)
@@ -548,11 +561,9 @@ QString CommunitySiteModel::nameFromOtherTags(const QJsonObject &tags)
 	if (hasLetter && !isValue && !divespot.contains('_') && !values.contains(divespotValue(tags)))
 		return divespot;
 
-	if (divespot != "attraction")
+	if (kindFromTags(tags) != KindAttraction)
 		return QString();
-	QString description = tags.value("description").toString().trimmed();
-	if (description.isEmpty())
-		description = tags.value("description:en").toString().trimmed();
+	QString description = descriptionFromTags(tags);
 	QString number = tags.value("ref").toString().trimmed();
 	if (number.isEmpty())
 		return description;
@@ -566,12 +577,14 @@ QString CommunitySiteModel::nameFromOtherTags(const QJsonObject &tags)
 // The heading for a site with nothing to call it by.
 QString CommunitySiteModel::titleWithoutName(const QJsonObject &tags)
 {
-	QString divespot = tags.value("scuba_diving:divespot").toString();
-	if (divespot == "attraction")
+	switch (kindFromTags(tags)) {
+	case KindAttraction:
 		return tr("Attraction without a name");
-	if (isEntryPoint(divespot))
+	case KindEntryPoint:
 		return tr("Entry point without a name");
-	return tr("Dive site without a name");
+	default:
+		return tr("Dive site without a name");
+	}
 }
 
 // A few words on what a site is, from its OpenStreetMap-style tags, such as
@@ -580,7 +593,7 @@ QString CommunitySiteModel::details(const QJsonObject &tags)
 {
 	QString type = tags.value("scuba_diving:type").toString();
 	QString natural = tags.value("natural").toString();
-	QString divespot = tags.value("scuba_diving:divespot").toString();
+	Kind kind = kindFromTags(tags);
 	QStringList parts;
 	if (tags.value("historic").toString() == "wreck" || type == "wreck")
 		parts << tr("Wreck");
@@ -594,9 +607,9 @@ QString CommunitySiteModel::details(const QJsonObject &tags)
 		parts << tr("Reef");
 	else if (type == "wall")
 		parts << tr("Wall");
-	else if (isEntryPoint(divespot))
+	else if (kind == KindEntryPoint)
 		parts << tr("Entry point");
-	else if (divespot == "attraction")
+	else if (kind == KindAttraction)
 		parts << tr("Attraction");
 
 	// Depths are tagged as plain metres; anything else ("30-40", "30 m"), and
@@ -700,7 +713,12 @@ bool CommunitySiteModel::parse(const QByteArray &json, const CommunitySiteSource
 		if (!site.ref.isEmpty() && QString::fromStdString(community_ref_from_text(site.ref.toStdString())) != site.ref)
 			site.ref.clear();
 		site.hint = source.hints;
-		site.attraction = !site.hint && tags.value("scuba_diving:divespot").toString() == "attraction";
+		site.kind = site.hint ? KindSite : kindFromTags(tags);
+		// AI-generated (Claude): an attraction may be called by its
+		// description already, see nameFromOtherTags().
+		QString description = descriptionFromTags(tags);
+		if (!site.hint && !site.name.startsWith(description))
+			site.description = shortened(description, maxDescriptionChars);
 		if (site.hint) {
 			// Somewhere a diver could add to OpenStreetMap: link to the page
 			// that does that, with the pin and name filled in.
@@ -860,10 +878,10 @@ static double mercatorY(double latitude)
 
 // The rows to show: the sites in view, padded by a margin so that dots don't
 // pop in at the edges while panning, and one per cell of a few pixels. Sites
-// come before attractions, and those before hints, so neither ever hides a
-// site in the same cell, however many markers its underwater trail has. If that
-// is still more than maxRows, e.g. a source with sites spread evenly over the
-// world, the cells grow until it isn't.
+// come before entry points, those before attractions, and hints are last, so
+// none of them ever hides a site in the same cell, however many markers its
+// underwater trail has. If that is still more than maxRows, e.g. a source with
+// sites spread evenly over the world, the cells grow until it isn't.
 std::vector<size_t> CommunitySiteModel::rowsInView() const
 {
 	std::vector<size_t> next;
@@ -899,10 +917,11 @@ std::vector<size_t> CommunitySiteModel::rowsInView(double cellPixels) const
 			return next;
 		}
 		std::unordered_set<long long> taken;
-		for (int pass = 0; pass < 3; ++pass) {
+		const int hintPass = KindAttraction + 1;
+		for (int pass = 0; pass <= hintPass; ++pass) {
 			for (size_t i = 0; i < sites.size(); ++i) {
 				const Site &site = sites[i];
-				if (pass != (site.hint ? 2 : site.attraction ? 1 : 0))
+				if (pass != (site.hint ? hintPass : site.kind))
 					continue;
 				double y = mercatorY(site.coordinate.latitude());
 				if (y > north + marginY || y < south - marginY)
@@ -1013,8 +1032,10 @@ QVariant CommunitySiteModel::data(const QModelIndex &index, int role) const
 		return site.sourceName;
 	case RoleTitle:
 		return site.title;
-	case RoleAttraction:
-		return site.attraction;
+	case RoleKind:
+		return site.kind;
+	case RoleDescription:
+		return site.description;
 	}
 	return QVariant();
 }
@@ -1040,6 +1061,7 @@ QHash<int, QByteArray> CommunitySiteModel::roleNames() const
 		{ RolePickable, "pickable" },
 		{ RoleSourceName, "sourceName" },
 		{ RoleTitle, "title" },
-		{ RoleAttraction, "attraction" }
+		{ RoleKind, "kind" },
+		{ RoleDescription, "description" }
 	};
 }

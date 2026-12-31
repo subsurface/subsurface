@@ -28,6 +28,8 @@ private slots:
 	void testOffersOnlyWhatTheSiteHas();
 	void testShowsOnlyWhatIsInView();
 	void testAttractionsNeverHideSites();
+	void testDescribesInMappersWords();
+	void testHintsAreNotGivenNames();
 	void testComparesALinkedSite();
 };
 

@@ -335,6 +335,7 @@ QVariantMap MapWidgetHelper::communitySite(const QString &ref) const
 	result["coordinate"] = QVariant::fromValue(site->coordinate);
 	result["title"] = site->title;
 	result["details"] = site->details;
+	result["description"] = site->description;
 	result["url"] = site->url;
 	result["linkText"] = site->linkText;
 	result["colour"] = site->colour;

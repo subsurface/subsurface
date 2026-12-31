@@ -120,6 +120,10 @@ void TestCommunitySites::testCallsSitesByWhatTheyHave()
 		{ "\"name\":\" \",\"name:en\":\"Ship Rock\"", "Ship Rock", "Ship Rock" },
 		{ "\"scuba_diving:divespot\":\"Fairy Bower\"", "Fairy Bower", "Fairy Bower" },
 		{ "\"scuba_diving:divespot\":\"water_tube\"", "", "Dive site without a name" },
+		{ "\"scuba_diving:divespot\":\"Yes\"", "", "Dive site without a name" },
+		{ "\"scuba_diving:divespot\":\"Water_tube\"", "", "Dive site without a name" },
+		{ "\"scuba_diving:divespot\":\"Attraction \",\"ref\":\"7\"", "Attraction 7", "Attraction 7" },
+		{ "\"scuba_diving:divespot\":\"attraction\",\"name:en\":\"Stone lion\",\"description\":\"By the steps\"", "Stone lion", "Stone lion" },
 		{ "\"scuba_diving:divespot\":\"*\"", "", "Dive site without a name" },
 		{ "\"scuba_diving:divespot\":\"attraction\",\"ref\":\"25\",\"description\":\"Numbered drum\"", "Numbered drum (25)", "Numbered drum (25)" },
 		{ "\"scuba_diving:divespot\":\"attraction\",\"description:en\":\"Stone lion\"", "Stone lion", "Stone lion" },
@@ -710,21 +714,80 @@ void TestCommunitySites::testOffersOnlyWhatTheSiteHas()
 	clear_dive_file_data();
 }
 
-// Where dots would overlap, a dive site is shown rather than the things to see
-// on it, even if they come first in the file.
+// Where dots would overlap, a dive site is shown rather than its way in or the
+// things to see on it, even if they come first in the file.
 void TestCommunitySites::testAttractionsNeverHideSites()
 {
 	CommunitySiteModel model;
 	QVERIFY(model.loadFromJson(
 		"{\"type\":\"FeatureCollection\",\"features\":["
 		"{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[151.2,-33.8]},\"properties\":{\"tags\":{\"ref\":\"1\",\"scuba_diving:divespot\":\"attraction\"}}},"
-		"{\"id\":\"node/2\",\"geometry\":{\"coordinates\":[151.2,-33.8]},\"properties\":{\"tags\":{\"name\":\"The site\",\"scuba_diving:divespot\":\"yes\"}}}"
+		"{\"id\":\"node/2\",\"geometry\":{\"coordinates\":[151.2,-33.8]},\"properties\":{\"tags\":{\"name\":\"The ramp\",\"scuba_diving:divespot\":\"entry\"}}},"
+		"{\"id\":\"node/3\",\"geometry\":{\"coordinates\":[151.2,-33.8]},\"properties\":{\"tags\":{\"name\":\"The site\",\"scuba_diving:divespot\":\"yes\"}}}"
 		"]}"));
-	QCOMPARE(role(model, 0, CommunitySiteModel::RoleAttraction).toBool(), true);
-	QCOMPARE(role(model, 1, CommunitySiteModel::RoleAttraction).toBool(), false);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleKind).toInt(), (int)CommunitySiteModel::KindAttraction);
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleKind).toInt(), (int)CommunitySiteModel::KindEntryPoint);
+	QCOMPARE(role(model, 2, CommunitySiteModel::RoleKind).toInt(), (int)CommunitySiteModel::KindSite);
+	// The map's QML compares with these numbers.
+	QCOMPARE((int)CommunitySiteModel::KindEntryPoint, 1);
+	QCOMPARE((int)CommunitySiteModel::KindAttraction, 2);
 	model.setView(QGeoCoordinate(-33.0, 150.5), QGeoCoordinate(-34.5, 152.0), 800, 600);
 	QCOMPARE(model.rowCount(), 1);
 	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("The site"));
+
+	// Without the site, the way in is next.
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"features\":["
+		"{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[151.2,-33.8]},\"properties\":{\"tags\":{\"ref\":\"1\",\"scuba_diving:divespot\":\"attraction\"}}},"
+		"{\"id\":\"node/2\",\"geometry\":{\"coordinates\":[151.2,-33.8]},\"properties\":{\"tags\":{\"name\":\"The ramp\",\"scuba_diving:divespot\":\"entry\"}}}"
+		"]}"));
+	QCOMPARE(model.rowCount(), 1);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("The ramp"));
+}
+
+// A hint's name goes to OpenStreetMap with its link, so it is only ever a name
+// the file gives, not one made up from other tags. It has no description.
+void TestCommunitySites::testHintsAreNotGivenNames()
+{
+	CommunitySiteSource todo { "To map", "https://example.com/x.git", "todo", "todo.geojson", "#e8710a", true, true };
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson("{\"type\":\"FeatureCollection\",\"features\":[{\"id\":\"a\",\"geometry\":{\"coordinates\":[1,1]},"
+		"\"properties\":{\"tags\":{\"scuba_diving:divespot\":\"attraction\",\"ref\":\"25\",\"description\":\"Numbered drum\"}}}]}", todo));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleHint).toBool(), true);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString());
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleDescription).toString(), QString());
+	QVERIFY(!role(model, 0, CommunitySiteModel::RoleUrl).toString().contains("name="));
+}
+
+// A place's description is given, but not twice if it is called by it.
+void TestCommunitySites::testDescribesInMappersWords()
+{
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"features\":["
+		"{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"name\":\"Nettlebed Cave\",\"description\":\"Must be CDAA certified\",\"scuba_diving:divespot\":\"entry\"}}},"
+		"{\"id\":\"node/2\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"description\":\"Steps by the wall\",\"scuba_diving:divespot\":\"entry\"}}},"
+		"{\"id\":\"node/3\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"ref\":\"25\",\"description\":\"Numbered drum\",\"scuba_diving:divespot\":\"attraction\"}}},"
+		"{\"id\":\"node/4\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"name\":\"Shiprock\"}}}"
+		"]}"));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleDescription).toString(), QString("Must be CDAA certified"));
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleTitle).toString(), QString("Entry point without a name"));
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleDescription).toString(), QString("Steps by the wall"));
+	QCOMPARE(role(model, 2, CommunitySiteModel::RoleTitle).toString(), QString("Numbered drum (25)"));
+	QCOMPARE(role(model, 2, CommunitySiteModel::RoleDescription).toString(), QString());
+	QCOMPARE(role(model, 3, CommunitySiteModel::RoleDescription).toString(), QString());
+
+	// A long one is cut, and an emoji across the cut goes whole. One too
+	// long to be a name is still given in full below it.
+	const QString emoji = QString::fromUtf8("\xF0\x9F\x90\x99"); // an octopus
+	const QString longText = QString(298, 'a') + emoji + QString(50, 'b');
+	QVERIFY(model.loadFromJson(QString("{\"type\":\"FeatureCollection\",\"features\":["
+		"{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"name\":\"A\",\"description\":\"%1\"}}},"
+		"{\"id\":\"node/2\",\"geometry\":{\"coordinates\":[1,1]},\"properties\":{\"tags\":{\"description\":\"%2\",\"scuba_diving:divespot\":\"attraction\"}}}"
+		"]}").arg(longText, QString(280, 'c')).toUtf8()));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleDescription).toString(), QString(298, 'a') + QString::fromUtf8("…"));
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleName).toString().size(), 200);
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleDescription).toString(), QString(280, 'c'));
 }
 
 // The map gets only the sites in its view, and only one per few pixels.

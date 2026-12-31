@@ -122,7 +122,8 @@ Item {
 
 		// AI-generated (Claude)
 		// Community dive sites, drawn under the user's own sites in their
-		// source's colour: a dot if the site has a name, a ring if not. Things to
+		// source's colour: a dot if the site has a name, a ring if not. Ways into
+		// the water are the same but square. Things to
 		// see on a dive are small white dots edged in that colour, as a trail can
 		// have dozens close together. Hints, places still to map, are larger
 		// hollow rings. Hovering over one, or
@@ -135,20 +136,24 @@ Item {
 			model: communityViewTimer.viewKnown ? mapHelper.communityModel : null
 			delegate: MapQuickItem {
 				id: communitySite
-				property bool filled: model.name !== "" && !model.attraction && !model.hint
+				// As CommunitySiteModel::Kind numbers them.
+				property bool entryPoint: model.kind === 1
+				property bool attraction: model.kind === 2
+				property bool filled: model.name !== "" && !attraction && !model.hint
 				anchorPoint.x: communityDot.width / 2
 				anchorPoint.y: communityDot.height / 2
 				coordinate: model.coordinate
-				z: -1
+				// Where dots overlap, a dive site is on top, and hints are lowest.
+				z: model.hint ? -4 : -1 - model.kind
 				visible: { mapHelper.logRevision; return !mapHelper.hasLinkedFlag(model.ref) }
 				sourceItem: Rectangle {
 					id: communityDot
-					width: model.hint ? 12 : model.attraction ? 7 : 10
+					width: model.hint ? 12 : communitySite.attraction ? 7 : 10
 					height: width
-					radius: width / 2
+					radius: communitySite.entryPoint ? 1 : width / 2
 					color: model.hint ? "transparent" : communitySite.filled ? model.colour : "white"
 					border.color: !communitySite.filled ? model.colour : map.isLightColour(model.colour) ? "#555555" : "white"
-					border.width: model.hint ? 3 : communitySite.filled || model.attraction ? 1 : 2
+					border.width: model.hint ? 3 : communitySite.filled || communitySite.attraction ? 1 : 2
 					activeFocusOnTab: true
 					Accessible.role: Accessible.Button
 					Accessible.name: model.title
@@ -268,6 +273,7 @@ Item {
 			id: communityCard
 			property string title: ""
 			property string details: ""
+			property string description: ""
 			property string url: ""
 			property string linkText: ""
 			property string colour: "#1769aa"
@@ -331,6 +337,7 @@ Item {
 				communityCard.coordinate = site.coordinate
 				communityCard.title = site.title
 				communityCard.details = site.details
+				communityCard.description = site.description
 				communityCard.url = site.url
 				communityCard.linkText = site.linkText
 				communityCard.colour = site.colour
@@ -410,6 +417,17 @@ Item {
 						text: communityCard.details
 						width: Math.min(implicitWidth, communityCard.maxTextWidth)
 						wrapMode: Text.Wrap
+						font.pointSize: 9.0
+					}
+					// What its mappers say about it, e.g. who may dive there.
+					Text {
+						visible: communityCard.description !== ""
+						textFormat: Text.PlainText
+						text: communityCard.description
+						width: Math.min(implicitWidth, communityCard.maxTextWidth, 260)
+						wrapMode: Text.Wrap
+						maximumLineCount: 4
+						elide: Text.ElideRight
 						font.pointSize: 9.0
 					}
 					Text {
