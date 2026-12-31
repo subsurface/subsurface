@@ -10,6 +10,7 @@
 #include <QGeoCoordinate>
 #include <QString>
 #include <QTimer>
+#include <QUrl>
 #include <map>
 #include <optional>
 #include <set>
@@ -58,6 +59,20 @@ public:
 		bool hint;
 		bool pickable; // can be chosen as a dive's site
 	};
+
+	// The page where divers add a dive site to OpenStreetMap.
+	static QString divespotAddress();
+	// One value that can be passed to that page, in its web address.
+	struct DivespotField {
+		QString key; // e.g. "maxdepth"
+		QString value; // e.g. "28.5"
+	};
+	// What the page could be told about one of the user's sites: its name,
+	// position, the deepest dive there (metres) and the date of the last
+	// one. Values the site doesn't have are left out.
+	static std::vector<DivespotField> divespotFields(const struct dive_site &ds);
+	// The page's address with these values filled in.
+	static QUrl divespotLink(const std::vector<DivespotField> &fields);
 
 	// The one model, shared by every map.
 	static CommunitySiteModel *instance();

@@ -31,6 +31,9 @@ public slots:
 	void on_diveSiteDescription_editingFinished();
 	void on_diveSiteName_editingFinished();
 	void on_diveSiteNotes_editingFinished();
+	void on_diveSiteRef_editingFinished();
+	void on_diveSiteRef_textEdited(const QString &s);
+	void on_diveSiteRefButton_clicked();
 	void on_diveSiteDistance_textChanged(const QString &s);
 	void reverseGeocode();
 	void mergeSelectedDiveSites();
@@ -45,6 +48,8 @@ private:
 	void keyPressEvent(QKeyEvent *e) override;
 	void clearLabels();
 	void coordinatesSetWarning(bool warn);
+	void updateRef();
+	void refSetWarning(bool warn);
 	GPSLocationInformationModel filter_model;
 	dive_site *diveSite;
 	int64_t closeDistance; // Distance of "close" dive sites in mm
