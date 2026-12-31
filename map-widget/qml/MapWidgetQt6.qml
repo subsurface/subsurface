@@ -122,8 +122,10 @@ Item {
 
 		// AI-generated (Claude)
 		// Community dive sites, drawn under the user's own sites in their
-		// source's colour: a dot if the site has a name, a ring if not. Hints,
-		// places still to map, are larger hollow rings. Hovering over one, or
+		// source's colour: a dot if the site has a name, a ring if not. Things to
+		// see on a dive are small white dots edged in that colour, as a trail can
+		// have dozens close together. Hints, places still to map, are larger
+		// hollow rings. Hovering over one, or
 		// clicking it, shows communityCard below. A site linked to one of the
 		// user's sites with a position has no dot: the user's flag stands for both.
 		// The keyboard reaches them too: Tab moves from site to site, showing
@@ -133,7 +135,7 @@ Item {
 			model: communityViewTimer.viewKnown ? mapHelper.communityModel : null
 			delegate: MapQuickItem {
 				id: communitySite
-				property bool named: model.name !== ""
+				property bool filled: model.name !== "" && !model.attraction && !model.hint
 				anchorPoint.x: communityDot.width / 2
 				anchorPoint.y: communityDot.height / 2
 				coordinate: model.coordinate
@@ -141,12 +143,12 @@ Item {
 				visible: { mapHelper.logRevision; return !mapHelper.hasLinkedFlag(model.ref) }
 				sourceItem: Rectangle {
 					id: communityDot
-					width: model.hint ? 12 : 10
+					width: model.hint ? 12 : model.attraction ? 7 : 10
 					height: width
 					radius: width / 2
-					color: model.hint ? "transparent" : communitySite.named ? model.colour : "white"
-					border.color: model.hint || !communitySite.named ? model.colour : map.isLightColour(model.colour) ? "#555555" : "white"
-					border.width: model.hint ? 3 : communitySite.named ? 1 : 2
+					color: model.hint ? "transparent" : communitySite.filled ? model.colour : "white"
+					border.color: !communitySite.filled ? model.colour : map.isLightColour(model.colour) ? "#555555" : "white"
+					border.width: model.hint ? 3 : communitySite.filled || model.attraction ? 1 : 2
 					activeFocusOnTab: true
 					Accessible.role: Accessible.Button
 					Accessible.name: model.title

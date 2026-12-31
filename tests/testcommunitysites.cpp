@@ -710,6 +710,23 @@ void TestCommunitySites::testOffersOnlyWhatTheSiteHas()
 	clear_dive_file_data();
 }
 
+// Where dots would overlap, a dive site is shown rather than the things to see
+// on it, even if they come first in the file.
+void TestCommunitySites::testAttractionsNeverHideSites()
+{
+	CommunitySiteModel model;
+	QVERIFY(model.loadFromJson(
+		"{\"type\":\"FeatureCollection\",\"features\":["
+		"{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[151.2,-33.8]},\"properties\":{\"tags\":{\"ref\":\"1\",\"scuba_diving:divespot\":\"attraction\"}}},"
+		"{\"id\":\"node/2\",\"geometry\":{\"coordinates\":[151.2,-33.8]},\"properties\":{\"tags\":{\"name\":\"The site\",\"scuba_diving:divespot\":\"yes\"}}}"
+		"]}"));
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleAttraction).toBool(), true);
+	QCOMPARE(role(model, 1, CommunitySiteModel::RoleAttraction).toBool(), false);
+	model.setView(QGeoCoordinate(-33.0, 150.5), QGeoCoordinate(-34.5, 152.0), 800, 600);
+	QCOMPARE(model.rowCount(), 1);
+	QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString("The site"));
+}
+
 // The map gets only the sites in its view, and only one per few pixels.
 void TestCommunitySites::testShowsOnlyWhatIsInView()
 {

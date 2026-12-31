@@ -46,7 +46,8 @@ public:
 		RoleRef,
 		RolePickable,
 		RoleSourceName,
-		RoleTitle
+		RoleTitle,
+		RoleAttraction
 	};
 
 	// One community site, as shown on the map.
@@ -62,6 +63,7 @@ public:
 		QString sourceName; // the source's name in the preferences
 		bool hint;
 		bool pickable; // can be chosen as a dive's site
+		bool attraction; // a thing to see on a dive, not a dive site
 	};
 
 	// The page where divers add a dive site to OpenStreetMap.

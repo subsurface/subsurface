@@ -700,6 +700,7 @@ bool CommunitySiteModel::parse(const QByteArray &json, const CommunitySiteSource
 		if (!site.ref.isEmpty() && QString::fromStdString(community_ref_from_text(site.ref.toStdString())) != site.ref)
 			site.ref.clear();
 		site.hint = source.hints;
+		site.attraction = !site.hint && tags.value("scuba_diving:divespot").toString() == "attraction";
 		if (site.hint) {
 			// Somewhere a diver could add to OpenStreetMap: link to the page
 			// that does that, with the pin and name filled in.
@@ -859,7 +860,8 @@ static double mercatorY(double latitude)
 
 // The rows to show: the sites in view, padded by a margin so that dots don't
 // pop in at the edges while panning, and one per cell of a few pixels. Sites
-// come before hints, so a hint never hides a site in the same cell. If that
+// come before attractions, and those before hints, so neither ever hides a
+// site in the same cell, however many markers its underwater trail has. If that
 // is still more than maxRows, e.g. a source with sites spread evenly over the
 // world, the cells grow until it isn't.
 std::vector<size_t> CommunitySiteModel::rowsInView() const
@@ -897,10 +899,10 @@ std::vector<size_t> CommunitySiteModel::rowsInView(double cellPixels) const
 			return next;
 		}
 		std::unordered_set<long long> taken;
-		for (int pass = 0; pass < 2; ++pass) {
+		for (int pass = 0; pass < 3; ++pass) {
 			for (size_t i = 0; i < sites.size(); ++i) {
 				const Site &site = sites[i];
-				if (site.hint != (pass == 1))
+				if (pass != (site.hint ? 2 : site.attraction ? 1 : 0))
 					continue;
 				double y = mercatorY(site.coordinate.latitude());
 				if (y > north + marginY || y < south - marginY)
@@ -1011,6 +1013,8 @@ QVariant CommunitySiteModel::data(const QModelIndex &index, int role) const
 		return site.sourceName;
 	case RoleTitle:
 		return site.title;
+	case RoleAttraction:
+		return site.attraction;
 	}
 	return QVariant();
 }
@@ -1035,6 +1039,7 @@ QHash<int, QByteArray> CommunitySiteModel::roleNames() const
 		{ RoleRef, "ref" },
 		{ RolePickable, "pickable" },
 		{ RoleSourceName, "sourceName" },
-		{ RoleTitle, "title" }
+		{ RoleTitle, "title" },
+		{ RoleAttraction, "attraction" }
 	};
 }
