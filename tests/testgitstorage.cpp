@@ -446,6 +446,79 @@ void TestGitStorage::testGitStorageReferencedEmptyDiveSite()
 	QVERIFY(!foundUnreferenced);
 }
 
+// AI-generated (Claude)
+// The device id and serial number of every dive computer of every dive, in log order
+using DeviceIdList = std::vector<std::pair<uint32_t, std::string>>;
+
+static DeviceIdList collectDeviceIds()
+{
+	DeviceIdList result;
+	for (const auto &d: divelog.dives) {
+		for (const auto &dc: d->dcs)
+			result.emplace_back(dc.deviceid, dc.serial);
+	}
+	return result;
+}
+
+// AI-generated (Claude): The device id of a dive computer has to survive a git round trip.
+// The git saver writes it for every dive computer that has one and the XML loader keeps
+// it, so the git loader must too. A serial number always takes precedence, because the
+// device id is the hash of the serial number then.
+void TestGitStorage::testGitStorageDeviceId()
+{
+	QTemporaryDir destinationDir;
+	QVERIFY(destinationDir.isValid());
+	std::string destination = destinationDir.path().toStdString();
+	std::string target = destination + "[main]";
+	git_repository *repo = nullptr;
+	QCOMPARE(git_repository_init(&repo, destination.c_str(), false), 0);
+	git_repository_free(repo);
+
+	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/SampleDivesV2.ssrf", &divelog), 0);
+	QVERIFY(divelog.dives.size() >= 4);
+
+	// The sample file has dive computers with a device id but without a serial number
+	// (this is the legacy case that was lost by the git loader).
+	bool haveIdWithoutSerial = false;
+	for (const auto &id: collectDeviceIds())
+		haveIdWithoutSerial |= id.first != 0 && id.second.empty();
+	QVERIFY(haveIdWithoutSerial);
+
+	// Cover the remaining combinations explicitly:
+	// - a serial number (the device id is its hash),
+	// - a device id without a serial number,
+	// - a device id that does not match the serial number (the serial number wins),
+	// - no device id and no serial number.
+	for (int i = 0; i < 4; i++) {
+		QVERIFY(divelog.dives[i]->dcs[0].serial.empty());
+		divelog.dives[i]->dcs[0].deviceid = 0;
+	}
+	add_extra_data(&divelog.dives[0]->dcs[0], STRING_KEY_SERIAL_NUMBER, "SN-A");
+	divelog.dives[1]->dcs[0].deviceid = 0x1234abcd;
+	add_extra_data(&divelog.dives[2]->dcs[0], STRING_KEY_SERIAL_NUMBER, "SN-C");
+	uint32_t hashC = divelog.dives[2]->dcs[0].deviceid;
+	divelog.dives[2]->dcs[0].deviceid = 0xdeadbeef;
+
+	DeviceIdList expected = collectDeviceIds();
+	QCOMPARE(expected[0].first, calculate_string_hash("SN-A"));
+	QCOMPARE(expected[1].first, 0x1234abcdu);
+	QCOMPARE(expected[3].first, 0u);
+
+	QCOMPARE(save_dives(target.c_str()), 0);
+	clear_dive_file_data();
+	QCOMPARE(parse_file(target.c_str(), &divelog), 0);
+
+	DeviceIdList loaded = collectDeviceIds();
+	// the stored device id does not override the serial number
+	expected[2].first = hashC;
+	QCOMPARE(loaded.size(), expected.size());
+	for (size_t i = 0; i < expected.size(); i++) {
+		QVERIFY2(loaded[i] == expected[i], qPrintable(QString("dive computer %1: deviceid %2 serial '%3', expected deviceid %4 serial '%5'")
+			.arg(i).arg(loaded[i].first, 8, 16, QChar('0')).arg(loaded[i].second.c_str())
+			.arg(expected[i].first, 8, 16, QChar('0')).arg(expected[i].second.c_str())));
+	}
+}
+
 void TestGitStorage::testGitStorageCloud()
 {
 	// test writing and reading back from cloud storage

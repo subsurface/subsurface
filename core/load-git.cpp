@@ -723,9 +723,19 @@ static void parse_dc_airtemp(char *line, struct git_parser_state *state)
 static void parse_dc_date(char *line, struct git_parser_state *state)
 { update_date(&state->active_dc->when, line); }
 
+// AI-generated (Claude)
+// The git saver writes the device id of every dive computer that has one, and the
+// XML loader keeps it too. Do the same here, so that a round trip through git does
+// not lose it for dive computers without a serial number (older logs, for example).
+// A serial number in the extra data always determines the device id (it is its hash,
+// see add_extra_data()), whatever the order of the lines is: if the serial comes later,
+// add_extra_data() overwrites the stored id, and if it came first, the stored id is ignored.
 static void parse_dc_deviceid(char *line, struct git_parser_state *state)
 {
-	get_hex(line); // legacy
+	uint32_t deviceid = get_hex(line);
+
+	if (state->active_dc->serial.empty())
+		state->active_dc->deviceid = deviceid;
 }
 
 static void parse_dc_diveid(char *line, struct git_parser_state *state)
