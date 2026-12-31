@@ -624,6 +624,15 @@ static int check_remote_status(struct git_info *info, git_remote *origin)
 	return error;
 }
 
+// AI-generated (Claude)
+// giterr_last() returns NULL when libgit2 did not record an error, for example
+// when a credentials callback aborted the operation, so never dereference it blindly
+static const char *git_last_error_message()
+{
+	const git_error *err = giterr_last();
+	return err && err->message ? err->message : "(unspecified)";
+}
+
 static std::string getProxyString()
 {
 	if (prefs.proxy_type == QNetworkProxy::HttpProxy) {
@@ -647,13 +656,17 @@ void delete_remote_branch(git_repository *repo, const std::string &remote, const
 	git_config *conf;
 
 	/* set up the config and proxy information in order to connect to the server */
-	git_repository_config(&conf, repo);
+	if (git_repository_config(&conf, repo)) {
+		report_info("git storage: repository '%s' config lookup failed (%s)", remote.c_str(), git_last_error_message());
+		return;
+	}
 	std::string proxy_string = getProxyString();
 	if (!proxy_string.empty()) {
 		git_config_set_string(conf, "http.proxy", proxy_string.c_str());
 	} else {
 		git_config_delete_entry(conf, "http.proxy");
 	}
+	git_config_free(conf);
 	if (git_remote_lookup(&origin, repo, "origin")) {
 		report_info("git storage: repository '%s' origin lookup failed (%s)", remote.c_str(), giterr_last() ? giterr_last()->message : "(unspecified)");
 		return;
@@ -697,7 +710,13 @@ int sync_with_remote(struct git_info *info)
 	if (verbose)
 		report_info("git storage: sync with remote %s[%s]\n", info->url.c_str(), info->branch.c_str());
 	git_storage_update_progress(translate("gettextFromC", "Sync with cloud storage"));
-	git_repository_config(&conf, info->repo);
+	if (git_repository_config(&conf, info->repo)) {
+		const char *msg = git_last_error_message();
+		report_info("git storage: repo %s config lookup failed with: %s", info->url.c_str(), msg);
+		if (!info->is_subsurface_cloud)
+			report_error("Repository '%s' config lookup failed (%s)", info->url.c_str(), msg);
+		return 0;
+	}
 	std::string proxy_string = getProxyString();
 	if (info->transport == RT_HTTPS && !proxy_string.empty()) {
 		if (verbose)
@@ -708,6 +727,7 @@ int sync_with_remote(struct git_info *info)
 			report_info("git storage: delete proxy setting\n");
 		git_config_delete_entry(conf, "http.proxy");
 	}
+	git_config_free(conf);
 
 	/*
 	 * NOTE! Remote errors are reported, but are nonfatal:
@@ -715,7 +735,7 @@ int sync_with_remote(struct git_info *info)
 	 */
 	error = git_remote_lookup(&origin, info->repo, "origin");
 	if (error) {
-		const char *msg = giterr_last()->message;
+		const char *msg = git_last_error_message();
 		report_info("git storage: repo %s origin lookup failed with: %s", info->url.c_str(), msg);
 		if (!info->is_subsurface_cloud)
 			report_error("Repository '%s' origin lookup failed (%s)", info->url.c_str(), msg);
@@ -831,7 +851,14 @@ static int repository_create_cb(git_repository **out, const char *path, int bare
 		return ret;
 	}
 
-	git_repository_config(&conf, *out);
+	ret = git_repository_config(&conf, *out);
+	if (ret != 0) {
+		report_info("git storage: unable to access the configuration of the new repository (%s)\n", git_last_error_message());
+		// release the new repository and make sure the caller cannot see a dangling pointer
+		git_repository_free(*out);
+		*out = nullptr;
+		return ret;
+	}
 	std::string proxy_string = getProxyString();
 	if (!proxy_string.empty()) {
 		if (verbose)
@@ -842,7 +869,8 @@ static int repository_create_cb(git_repository **out, const char *path, int bare
 			report_info("git storage: delete proxy setting\n");
 		git_config_delete_entry(conf, "http.proxy");
 	}
-	return ret;
+	git_config_free(conf);
+	return 0;
 }
 
 /* this should correctly initialize both the local and remote
@@ -865,15 +893,34 @@ static bool create_and_push_remote(struct git_info *info)
 	init_opts.initial_head = head.c_str();
 
 	/* now initialize the repository with */
-	git_repository_init_ext(&info->repo, info->localdir.c_str(), &init_opts);
+	git_repository *repo = nullptr;
+	if (git_repository_init_ext(&repo, info->localdir.c_str(), &init_opts)) {
+		report_error(translate("gettextFromC", "Unable to initialize the local cache repository in %s (%s)"),
+			     info->localdir.c_str(), git_last_error_message());
+		return false;
+	}
 
 	/* create a config so we can set the remote tracking branch */
-	git_repository_config(&conf, info->repo);
+	if (git_repository_config(&conf, repo)) {
+		report_error(translate("gettextFromC", "Unable to access the configuration of the local cache repository in %s (%s)"),
+			     info->localdir.c_str(), git_last_error_message());
+		git_repository_free(repo);
+		return false;
+	}
 	std::string variable_name = "branch." + info->branch + ".remote";
-	git_config_set_string(conf, variable_name.c_str(), "origin");
+	bool config_ok = !git_config_set_string(conf, variable_name.c_str(), "origin");
 
 	variable_name = "branch." + info->branch + ".merge";
-	git_config_set_string(conf, variable_name.c_str(), head.c_str());
+	config_ok = config_ok && !git_config_set_string(conf, variable_name.c_str(), head.c_str());
+	if (!config_ok) {
+		report_error(translate("gettextFromC", "Unable to configure the local cache repository in %s (%s)"),
+			     info->localdir.c_str(), git_last_error_message());
+		git_config_free(conf);
+		git_repository_free(repo);
+		return false;
+	}
+	git_config_free(conf);
+	info->repo = repo;
 
 	/* finally create an empty commit and push it to the remote */
 	if (do_git_save(info, false, true))
