@@ -33,6 +33,14 @@
 #include <sys/prctl.h>
 #endif
 
+// failure injection for testGitStorageCacheInitFailure() needs the glibc dynamic linker
+#if defined(__linux__) && defined(__GLIBC__)
+#include <dlfcn.h>
+#if __GLIBC_PREREQ(2, 34)
+#define CAN_INJECT_GIT_FAILURES
+#endif
+#endif
+
 Q_DECLARE_METATYPE(std::string);
 
 // AI-generated (Claude)
@@ -524,6 +532,33 @@ void TestGitStorage::testGitStorageReferencedEmptyDiveSite()
 	QVERIFY(!foundUnreferenced);
 }
 
+#ifdef CAN_INJECT_GIT_FAILURES
+// AI-generated (Claude)
+// This definition in the test executable takes precedence over the one in libgit2 (the same
+// way LD_PRELOAD would), and passes everything on to libgit2 unless a failure was requested.
+// Only the initialization of the local cache repository of create_and_push_remote() is
+// affected: it is the only caller that passes an origin URL.
+static bool failCacheRepositoryInit;
+
+extern "C" int git_repository_init_ext(git_repository **out, const char *repoPath, git_repository_init_options *opts)
+{
+	if (failCacheRepositoryInit && opts && opts->origin_url) {
+		giterr_set_str(GITERR_REPOSITORY, "injected failure for the test");
+		return -1;
+	}
+	using InitExt = int (*)(git_repository **, const char *, git_repository_init_options *);
+	static InitExt realInitExt = reinterpret_cast<InitExt>(dlsym(RTLD_NEXT, "git_repository_init_ext"));
+	return realInitExt(out, repoPath, opts);
+}
+#endif
+
+static std::vector<std::string> reportedErrors;
+
+static void collectErrors(std::string error)
+{
+	reportedErrors.push_back(std::move(error));
+}
+
 // AI-generated (Claude)
 // The device id and serial number of every dive computer of every dive, in log order
 using DeviceIdList = std::vector<std::pair<uint32_t, std::string>>;
@@ -595,6 +630,40 @@ void TestGitStorage::testGitStorageDeviceId()
 			.arg(i).arg(loaded[i].first, 8, 16, QChar('0')).arg(loaded[i].second.c_str())
 			.arg(expected[i].first, 8, 16, QChar('0')).arg(expected[i].second.c_str())));
 	}
+}
+
+// AI-generated (Claude)
+// Opening a branch that doesn't exist on the remote yet makes the clone fail, after which the
+// branch is created and pushed from a freshly initialized local cache repository. If that
+// initialization fails (here: the cache directory can't be set up), this has to be reported
+// as an error and fail the open, and not dereference the repository that was never created.
+void TestGitStorage::testGitStorageCacheInitFailure()
+{
+#ifdef CAN_INJECT_GIT_FAILURES
+	std::string failingBranch = "initfailure";
+	std::string failingRepo = gitUrl + "[" + failingBranch + "]";
+	std::string failingCache = get_local_dir(gitUrl, failingBranch);
+
+	reportedErrors.clear();
+	set_error_cb(collectErrors);
+	failCacheRepositoryInit = true;
+	int ret = parse_file(failingRepo.c_str(), &divelog);
+	failCacheRepositoryInit = false;
+	set_error_cb(nullptr);
+
+	QVERIFY(ret != 0);
+	QVERIFY(divelog.dives.empty());
+	bool reported = false;
+	for (const auto &error: reportedErrors)
+		reported |= error.find("injected failure for the test") != std::string::npos;
+	QVERIFY2(reported, "the failure to initialize the cache repository was not reported");
+
+	// the next attempt works, and creates the branch on the remote
+	QDir(QString::fromStdString(failingCache)).removeRecursively();
+	QCOMPARE(parse_file(failingRepo.c_str(), &divelog), 0);
+#else
+	QSKIP("injecting libgit2 failures is only implemented for Linux with glibc");
+#endif
 }
 
 void TestGitStorage::testGitStorageCloud()

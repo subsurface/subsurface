@@ -16,6 +16,7 @@ private slots:
 	void testGitSaveClassify();
 	void testGitStorageReferencedEmptyDiveSite();
 	void testGitStorageDeviceId();
+	void testGitStorageCacheInitFailure();
 	void testGitStorageCloud();
 	void testGitStorageCloudOfflineSync();
 	void testGitStorageCloudMerge();
