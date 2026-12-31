@@ -1,19 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0
 #include "testparseperformance.h"
 #include "core/device.h"
+#include "core/dive.h"
 #include "core/divelog.h"
 #include "core/divesite.h"
 #include "core/errorhelper.h"
 #include "core/trip.h"
 #include "core/file.h"
 #include "core/git-access.h"
-#include "core/settings/qPrefProxy.h"
-#include "core/settings/qPrefCloudStorage.h"
+#include "core/pref.h"
+#include <QDir>
 #include <QFile>
-#include <QNetworkProxy>
 #include "QTextCodec"
 
 #define LARGE_TEST_REPO "https://github.com/Subsurface/large-anonymous-sample-data"
+
+// AI-generated (Claude)
+// The git benchmark parses a local git repository that is created in a temporary
+// directory from the largest sample dive log in the source tree. The large
+// anonymous sample data repository is deliberately not used for it: every parse
+// of a remote URL fetches from the network and keeps a cache below the user's
+// real ~/.subsurface, which made this test slow, flaky and dependent on shared state.
+#define FIXTURE_SOURCE SUBSURFACE_TEST_DATA "/dives/SampleDivesV2.ssrf"
+#define FIXTURE_BRANCH "main"
 
 void TestParsePerformance::initTestCase()
 {
@@ -22,28 +31,27 @@ void TestParsePerformance::initTestCase()
 	// Set UTF8 text codec as in real applications
 	QTextCodec::setCodecForLocale(QTextCodec::codecForMib(106));
 
-	// first, setup the preferences an proxy information
+	// the default preferences are all that is needed: neither the user's settings
+	// nor any proxy information are read, since nothing here talks to a server
 	prefs = default_prefs;
-	QCoreApplication::setOrganizationName("Subsurface");
-	QCoreApplication::setOrganizationDomain("subsurface.hohndel.org");
-	QCoreApplication::setApplicationName("Subsurface");
-	qPrefProxy::load();
-	qPrefCloudStorage::load();
 
-	QNetworkProxy proxy;
-	proxy.setType(QNetworkProxy::ProxyType(prefs.proxy_type));
-	proxy.setHostName(QString::fromStdString(prefs.proxy_host));
-	proxy.setPort(prefs.proxy_port);
-	if (prefs.proxy_auth) {
-		proxy.setUser(QString::fromStdString(prefs.proxy_user));
-		proxy.setPassword(QString::fromStdString(prefs.proxy_pass));
-	}
-	QNetworkProxy::setApplicationProxy(proxy);
+	// some more necessary setup
+	git_libgit2_init();
 
-	// now cleanup the cache dir in case there's something weird from previous runs
-	std::string localCacheDir = get_local_dir(LARGE_TEST_REPO, "git");
-	QDir localCacheDirectory(localCacheDir.c_str());
-	QCOMPARE(localCacheDirectory.removeRecursively(), true);
+	// never try to sync with a remote: the fixture repository has none
+	git_local_only = true;
+
+	// AI-generated (Claude)
+	// create the local git repository fixture
+	QVERIFY(fixtureDir.isValid());
+	std::string repoDir = fixtureDir.filePath("repo").toStdString();
+	fixtureRepo = repoDir + "[" FIXTURE_BRANCH "]";
+	QCOMPARE(git_create_local_repo(fixtureRepo), 0);
+	QCOMPARE(parse_file(FIXTURE_SOURCE, &divelog), 0);
+	fixtureDiveCount = divelog.dives.size();
+	QVERIFY(fixtureDiveCount > 0);
+	QCOMPARE(save_dives(fixtureRepo.c_str()), 0);
+	clear_dive_file_data();
 }
 
 void TestParsePerformance::init()
@@ -53,6 +61,13 @@ void TestParsePerformance::init()
 void TestParsePerformance::cleanup()
 {
 	clear_dive_file_data();
+}
+
+void TestParsePerformance::cleanupTestCase()
+{
+	// AI-generated (Claude)
+	// remove the fixture explicitly, so a failure to do so is reported
+	QVERIFY(fixtureDir.remove());
 }
 
 void TestParsePerformance::parseSsrf()
@@ -69,20 +84,22 @@ void TestParsePerformance::parseSsrf()
 	}
 }
 
+// AI-generated (Claude)
 void TestParsePerformance::parseGit()
 {
-	// some more necessary setup
-	git_libgit2_init();
-
-	// first parse this once to populate the local cache - this way network
-	// effects don't dominate the parse time
-	parse_file(LARGE_TEST_REPO "[git]", &divelog);
+	// first make sure that the fixture can be loaded and has the expected content;
+	// this is checked outside of the benchmark so that it doesn't affect the timing
+	QCOMPARE(parse_file(fixtureRepo.c_str(), &divelog), 0);
+	QCOMPARE(divelog.dives.size(), fixtureDiveCount);
 
 	cleanup();
 
+	int ret = 0;
 	QBENCHMARK {
-		parse_file(LARGE_TEST_REPO "[git]", &divelog);
+		ret = parse_file(fixtureRepo.c_str(), &divelog);
 	}
+	QCOMPARE(ret, 0);
+	QVERIFY(divelog.dives.size() >= fixtureDiveCount);
 }
 
 QTEST_GUILESS_MAIN(TestParsePerformance)
