@@ -9,7 +9,9 @@
 #include "subsurface-string.h"
 #include "sha1.h"
 
+#include <algorithm>
 #include <math.h>
+#include <numeric>
 
 int divesite_comp_uuid(const dive_site &ds1, const dive_site &ds2)
 {
@@ -55,12 +57,15 @@ std::vector<dive_site *> dive_site_table::get_all_by_ref(const std::string &ref)
 }
 
 // AI-generated (Claude)
+// Sites this close are at the same place.
+static const unsigned int same_place_m = 1;
+
+// AI-generated (Claude)
 // The site itself, and the others that are at the same place: within about a
 // metre of it, or linked to the same community site (the diver can have kept
 // another position for one of them). The site given comes first.
 std::vector<dive_site *> dive_site_table::get_all_at_same_place(const dive_site &site) const
 {
-	const unsigned int same_place_m = 1;
 	std::vector<dive_site *> res;
 	for (const auto &ds: *this) {
 		if (ds.get() == &site)
@@ -69,6 +74,40 @@ std::vector<dive_site *> dive_site_table::get_all_at_same_place(const dive_site 
 			 (site.has_gps_location() && ds->has_gps_location() &&
 			  get_distance(site.location, ds->location) <= same_place_m))
 			res.push_back(ds.get());
+	}
+	return res;
+}
+
+// AI-generated (Claude)
+// See the header. A place is what is within about a metre of its southernmost
+// location, so a row of locations a metre apart is several places, not one.
+// Going from south to north, each location is compared only
+// with those hardly further north, so that a log with thousands of sites
+// doesn't need every pair compared.
+std::vector<size_t> dive_site_table::group_by_place(const std::vector<location_t> &locations)
+{
+	const int same_place_udeg = 20; // of latitude: about 2 m, as get_distance() rounds to whole metres
+	std::vector<size_t> order(locations.size());
+	std::iota(order.begin(), order.end(), 0);
+	std::stable_sort(order.begin(), order.end(), [&locations](size_t a, size_t b)
+			 { return locations[a].lat.udeg < locations[b].lat.udeg; });
+
+	std::vector<size_t> res(locations.size());
+	std::vector<bool> done(locations.size(), false);
+	for (size_t i = 0; i < order.size(); ++i) {
+		if (done[order[i]])
+			continue;
+		const location_t &here = locations[order[i]];
+		std::vector<size_t> group { order[i] };
+		for (size_t j = i + 1; j < order.size() && locations[order[j]].lat.udeg - here.lat.udeg <= same_place_udeg; ++j) {
+			if (!done[order[j]] && get_distance(here, locations[order[j]]) <= same_place_m)
+				group.push_back(order[j]);
+		}
+		const size_t first = *std::min_element(group.begin(), group.end());
+		for (size_t member: group) {
+			res[member] = first;
+			done[member] = true;
+		}
 	}
 	return res;
 }

@@ -1757,13 +1757,14 @@ _Editing several selected dives simultaneously_), the site changes for the selec
 that had the same site as the current dive.
 
 Once one of your sites is linked, its flag takes the place of the community site's dot. Hover
-over the flag to see a card with your sites at that place: those within about a meter of it, and
-those linked to the same community site. If dives are selected, each site except the dive's own
+over the flag to see a card with your sites at that place: those within about a meter of it,
+and those linked to the same community site. If dives are selected, each site except the dive's own
 has a button that uses it for them, and *New site here...* asks for a name, makes another site
 with the same position and link, and uses that for them, for example for a second dive that
 starts from the same place. A flag also has this card if several of your sites are at the
-same place, linked or not. Clicking a flag still
-selects the dives there.
+same place, linked or not. Clicking a flag still selects the dives there. Flags at the same
+place are drawn as one, labeled with the name of one of the sites and the number of other
+flags there, for example "Plate Top +3".
 
 If a site of yours isn't linked but a community dive site is within 150 meters of it, the
 card names that site and says how far away it is. *Link to it* links your site to it, then

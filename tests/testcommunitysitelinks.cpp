@@ -152,6 +152,24 @@ void TestCommunitySiteLinks::testFindsSitesAtTheSamePlace()
 	QCOMPARE(found, (std::vector<dive_site *>{ near, alsoNowhere }));
 }
 
+// The map gives flags at one place one label. Each location gets the index of
+// the first one at its place, whatever order they come in.
+void TestCommunitySiteLinks::testGroupsLocationsByPlace()
+{
+	const location_t reef = create_location(-16.000000, 145.000000);
+	const location_t beside = create_location(-15.9999955, 145.000000); // half a meter north
+	const location_t sameLatitude = create_location(-16.000000, 145.001000);
+	const location_t further = create_location(-15.999955, 145.000000); // five meters north
+	QCOMPARE(dive_site_table::group_by_place({ beside, further, reef, sameLatitude, reef }),
+		 (std::vector<size_t>{ 0, 1, 0, 3, 0 }));
+	QCOMPARE(dive_site_table::group_by_place({}), std::vector<size_t>());
+
+	// A row of locations a metre apart: the northern one is a place of its own.
+	const location_t oneNorth = create_location(-15.999991, 145.000000);
+	const location_t twoNorth = create_location(-15.999982, 145.000000);
+	QCOMPARE(dive_site_table::group_by_place({ twoNorth, oneNorth, reef }), (std::vector<size_t>{ 0, 1, 1 }));
+}
+
 // Taking a community site's name and position is one undo step, and a value
 // not given stays as it was.
 void TestCommunitySiteLinks::testUpdateIsOneUndoStep()

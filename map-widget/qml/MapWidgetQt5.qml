@@ -246,7 +246,7 @@ Item {
 						Text {
 							id: mapItemText
 							textFormat: Text.PlainText
-							text: model.name
+							text: model.label
 							font.pointSize: 11.0
 							color: model.isSelected ? "white" : "lightgrey"
 						}

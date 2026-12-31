@@ -23,13 +23,17 @@ public:
 		RoleName,
 		RolePixmap,
 		RoleZ,
-		RoleIsSelected
+		RoleIsSelected,
+		RoleLabel
 	};
 
 	struct dive_site *divesite;
 	QGeoCoordinate coordinate;
 	QString name;
 	bool selected;
+	// AI-generated (Claude): of the flags at one place, only one has a label.
+	QString label; // the name, and how many more flags are here: "Plate Top +3"
+	bool labelled = true;
 };
 
 class MapLocationModel : public QAbstractListModel
@@ -60,6 +64,7 @@ private slots:
 private:
 	std::vector<MapLocation> m_mapLocations;
 	std::vector<dive_site *> m_selectedDs;
+	std::vector<int> updateLabels();
 };
 
 #endif

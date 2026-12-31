@@ -19,6 +19,8 @@ public:
 	dive_site *get_by_name(const std::string &name) const;
 	std::vector<dive_site *> get_all_by_ref(const std::string &ref) const;
 	std::vector<dive_site *> get_all_at_same_place(const dive_site &site) const;
+	// Sort locations into places. Each gets an index that all those at its place share: that of the first of them.
+	static std::vector<size_t> group_by_place(const std::vector<location_t> &locations);
 	dive_site *get_by_gps(const location_t *) const;
 	dive_site *get_by_gps_and_name(const std::string &name, const location_t) const;
 	dive_site *get_by_gps_proximity(location_t, int distance) const;

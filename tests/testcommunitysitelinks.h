@@ -21,6 +21,7 @@ private slots:
 	void testMergeKeepsTheLink();
 	void testMergeKeepsASharedLink();
 	void testFindsSitesAtTheSamePlace();
+	void testGroupsLocationsByPlace();
 };
 
 #endif
