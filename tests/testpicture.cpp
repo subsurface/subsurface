@@ -4,11 +4,16 @@
 #include "core/dive.h"
 #include "core/divelog.h"
 #include "core/errorhelper.h"
+#include "core/metadata.h"
 #include "core/picture.h"
 #include "core/file.h"
 #include "core/pref.h"
 #include <QString>
 #include <core/qthelper.h>
+#include <time.h>
+#ifdef _WIN32
+#define tzset _tzset
+#endif
 
 void TestPicture::initTestCase()
 {
@@ -60,6 +65,36 @@ void TestPicture::addPicture()
 	learnPictureFilename(QString::fromStdString(pic2.filename), PIC2_NAME);
 	QCOMPARE(localFilePath(QString::fromStdString(pic1.filename)), QString(PIC1_NAME));
 	QCOMPARE(localFilePath(QString::fromStdString(pic2.filename)), QString(PIC2_NAME));
+}
+
+// AI-generated (Claude)
+// The timestamp of raw pictures must be the wall-clock time of the camera,
+// independent of the timezone of the computer.
+void TestPicture::rawTimestamp()
+{
+#ifndef LIBRAW_SUPPORT
+	QSKIP("built without LibRaw support");
+#else
+	// Minimal synthetic DNG with DateTimeOriginal 2026:12:31 15:01:49
+	const char *filename = SUBSURFACE_TEST_DATA "/dives/images/timestamp.dng";
+	const timestamp_t expected = 1798729309; // 2026-12-31 15:01:49 UTC
+
+	const bool had_tz = qEnvironmentVariableIsSet("TZ");
+	const QByteArray old_tz = qgetenv("TZ");
+	for (const char *tz: { "UTC0", "JST-9", "EST5" }) {
+		qputenv("TZ", tz);
+		tzset();
+		metadata md;
+		mediatype_t type = get_metadata(filename, &md);
+		if (had_tz)
+			qputenv("TZ", old_tz);
+		else
+			qunsetenv("TZ");
+		tzset();
+		QCOMPARE(type, MEDIATYPE_PICTURE);
+		QCOMPARE(md.timestamp, expected);
+	}
+#endif
 }
 
 QTEST_GUILESS_MAIN(TestPicture)
