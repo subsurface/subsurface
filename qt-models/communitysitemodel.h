@@ -45,6 +45,20 @@ public:
 		RolePickable
 	};
 
+	// One community site, as shown on the map.
+	struct Site {
+		QGeoCoordinate coordinate;
+		QString name;
+		QString details; // e.g. "Wreck, 28 m"
+		QString url; // a page about the site, if the source has one
+		QString linkText;
+		QString colour;
+		QString ref; // e.g. "osm:node/429831145"
+		QString sourceName; // the source's name in the preferences
+		bool hint;
+		bool pickable; // can be chosen as a dive's site
+	};
+
 	// The one model, shared by every map.
 	static CommunitySiteModel *instance();
 	explicit CommunitySiteModel(QObject *parent = nullptr);
@@ -98,6 +112,13 @@ public:
 	// of each other. Until this is called, every site is a row.
 	Q_INVOKABLE void setView(const QGeoCoordinate &topLeft, const QGeoCoordinate &bottomRight, double width, double height);
 
+	// The site with this ref, e.g. "osm:node/123", or nullptr if none is read.
+	// Hints are never a dive's site, so only the map's card asks for them.
+	const Site *find(const QString &ref, bool hints = false) const;
+	// Every site that can be a dive's site and whose name contains text,
+	// ignoring case, in the order they were read.
+	std::vector<const Site *> pickableMatching(const QString &text) const;
+
 signals:
 	void attributionChanged();
 	// A fetch started or finished; the preferences page shows the progress.
@@ -111,17 +132,6 @@ protected:
 	QHash<int, QByteArray> roleNames() const override;
 
 private:
-	struct Site {
-		QGeoCoordinate coordinate;
-		QString name;
-		QString details; // e.g. "Wreck, 28 m"
-		QString url; // a page about the site, if the source has one
-		QString linkText;
-		QString colour;
-		QString ref; // e.g. "osm:node/429831145"
-		bool hint;
-		bool pickable; // can be chosen as a dive's site
-	};
 	// Sites read from one source's file, and who to credit for them.
 	struct Parsed {
 		std::vector<Site> sites;
