@@ -189,9 +189,9 @@ set(TEST_DIVE_PLANNER_MODEL TestDivePlannerModel)
 endif()
 TEST(TestDiveSiteDuplication testdivesiteduplication.cpp)
 TEST(TestRenumber testrenumber.cpp)
-# this keeps randomly failing and I don't understand why
-# too many false positives, so disabling this test for now
-TEST(TestGitStorage testgitstorage.cpp storageconfig)
+# runs against a local git daemon and a temporary directory, without network access;
+# it is skipped (with a message) if git or its daemon are not available
+TEST(TestGitStorage testgitstorage.cpp)
 if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 TEST(TestPicture testpicture.cpp)
 set(TEST_PICTURE TestPicture)
@@ -345,6 +345,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestOtuCns
 	TestDiveSiteDuplication
 	TestRenumber
+	TestGitStorage
 	${TEST_PICTURE}
 	${TEST_PASTE_DIVES}
 	TestMerge
