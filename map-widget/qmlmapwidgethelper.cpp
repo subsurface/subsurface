@@ -333,7 +333,7 @@ QVariantMap MapWidgetHelper::communitySite(const QString &ref) const
 	if (!site)
 		return result;
 	result["coordinate"] = QVariant::fromValue(site->coordinate);
-	result["name"] = site->name;
+	result["title"] = site->title;
 	result["details"] = site->details;
 	result["url"] = site->url;
 	result["linkText"] = site->linkText;
@@ -464,7 +464,7 @@ QVariantMap MapWidgetHelper::flagCard(unsigned int uuid) const
 	const QString ref = QString::fromStdString(flagged->ref);
 	const CommunitySiteModel::Site *community = ref.isEmpty() ? nullptr : m_communitySiteModel->find(ref);
 	// The reference itself if no source has the site, e.g. one turned off.
-	result["communityName"] = community && !community->name.isEmpty() ? community->name : ref;
+	result["communityName"] = community ? community->title : ref;
 	result["sourceName"] = community ? community->sourceName : QString();
 	return result;
 }

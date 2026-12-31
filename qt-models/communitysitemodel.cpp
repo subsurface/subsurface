@@ -509,6 +509,71 @@ void CommunitySiteModel::reload()
 	}
 }
 
+// AI-generated (Claude)
+// The value of scuba_diving:divespot, such as "yes", as the wiki spells it: a
+// mapper may have typed "Yes".
+static QString divespotValue(const QJsonObject &tags)
+{
+	return tags.value("scuba_diving:divespot").toString().trimmed().toLower();
+}
+
+// AI-generated (Claude)
+// Whether scuba_diving:divespot says that this is a way into the water. Older
+// edits call it "entry".
+static bool isEntryPoint(const QString &divespot)
+{
+	return divespot == "entry" || divespot == "access_point";
+}
+
+// AI-generated (Claude)
+// What to call a site without a name, from its OpenStreetMap-style tags: its
+// English name; or a name that an edit put in scuba_diving:divespot, where a
+// word such as "yes" belongs. A thing to see on a dive often has no name, only
+// a description and perhaps a number, as the markers of an underwater trail
+// do: then it is called by those. Empty if the tags have none of these.
+QString CommunitySiteModel::nameFromOtherTags(const QJsonObject &tags)
+{
+	QString english = tags.value("name:en").toString().trimmed();
+	if (!english.isEmpty())
+		return english;
+
+	// The tag's real values are lower case words, such as "yes" or
+	// "water_tube", so anything else with a letter in it is a name, unless
+	// it is a value typed with a capital.
+	static const QStringList values { "yes", "no", "entry", "access_point", "attraction" };
+	QString divespot = tags.value("scuba_diving:divespot").toString().trimmed();
+	bool hasLetter = std::any_of(divespot.begin(), divespot.end(), [](QChar c) { return c.isLetter(); });
+	bool isValue = std::all_of(divespot.begin(), divespot.end(),
+				   [](QChar c) { return (c >= 'a' && c <= 'z') || c == '_' || c == ';'; });
+	if (hasLetter && !isValue && !divespot.contains('_') && !values.contains(divespotValue(tags)))
+		return divespot;
+
+	if (divespot != "attraction")
+		return QString();
+	QString description = tags.value("description").toString().trimmed();
+	if (description.isEmpty())
+		description = tags.value("description:en").toString().trimmed();
+	QString number = tags.value("ref").toString().trimmed();
+	if (number.isEmpty())
+		return description;
+	if (description.isEmpty())
+		return tr("Attraction %1").arg(number);
+	//: A numbered thing to see on a dive, e.g. "Numbered drum on the underwater trail (25)".
+	return tr("%1 (%2)").arg(description, number);
+}
+
+// AI-generated (Claude)
+// The heading for a site with nothing to call it by.
+QString CommunitySiteModel::titleWithoutName(const QJsonObject &tags)
+{
+	QString divespot = tags.value("scuba_diving:divespot").toString();
+	if (divespot == "attraction")
+		return tr("Attraction without a name");
+	if (isEntryPoint(divespot))
+		return tr("Entry point without a name");
+	return tr("Dive site without a name");
+}
+
 // A few words on what a site is, from its OpenStreetMap-style tags, such as
 // "Wreck, 28 m". Empty if the tags don't say.
 QString CommunitySiteModel::details(const QJsonObject &tags)
@@ -529,7 +594,7 @@ QString CommunitySiteModel::details(const QJsonObject &tags)
 		parts << tr("Reef");
 	else if (type == "wall")
 		parts << tr("Wall");
-	else if (divespot == "entry" || divespot == "access_point")
+	else if (isEntryPoint(divespot))
 		parts << tr("Entry point");
 	else if (divespot == "attraction")
 		parts << tr("Attraction");
@@ -618,8 +683,15 @@ bool CommunitySiteModel::parse(const QByteArray &json, const CommunitySiteSource
 
 		Site site;
 		site.coordinate = coordinate;
-		site.name = shortened((tags.contains("name") ? tags.value("name").toString() : properties.value("name").toString()).trimmed(),
-				      maxNameChars);
+		// AI-generated (Claude): a file may name its sites beside the tags.
+		QString name = tags.value("name").toString().trimmed();
+		if (name.isEmpty())
+			name = properties.value("name").toString().trimmed();
+		// A hint's name is offered to OpenStreetMap, so is never made up.
+		if (name.isEmpty() && !source.hints)
+			name = nameFromOtherTags(tags);
+		site.name = shortened(name, maxNameChars);
+		site.title = site.name.isEmpty() ? titleWithoutName(tags) : site.name;
 		site.colour = colour;
 		site.sourceName = sourceName;
 		site.ref = id.isEmpty() || prefix.isEmpty() ? QString() : prefix + ":" + id;
@@ -666,7 +738,7 @@ bool CommunitySiteModel::parse(const QByteArray &json, const CommunitySiteSource
 			// Only a dive site itself, not its way in or a thing to see
 			// there, is what a diver writes in a log's site field.
 			// A dive's site keeps the link, so a site without one can't be picked.
-			site.pickable = !site.ref.isEmpty() && tags.value("scuba_diving:divespot").toString() == "yes";
+			site.pickable = !site.ref.isEmpty() && divespotValue(tags) == "yes";
 		}
 		out.sites.push_back(site);
 	}
@@ -916,6 +988,8 @@ QVariant CommunitySiteModel::data(const QModelIndex &index, int role) const
 		return site.pickable;
 	case RoleSourceName:
 		return site.sourceName;
+	case RoleTitle:
+		return site.title;
 	}
 	return QVariant();
 }
@@ -939,6 +1013,7 @@ QHash<int, QByteArray> CommunitySiteModel::roleNames() const
 		{ RoleHint, "hint" },
 		{ RoleRef, "ref" },
 		{ RolePickable, "pickable" },
-		{ RoleSourceName, "sourceName" }
+		{ RoleSourceName, "sourceName" },
+		{ RoleTitle, "title" }
 	};
 }

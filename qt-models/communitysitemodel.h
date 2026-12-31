@@ -45,13 +45,15 @@ public:
 		RoleHint,
 		RoleRef,
 		RolePickable,
-		RoleSourceName
+		RoleSourceName,
+		RoleTitle
 	};
 
 	// One community site, as shown on the map.
 	struct Site {
 		QGeoCoordinate coordinate;
-		QString name;
+		QString name; // or what it can be called by, see nameFromOtherTags()
+		QString title; // the name, or else e.g. "Attraction without a name"
 		QString details; // e.g. "Wreck, 28 m"
 		QString url; // a page about the site, if the source has one
 		QString linkText;
@@ -210,6 +212,8 @@ private:
 	void abandonStalled();
 	static bool parse(const QByteArray &json, const CommunitySiteSource &source, Parsed &out);
 	static QString details(const QJsonObject &tags);
+	static QString nameFromOtherTags(const QJsonObject &tags);
+	static QString titleWithoutName(const QJsonObject &tags);
 	static std::string localCopy(const CommunitySiteSource &source);
 	// One file in one local copy: two sources can be files on one branch.
 	static std::string sourceKey(const CommunitySiteSource &source);

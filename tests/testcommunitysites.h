@@ -11,6 +11,7 @@ private slots:
 	void initTestCase();
 	void testReadsSites();
 	void testDescribesSites();
+	void testCallsSitesByWhatTheyHave();
 	void testSkipsUnusableFeatures();
 	void testRejectsWhatIsNotAFeatureCollection();
 	void testSourcesNameTheirLinks();

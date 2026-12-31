@@ -127,7 +127,7 @@ void CommunitySiteCompare::offer(QWidget *parent, dive_site *ds, bool asked)
 		if (asked)
 			plainMessage(parent, tr("Compare with the community site"),
 				tr("“%1” already has the name and position of “%2” from %3.")
-				.arg(QString::fromStdString(ds->name), site.name, site.sourceName));
+				.arg(QString::fromStdString(ds->name), site.title, site.sourceName));
 		return;
 	}
 
@@ -137,7 +137,7 @@ void CommunitySiteCompare::offer(QWidget *parent, dive_site *ds, bool asked)
 	QVBoxLayout *layout = new QVBoxLayout(&dialog);
 	QLabel *intro = plainLabel(tr("“%1” is linked to “%2” from %3. Where they differ, choose which to keep: "
 				      "yours on the left, or %3's on the right.")
-				   .arg(yourName, site.name, site.sourceName));
+				   .arg(yourName, site.title, site.sourceName));
 	intro->setWordWrap(true);
 	layout->addWidget(intro);
 

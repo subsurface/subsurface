@@ -149,7 +149,7 @@ Item {
 					border.width: model.hint ? 3 : communitySite.named ? 1 : 2
 					activeFocusOnTab: true
 					Accessible.role: Accessible.Button
-					Accessible.name: communitySite.named ? model.name : qsTr("Dive site without a name")
+					Accessible.name: model.title
 					Accessible.description: model.sourceName
 					Accessible.onPressAction: communityCard.showFromKeyboard(model)
 					// Tab gives the next site focus before this one loses it, so
@@ -264,7 +264,7 @@ Item {
 		// declared after the user's own sites so it is drawn over them.
 		MapQuickItem {
 			id: communityCard
-			property string name: ""
+			property string title: ""
 			property string details: ""
 			property string url: ""
 			property string linkText: ""
@@ -327,7 +327,7 @@ Item {
 			// Show what is known about a site, from its dot or as read again.
 			function fill(site) {
 				communityCard.coordinate = site.coordinate
-				communityCard.name = site.name
+				communityCard.title = site.title
 				communityCard.details = site.details
 				communityCard.url = site.url
 				communityCard.linkText = site.linkText
@@ -394,7 +394,7 @@ Item {
 					Text {
 						// Names come from other people: show any markup in them as text.
 						textFormat: Text.PlainText
-						text: communityCard.name !== "" ? communityCard.name : qsTr("Dive site without a name")
+						text: communityCard.title
 						width: Math.min(implicitWidth, communityCard.maxTextWidth)
 						wrapMode: Text.Wrap
 						maximumLineCount: 3

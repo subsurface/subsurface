@@ -1763,7 +1763,8 @@ same place, linked or not. Clicking a flag still
 selects the dives there.
 
 Only places that are dive sites in their own right can be chosen. A place where divers get
-in, or a thing to see during a dive, is shown on the map but can't be a dive's site.
+in, or a thing to see during a dive, is shown on the map but can't be a dive's site. A thing
+to see that has no name goes by its description and number, if it has them.
 
 ==== The link to a community site
 

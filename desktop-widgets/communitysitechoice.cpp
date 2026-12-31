@@ -183,6 +183,7 @@ void CommunitySiteChoice::useForSelectedDives(QWidget *parent, QString ref)
 		return;
 	// Copy what's needed: the model can reload while the question is open.
 	const QString name = found->name; // which can be empty
+	const QString title = found->title;
 	const QGeoCoordinate coordinate = found->coordinate;
 	const QString source = found->sourceName;
 
@@ -206,7 +207,7 @@ void CommunitySiteChoice::useForSelectedDives(QWidget *parent, QString ref)
 
 	const std::vector<dive_site *> linked = divelog.sites.get_all_by_ref(ref.toStdString());
 	if (!linked.empty()) {
-		const SiteAnswer answer = askWhichSite(parent, name, linked, current);
+		const SiteAnswer answer = askWhichSite(parent, title, linked, current);
 		// The dive or its site may have gone while the question was open.
 		if (!current_dive || current_dive->dive_site != current)
 			return;
@@ -227,14 +228,14 @@ void CommunitySiteChoice::useForSelectedDives(QWidget *parent, QString ref)
 	// as rich text that shows the plain text exactly.
 	box.setTextFormat(Qt::RichText);
 	box.setWindowTitle(tr("Use a community dive site"));
-	const QString question = tr("This dive's site is “%1”. Is that the community site “%2”?").arg(currentName, name);
+	const QString question = tr("This dive's site is “%1”. Is that the community site “%2”?").arg(currentName, title);
 	box.setText(Qt::convertFromPlainText(question, Qt::WhiteSpaceNormal));
 
 	QString info;
 	if (current->ref.empty())
 		info = tr("Linking adds a link to “%2” from %3 to your site “%1”. It then shows the two "
 			  "names and positions side by side, so you can choose which to keep. Your notes "
-			  "stay as they are.").arg(currentName, name, source);
+			  "stay as they are.").arg(currentName, title, source);
 	else
 		info = tr("“%1” is already linked to another community site. Linking replaces that link. "
 			  "It then shows the two names and positions side by side, so you can choose which "

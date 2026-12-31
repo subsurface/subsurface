@@ -106,6 +106,45 @@ void TestCommunitySites::testReadsSites()
 	QCOMPARE(role(model, 1, CommunitySiteModel::RoleUrl).toString(), QString("https://www.openstreetmap.org/way/1531265022"));
 }
 
+// A site without a name tag is called by the best thing its tags have, and if
+// they have nothing, the title says what it is rather than "dive site".
+void TestCommunitySites::testCallsSitesByWhatTheyHave()
+{
+	struct Case {
+		const char *tags;
+		const char *name;
+		const char *title;
+	};
+	const std::vector<Case> cases {
+		{ "\"name\":\"Shiprock\",\"name:en\":\"Ship Rock\",\"scuba_diving:divespot\":\"yes\"", "Shiprock", "Shiprock" },
+		{ "\"name\":\" \",\"name:en\":\"Ship Rock\"", "Ship Rock", "Ship Rock" },
+		{ "\"scuba_diving:divespot\":\"Fairy Bower\"", "Fairy Bower", "Fairy Bower" },
+		{ "\"scuba_diving:divespot\":\"water_tube\"", "", "Dive site without a name" },
+		{ "\"scuba_diving:divespot\":\"*\"", "", "Dive site without a name" },
+		{ "\"scuba_diving:divespot\":\"attraction\",\"ref\":\"25\",\"description\":\"Numbered drum\"", "Numbered drum (25)", "Numbered drum (25)" },
+		{ "\"scuba_diving:divespot\":\"attraction\",\"description:en\":\"Stone lion\"", "Stone lion", "Stone lion" },
+		{ "\"scuba_diving:divespot\":\"attraction\",\"ref\":\"25\"", "Attraction 25", "Attraction 25" },
+		{ "\"scuba_diving:divespot\":\"attraction\"", "", "Attraction without a name" },
+		{ "\"scuba_diving:divespot\":\"entry\"", "", "Entry point without a name" },
+		{ "\"scuba_diving:divespot\":\"access_point\"", "", "Entry point without a name" },
+		// Only an attraction is called by its description.
+		{ "\"scuba_diving:divespot\":\"yes\",\"ref\":\"7\",\"description\":\"Shallow and calm\"", "", "Dive site without a name" }
+	};
+	// A name beside the tags is a name, so comes before all of these.
+	CommunitySiteModel beside;
+	QVERIFY(beside.loadFromJson("{\"type\":\"FeatureCollection\",\"features\":[{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[1,1]},"
+		"\"properties\":{\"name\":\"Stone lion\",\"tags\":{\"scuba_diving:divespot\":\"attraction\",\"description\":\"By the steps\"}}}]}"));
+	QCOMPARE(role(beside, 0, CommunitySiteModel::RoleTitle).toString(), QString("Stone lion"));
+	for (const Case &c: cases) {
+		CommunitySiteModel model;
+		QByteArray json = QByteArray("{\"type\":\"FeatureCollection\",\"features\":[{\"id\":\"node/1\",\"geometry\":{\"coordinates\":[1,1]},"
+					     "\"properties\":{\"tags\":{") + c.tags + "}}}]}";
+		QVERIFY(model.loadFromJson(json));
+		QCOMPARE(role(model, 0, CommunitySiteModel::RoleName).toString(), QString(c.name));
+		QCOMPARE(role(model, 0, CommunitySiteModel::RoleTitle).toString(), QString(c.title));
+	}
+}
+
 // The details say what kind of site it is and how deep, when the tags say so.
 void TestCommunitySites::testDescribesSites()
 {
