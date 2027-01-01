@@ -163,6 +163,24 @@ Item {
 			mapAnimationClick.stop()
 		}
 
+		// AI-generated (Claude)
+		// The zoomLevel setter silently ignores negative values. A search loop that
+		// steps zoomLevel down and reads it back therefore never terminates once it
+		// would cross zero. The zoom searches below iterate over a local level
+		// instead, and treat a refused assignment as the end of the search.
+		function trySetZoomLevel(level) {
+			if (level < 0.0)
+				return false
+			zoomLevel = level
+			return Math.abs(zoomLevel - level) < 1e-6
+		}
+
+		// AI-generated (Claude)
+		// The zoom searches need a viewport to measure against.
+		function hasViewport() {
+			return width > 0 && height > 0
+		}
+
 		function centerOnCoordinate(coord) {
 			updatingZoom = true
 			stopZoomAnimations()
@@ -171,20 +189,26 @@ Item {
 				updatingZoom = false
 				return
 			}
+			if (!hasViewport()) {
+				// Nothing can be measured in an empty map: leave zoom and centre alone.
+				updatingZoom = false
+				return
+			}
 			var newZoomOutFound = false
 			var zoomStored = zoomLevel
 			var centerStored = QtPositioning.coordinate(center.latitude, center.longitude)
 			newZoomOut = zoomLevel
 			newCenter = coord
-			zoomLevel = Math.floor(zoomLevel)
-			while (zoomLevel > minimumZoomLevel) {
+			// AI-generated (Claude)
+			for (var level = Math.floor(zoomStored); level > minimumZoomLevel; level -= 1.0) {
+				if (!trySetZoomLevel(level))
+					break
 				var pt = fromCoordinate(coord)
 				if (pointIsVisible(pt)) {
-					newZoomOut = zoomLevel
+					newZoomOut = level
 					newZoomOutFound = true
 					break
 				}
-				zoomLevel -= 1.0
 			}
 			if (!newZoomOutFound)
 				newZoomOut = defaultZoomOut
@@ -204,36 +228,44 @@ Item {
 				updatingZoom = false
 				return
 			}
+			if (!hasViewport()) {
+				// Nothing can be measured in an empty map: leave zoom and centre alone.
+				updatingZoom = false
+				return
+			}
 			var centerStored = QtPositioning.coordinate(center.latitude, center.longitude)
 			var zoomStored = zoomLevel
 			var newZoomOutFound = false
 			newCenter = centerRect
 			// calculate zoom out
 			newZoomOut = zoomLevel
-			while (zoomLevel > minimumZoomLevel) {
+			// AI-generated (Claude)
+			for (var levelOut = zoomStored; levelOut > minimumZoomLevel; levelOut -= 1.0) {
+				if (!trySetZoomLevel(levelOut))
+					break
 				var ptCenter = fromCoordinate(centerStored)
 				var ptCenterRect = fromCoordinate(centerRect)
 				if (pointIsVisible(ptCenter) && pointIsVisible(ptCenterRect)) {
-					newZoomOut = zoomLevel
+					newZoomOut = levelOut
 					newZoomOutFound = true
 					break
 				}
-				zoomLevel -= 1.0
 			}
 			if (!newZoomOutFound)
 				newZoomOut = defaultZoomOut
 			// calculate zoom in
 			center = newCenter
-			zoomLevel = Math.floor(maximumZoomLevel)
 			var diagonalRect = topLeft.distanceTo(bottomRight)
-			while (zoomLevel > minimumZoomLevel) {
+			// AI-generated (Claude)
+			for (var levelIn = Math.floor(maximumZoomLevel); levelIn > minimumZoomLevel; levelIn -= 1.0) {
+				if (!trySetZoomLevel(levelIn))
+					break
 				var c0 = toCoordinate(Qt.point(0.0, 0.0))
 				var c1 = toCoordinate(Qt.point(width, height))
 				if (c0.distanceTo(c1) > diagonalRect) {
-					newZoom = zoomLevel - 2.0
+					newZoom = levelIn - 2.0
 					break
 				}
-				zoomLevel -= 1.0
 			}
 			if (newZoom > defaultZoomIn)
 				newZoom = defaultZoomIn
