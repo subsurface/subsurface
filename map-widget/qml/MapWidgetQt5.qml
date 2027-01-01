@@ -158,6 +158,15 @@ Item {
 			return true;
 		}
 
+		// AI-generated (Claude)
+		// A geographic coordinate check for values calculated from valid site
+		// locations, such as a rectangle corner or centre. Unlike coordIsValid(),
+		// it accepts 0, 0, which is a real point that such a calculation can produce.
+		function geoCoordIsValid(coord) {
+			return coord != null && isFinite(coord.latitude) && isFinite(coord.longitude) &&
+			       Math.abs(coord.latitude) <= 90.0 && Math.abs(coord.longitude) <= 180.0
+		}
+
 		function stopZoomAnimations() {
 			mapAnimationZoomIn.stop()
 			mapAnimationClick.stop()
@@ -173,6 +182,14 @@ Item {
 				return false
 			zoomLevel = level
 			return Math.abs(zoomLevel - level) < 1e-6
+		}
+
+		// AI-generated (Claude)
+		// The zoom animations do not clamp their target: one aimed below
+		// minimumZoomLevel leaves zoomLevel there, and that value then becomes the
+		// starting point of every later centring. Keep the targets in range.
+		function clampZoomLevel(level) {
+			return Math.max(minimumZoomLevel, Math.min(maximumZoomLevel, level))
 		}
 
 		// AI-generated (Claude)
@@ -212,9 +229,11 @@ Item {
 			}
 			if (!newZoomOutFound)
 				newZoomOut = defaultZoomOut
+			// AI-generated (Claude)
+			newZoomOut = clampZoomLevel(newZoomOut)
 			zoomLevel = zoomStored
 			center = centerStored
-			newZoom = zoomStored
+			newZoom = clampZoomLevel(zoomStored)
 			zoomOutDuration = Math.min(Math.abs(newZoomOut - zoomStored) * 200, 1000)
 			updatingZoom = false
 			mapAnimationZoomIn.restart()
@@ -223,8 +242,11 @@ Item {
 		function centerOnRectangle(topLeft, bottomRight, centerRect) {
 			updatingZoom = true
 			stopZoomAnimations()
-			if (newCenter.latitude === 0.0 && newCenter.longitude === 0.0) {
-				// Do nothing
+			// AI-generated (Claude)
+			// The caller only builds the rectangle from sites that have a location, so
+			// 0, 0 is a legitimate centre or corner here.
+			if (!geoCoordIsValid(centerRect) || !geoCoordIsValid(topLeft) || !geoCoordIsValid(bottomRight)) {
+				console.warn("MapWidget.qml: centerOnRectangle(): !geoCoordIsValid()")
 				updatingZoom = false
 				return
 			}
@@ -257,6 +279,10 @@ Item {
 			center = newCenter
 			var diagonalRect = topLeft.distanceTo(bottomRight)
 			// AI-generated (Claude)
+			// If no level fits the rectangle, show as much of the world as the map allows,
+			// rather than keeping the target of some earlier call.
+			newZoom = minimumZoomLevel
+			// AI-generated (Claude)
 			for (var levelIn = Math.floor(maximumZoomLevel); levelIn > minimumZoomLevel; levelIn -= 1.0) {
 				if (!trySetZoomLevel(levelIn))
 					break
@@ -269,6 +295,9 @@ Item {
 			}
 			if (newZoom > defaultZoomIn)
 				newZoom = defaultZoomIn
+			// AI-generated (Claude)
+			newZoom = clampZoomLevel(newZoom)
+			newZoomOut = clampZoomLevel(newZoomOut)
 			zoomLevel = zoomStored
 			center = centerStored
 			zoomOutDuration = Math.min(Math.abs(newZoomOut - zoomStored) * 200, 1000)
