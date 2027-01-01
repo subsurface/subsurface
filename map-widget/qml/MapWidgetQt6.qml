@@ -64,6 +64,13 @@ Item {
 				mapHelper.calculateSmallCircleRadius(map.center)
 		}
 		onZoomLevelChanged: {
+			// AI-generated (Claude)
+			// WheelHandler writes zoomLevel itself and has no bounds, and the map
+			// accepts values between 0 and minimumZoomLevel. A correction cannot be
+			// made here, because the setter that emitted this signal goes on to apply
+			// its own value afterwards, so bring it back once the handler has returned.
+			if (wheel.active && zoomLevel < minimumZoomLevel)
+				Qt.callLater(keepZoomInRange)
 			if (!updatingZoom && !animating && isReady)
 				mapHelper.calculateSmallCircleRadius(map.center)
 		}
@@ -234,6 +241,12 @@ Item {
 		// starting point of every later centring. Keep the targets in range.
 		function clampZoomLevel(level) {
 			return Math.max(minimumZoomLevel, Math.min(maximumZoomLevel, level))
+		}
+
+		// AI-generated (Claude)
+		function keepZoomInRange() {
+			if (zoomLevel < minimumZoomLevel)
+				zoomLevel = minimumZoomLevel
 		}
 
 		// AI-generated (Claude)
