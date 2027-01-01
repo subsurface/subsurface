@@ -696,6 +696,19 @@ void delete_remote_branch(git_repository *repo, const std::string &remote, const
 	return;
 }
 
+// AI-generated (Claude)
+// Not being able to read or change the configuration of the local cache repository means
+// that we can't sync with the remote. That isn't fatal, as the local cache stays usable,
+// but the user has to be told that nothing was synced, for Subsurface cloud storage too.
+static void report_sync_config_failure(const struct git_info *info, const char *what, const char *msg)
+{
+	report_info("git storage: repo %s %s failed with: %s", info->url.c_str(), what, msg);
+	if (info->is_subsurface_cloud)
+		report_error("Cannot sync with cloud server, working with offline copy");
+	else
+		report_error("Repository '%s' %s failed (%s)", info->url.c_str(), what, msg);
+}
+
 int sync_with_remote(struct git_info *info)
 {
 	int error;
@@ -711,10 +724,7 @@ int sync_with_remote(struct git_info *info)
 		report_info("git storage: sync with remote %s[%s]\n", info->url.c_str(), info->branch.c_str());
 	git_storage_update_progress(translate("gettextFromC", "Sync with cloud storage"));
 	if (git_repository_config(&conf, info->repo)) {
-		const char *msg = git_last_error_message();
-		report_info("git storage: repo %s config lookup failed with: %s", info->url.c_str(), msg);
-		if (!info->is_subsurface_cloud)
-			report_error("Repository '%s' config lookup failed (%s)", info->url.c_str(), msg);
+		report_sync_config_failure(info, "config lookup", git_last_error_message());
 		return 0;
 	}
 	std::string proxy_string = getProxyString();
