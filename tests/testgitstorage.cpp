@@ -72,6 +72,15 @@ static const std::string testBranch = "testbranch";
 static QTemporaryDir *runDir;
 static QProcess *gitDaemon;
 static QString originalCwd;
+// The location of the test data can be relative to the directory that the test was started in,
+// which is left in initTestCase(): resolve it before that, and use it for all of the files.
+static std::string testDataDir;
+
+// AI-generated (Claude)
+static std::string testDataFile(const char *name)
+{
+	return testDataDir + "/dives/" + name;
+}
 
 static void moveDir(const std::string &oldName, const std::string &newName)
 {
@@ -267,6 +276,7 @@ void TestGitStorage::initTestCase()
 	if (!QString::fromStdString(system_default_directory()).startsWith(home))
 		QSKIP("the data directory of Subsurface can't be redirected on this platform, not touching the real one");
 	originalCwd = QDir::currentPath();
+	testDataDir = QDir(originalCwd).absoluteFilePath(SUBSURFACE_TEST_DATA).toStdString();
 	QVERIFY(QDir::setCurrent(work));
 
 	// initialize libgit2 only now, so that it doesn't pick up the user's git configuration
@@ -294,7 +304,7 @@ void TestGitStorage::initTestCase()
 	git_local_only = false;
 
 	// the reference the cloud slots compare their results to, in case they run on their own
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/SampleDivesV2.ssrf", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("SampleDivesV2.ssrf").c_str(), &divelog), 0);
 	QCOMPARE(save_dives("./SampleDivesV3.ssrf"), 0);
 	clear_dive_file_data();
 
@@ -342,7 +352,7 @@ void TestGitStorage::testGitStorageLocal()
 {
 	// test writing and reading back from local git storage
 	git_repository *repo;
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/SampleDivesV2.ssrf", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("SampleDivesV2.ssrf").c_str(), &divelog), 0);
 	QFETCH(std::string, testDirName);
 	QFETCH(std::string, prefixRead);
 	QFETCH(std::string, prefixWrite);
@@ -387,7 +397,7 @@ void TestGitStorage::testGitSaveClassify()
 	// Set up destination repo: save dives to main, create other (same tip) and empty branches.
 	git_repository *repo = nullptr;
 	QCOMPARE(git_repository_init(&repo, destination.c_str(), false), 0);
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/SampleDivesV2.ssrf", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("SampleDivesV2.ssrf").c_str(), &divelog), 0);
 	QCOMPARE(save_dives(mainTarget.c_str()), 0);
 	createTestBranches(repo);
 
@@ -447,7 +457,7 @@ void TestGitStorage::testGitSaveClassify()
 
 	// Case: loaded from a different local repo (different data) -> replacement.
 	clear_dive_file_data();
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/test10.xml", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("test10.xml").c_str(), &divelog), 0);
 	QCOMPARE(git_repository_init(&repo, source.c_str(), false), 0);
 	git_repository_free(repo);
 	QCOMPARE(save_dives(sourceTarget.c_str()), 0);
@@ -507,7 +517,7 @@ void TestGitStorage::testGitStorageReferencedEmptyDiveSite()
 	git_repository *repo = nullptr;
 	QCOMPARE(git_repository_init(&repo, destination.c_str(), false), 0);
 	git_repository_free(repo);
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/test10.xml", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("test10.xml").c_str(), &divelog), 0);
 	QVERIFY(!divelog.dives.empty());
 
 	dive_site *referenced = divelog.dives.front()->dive_site;
@@ -602,7 +612,7 @@ void TestGitStorage::testGitStorageDeviceId()
 	QCOMPARE(git_repository_init(&repo, destination.c_str(), false), 0);
 	git_repository_free(repo);
 
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/SampleDivesV2.ssrf", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("SampleDivesV2.ssrf").c_str(), &divelog), 0);
 	QVERIFY(divelog.dives.size() >= 4);
 
 	// The sample file has dive computers with a device id but without a serial number
@@ -712,7 +722,7 @@ void TestGitStorage::testGitStorageCloud()
 	// test writing and reading back from cloud storage
 	// connect to the ssrftest repository on the cloud server
 	// and repeat the same test as before with the local git storage
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/SampleDivesV2.ssrf", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("SampleDivesV2.ssrf").c_str(), &divelog), 0);
 	QCOMPARE(save_dives(cloudTestRepo.c_str()), 0);
 	clear_dive_file_data();
 	QCOMPARE(parse_file(cloudTestRepo.c_str(), &divelog), 0);
@@ -737,7 +747,7 @@ void TestGitStorage::testGitStorageCloudOfflineSync()
 	QCOMPARE(parse_file(cloudTestRepo.c_str(), &divelog), 0);
 	QVERIFY(classifyGitSave(localCacheRepo) == git_save_kind::normal);
 	std::string loadedCommit = loaded_git_commit;
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/test10.xml", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("test10.xml").c_str(), &divelog), 0);
 	// calling process_loaded_dives() sorts the table, but calling add_imported_dives()
 	// causes it to try to update the window title... let's not do that
 	divelog.process_loaded_dives();
@@ -798,7 +808,7 @@ void TestGitStorage::testGitStorageCloudMerge()
 	// (1) open the repo, add dive test11 and save to the cloud
 	git_local_only = false;
 	QCOMPARE(parse_file(cloudTestRepo.c_str(), &divelog), 0);
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/test11.xml", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("test11.xml").c_str(), &divelog), 0);
 	divelog.process_loaded_dives();
 	QCOMPARE(save_dives(cloudTestRepo.c_str()), 0);
 	clear_dive_file_data();
@@ -810,7 +820,7 @@ void TestGitStorage::testGitStorageCloudMerge()
 	// (3) open the repo from the old cache and add dive test12 while offline
 	git_local_only = true;
 	QCOMPARE(parse_file(cloudTestRepo.c_str(), &divelog), 0);
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/test12.xml", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("test12.xml").c_str(), &divelog), 0);
 	divelog.process_loaded_dives();
 	QCOMPARE(save_dives(cloudTestRepo.c_str()), 0);
 	clear_dive_file_data();
@@ -823,8 +833,8 @@ void TestGitStorage::testGitStorageCloudMerge()
 	// (5) now we should have all the dives in our repo on the second client
 	// first create the reference data from the xml files:
 	QCOMPARE(parse_file("./SampleDivesV3plus10local.ssrf", &divelog), 0);
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/test11.xml", &divelog), 0);
-	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/test12.xml", &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("test11.xml").c_str(), &divelog), 0);
+	QCOMPARE(parse_file(testDataFile("test12.xml").c_str(), &divelog), 0);
 	divelog.process_loaded_dives();
 	// AI-generated (Claude): Normalize calculated fields through git before comparing git states.
 	QTemporaryDir referenceDir;
