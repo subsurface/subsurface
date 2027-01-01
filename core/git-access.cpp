@@ -1284,7 +1284,7 @@ bool open_git_repository(struct git_info *info)
 
 int git_create_local_repo(const std::string &filename)
 {
-	git_repository *repo;
+	git_repository *repo = nullptr;
 
 	auto idx = filename.find('[');
 	std::string path = filename.substr(0, idx);
