@@ -141,9 +141,8 @@ Item {
 
 		function doubleClickHandler(coord) {
 			newCenter = coord
-			newZoom = zoomLevel + zoomStep
-			if (newZoom > maximumZoomLevel)
-				newZoom = maximumZoomLevel
+			// AI-generated (Claude)
+			newZoom = clampZoomLevel(zoomLevel + zoomStep)
 			mapAnimationClick.restart()
 		}
 
@@ -420,9 +419,8 @@ Item {
 				onClicked: {
 					map.stopZoomAnimations()
 					map.newCenter = map.center
-					map.newZoom = map.zoomLevel + map.zoomStep
-					if (map.newZoom > map.maximumZoomLevel)
-						map.newZoom = map.maximumZoomLevel
+					// AI-generated (Claude)
+					map.newZoom = map.clampZoomLevel(map.zoomLevel + map.zoomStep)
 					mapAnimationClick.restart()
 					imageZoomInAnimation.restart()
 				}
@@ -449,7 +447,8 @@ Item {
 				onClicked: {
 					map.stopZoomAnimations()
 					map.newCenter = map.center
-					map.newZoom = map.zoomLevel - map.zoomStep
+					// AI-generated (Claude)
+					map.newZoom = map.clampZoomLevel(map.zoomLevel - map.zoomStep)
 					mapAnimationClick.restart()
 					imageZoomOutAnimation.restart()
 				}
