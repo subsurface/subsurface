@@ -662,7 +662,11 @@ void delete_remote_branch(git_repository *repo, const std::string &remote, const
 	}
 	std::string proxy_string = getProxyString();
 	if (!proxy_string.empty()) {
-		git_config_set_string(conf, "http.proxy", proxy_string.c_str());
+		if (git_config_set_string(conf, "http.proxy", proxy_string.c_str())) {
+			report_info("git storage: repository '%s' proxy setup failed (%s)", remote.c_str(), git_last_error_message());
+			git_config_free(conf);
+			return;
+		}
 	} else {
 		git_config_delete_entry(conf, "http.proxy");
 	}
@@ -731,7 +735,11 @@ int sync_with_remote(struct git_info *info)
 	if (info->transport == RT_HTTPS && !proxy_string.empty()) {
 		if (verbose)
 			report_info("git storage: set proxy to \"%s\"\n", proxy_string.c_str());
-		git_config_set_string(conf, "http.proxy", proxy_string.c_str());
+		if (git_config_set_string(conf, "http.proxy", proxy_string.c_str())) {
+			report_sync_config_failure(info, "proxy setup", git_last_error_message());
+			git_config_free(conf);
+			return 0;
+		}
 	} else {
 		if (verbose)
 			report_info("git storage: delete proxy setting\n");
@@ -873,7 +881,14 @@ static int repository_create_cb(git_repository **out, const char *path, int bare
 	if (!proxy_string.empty()) {
 		if (verbose)
 			report_info("git storage: set proxy to \"%s\"\n", proxy_string.c_str());
-		git_config_set_string(conf, "http.proxy", proxy_string.c_str());
+		ret = git_config_set_string(conf, "http.proxy", proxy_string.c_str());
+		if (ret != 0) {
+			report_info("git storage: unable to set the proxy of the new repository (%s)\n", git_last_error_message());
+			git_config_free(conf);
+			git_repository_free(*out);
+			*out = nullptr;
+			return ret;
+		}
 	} else {
 		if (verbose)
 			report_info("git storage: delete proxy setting\n");
