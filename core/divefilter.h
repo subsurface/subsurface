@@ -43,6 +43,7 @@ public:
 	QString shownText() const;
 	int shownDives() const;
 	bool diveSiteMode() const; // returns true if we're filtering on dive site (on mobile always returns false)
+	bool matchesActiveFilter(const dive *d) const;
 	std::vector<dive *> visibleDives() const;
 	std::vector<dive *> invalidDives() const;
 #ifndef SUBSURFACE_MOBILE

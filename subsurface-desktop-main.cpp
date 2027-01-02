@@ -138,6 +138,7 @@ int main(int argc, char **argv)
 	if (verbose && !importedFiles.empty())
 		report_info("importing dive data from %s", join(importedFiles, std::string(", ")).c_str());
 	m->importFiles(importedFiles);
+	startupDiveNo = -1;
 
 	if (verbose > 0)
 		print_files();
