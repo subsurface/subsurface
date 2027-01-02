@@ -15,7 +15,6 @@
   <extradata key='Generator' value='Subsurface Test' />
   <extradata key='Generator Version' value='1' />
   <extradata key='Serial' value='000000' />
-  <extradata key='Unit dive number' value='1' />
   <event time='0:00 min' type='11' value='21' name='gaschange' cylinder='0' />
   <event time='1:00 min' type='25' value='2949138' name='gaschange' cylinder='1' o2='18.0%' he='45.0%' />
   <event time='2:00 min' type='11' value='50' name='gaschange' cylinder='4' o2='50.0%' />

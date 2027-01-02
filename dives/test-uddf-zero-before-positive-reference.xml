@@ -12,7 +12,6 @@
   <extradata key='Generator' value='Subsurface Test' />
   <extradata key='Generator Version' value='1' />
   <extradata key='Serial' value='000000' />
-  <extradata key='Unit dive number' value='1' />
   <sample time='0:00 min' depth='0.0 m' />
   <sample time='2:30 min' depth='20.0 m' />
   <sample time='5:00 min' depth='0.0 m' />

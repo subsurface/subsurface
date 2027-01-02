@@ -12,7 +12,6 @@
   <depth max='30.0 m' mean='19.375 m' />
   <extradata key='Generator' value='Subsurface Divelog' />
   <extradata key='Generator Version' value='3' />
-  <extradata key='Unit dive number' value='1' />
   <event time='0:30 min' name='ascent' />
   <event time='1:30 min' value='45' name='heading' />
   <event time='2:00 min' name='ascent' />

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AI-generated (Claude): compact UDDF CCR fixture from a generator other than
+     AP DiveSight, with six O2 sensors and four batteries. Unlike an AP DiveSight
+     export, where slots 4 to 6 repeat the second controller's readings, all of
+     them are real and must be imported, and the dive number is just a dive
+     number, not the unit's dive counter. -->
+<uddf version="3.2.0">
+    <generator>
+        <name>Subsurface Test</name>
+        <version>1</version>
+    </generator>
+    <diver>
+        <owner>
+            <personal>
+                <lastname>Test Diver</lastname>
+            </personal>
+            <equipment>
+                <divecomputer id="INSPIRATION">
+                    <serialnumber>000000</serialnumber>
+                </divecomputer>
+                <rebreather id="rebreather">
+                    <o2sensor id="s1"/>
+                    <o2sensor id="s2"/>
+                    <o2sensor id="s3"/>
+                    <o2sensor id="s4"/>
+                    <o2sensor id="s5"/>
+                    <o2sensor id="s6"/>
+                    <battery id="b1"/>
+                    <battery id="b2"/>
+                    <battery id="b3"/>
+                    <battery id="b4"/>
+                </rebreather>
+            </equipment>
+        </owner>
+    </diver>
+    <gasdefinitions>
+        <mix id="diluent_air">
+            <name>air</name>
+            <o2>0.21</o2>
+            <n2>0.79</n2>
+        </mix>
+    </gasdefinitions>
+    <profiledata>
+        <repetitiongroup id="rg1">
+            <dive id="dive1">
+                <informationbeforedive>
+                    <divenumber>7</divenumber>
+                    <datetime>2024-05-01T09:00:00</datetime>
+                </informationbeforedive>
+                <informationafterdive>
+                    <diveduration>120.0</diveduration>
+                    <greatestdepth>10.0</greatestdepth>
+                </informationafterdive>
+                <samples>
+                    <waypoint>
+                        <depth>0.0</depth>
+                        <divetime>0.0</divetime>
+                        <divemode type="closedcircuit"/>
+                        <switchmix ref="diluent_air"/>
+                        <ppo2 ref="s1">100000.0</ppo2>
+                        <ppo2 ref="s2">101000.0</ppo2>
+                        <ppo2 ref="s3">102000.0</ppo2>
+                        <ppo2 ref="s4">103000.0</ppo2>
+                        <ppo2 ref="s5">104000.0</ppo2>
+                        <ppo2 ref="s6">105000.0</ppo2>
+                        <batteryvoltage ref="b1">4.1</batteryvoltage>
+                        <batteryvoltage ref="b2">4.2</batteryvoltage>
+                        <batteryvoltage ref="b3">4.3</batteryvoltage>
+                        <batteryvoltage ref="b4">4.4</batteryvoltage>
+                    </waypoint>
+                    <waypoint>
+                        <depth>10.0</depth>
+                        <divetime>60.0</divetime>
+                        <ppo2 ref="s1">110000.0</ppo2>
+                        <ppo2 ref="s2">111000.0</ppo2>
+                        <ppo2 ref="s3">112000.0</ppo2>
+                        <ppo2 ref="s4">113000.0</ppo2>
+                        <ppo2 ref="s5">114000.0</ppo2>
+                        <ppo2 ref="s6">115000.0</ppo2>
+                        <batteryvoltage ref="b1">4.0</batteryvoltage>
+                        <batteryvoltage ref="b2">4.1</batteryvoltage>
+                        <batteryvoltage ref="b3">4.2</batteryvoltage>
+                        <batteryvoltage ref="b4">4.3</batteryvoltage>
+                    </waypoint>
+                    <waypoint>
+                        <depth>0.0</depth>
+                        <divetime>120.0</divetime>
+                    </waypoint>
+                </samples>
+            </dive>
+        </repetitiongroup>
+    </profiledata>
+</uddf>

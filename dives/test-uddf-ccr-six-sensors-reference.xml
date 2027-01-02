@@ -1,0 +1,29 @@
+<divelog program='subsurface' version='3'>
+<settings>
+</settings>
+<divesites>
+</divesites>
+<dives>
+<dive number='7' otu='2' cns='1%' date='2024-05-01' time='09:00:00' duration='2:00 min'>
+  <cylinder description='air' use='diluent' />
+  <divecomputer model='Subsurface Test' deviceid='d0ae84c9' dctype='CCR' no_o2sensors='6'>
+  <depth max='10.0 m' mean='5.0 m' />
+  <extradata key='Generator' value='Subsurface Test' />
+  <extradata key='Generator Version' value='1' />
+  <extradata key='Serial' value='000000' />
+  <extradata key='Battery 1 at Begin [V]' value='4.1' />
+  <extradata key='Battery 1 at End [V]' value='4.0' />
+  <extradata key='Battery 2 at Begin [V]' value='4.2' />
+  <extradata key='Battery 2 at End [V]' value='4.1' />
+  <extradata key='Battery 3 at Begin [V]' value='4.3' />
+  <extradata key='Battery 3 at End [V]' value='4.2' />
+  <extradata key='Battery 4 at Begin [V]' value='4.4' />
+  <extradata key='Battery 4 at End [V]' value='4.3' />
+  <event time='0:00 min' type='11' value='21' name='gaschange' cylinder='0' />
+  <sample time='0:00 min' depth='0.0 m' sensor1='1.0 bar' sensor2='1.01 bar' sensor3='1.02 bar' sensor4='1.03 bar' sensor5='1.04 bar' sensor6='1.05 bar' />
+  <sample time='1:00 min' depth='10.0 m' sensor1='1.1 bar' sensor2='1.11 bar' sensor3='1.12 bar' sensor4='1.13 bar' sensor5='1.14 bar' sensor6='1.15 bar' />
+  <sample time='2:00 min' depth='0.0 m' />
+  </divecomputer>
+</dive>
+</dives>
+</divelog>

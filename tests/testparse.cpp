@@ -46,6 +46,30 @@
 		} \
 	} while (false)
 
+/* AI-generated (Claude): FILE_COMPARE stops comparing as soon as either side
+ * runs out of lines, so a truncated or extended actual file still passes it.
+ * This also compares the line counts first, so new tests do not silently
+ * accept that. Existing FILE_COMPARE call sites are left alone: some already
+ * have a harmless trailing-line mismatch unrelated to this fix, and chasing
+ * that down is out of scope here.
+ */
+#define FILE_COMPARE_STRICT(actual, expected) \
+	do { \
+		QFile org(expected); \
+		org.open(QFile::ReadOnly); \
+		QFile out(actual); \
+		out.open(QFile::ReadOnly); \
+		QTextStream orgS(&org); \
+		QTextStream outS(&out); \
+		QStringList readin = orgS.readAll().split("\n"); \
+		QStringList written = outS.readAll().split("\n"); \
+		QCOMPARE(written.size(), readin.size()); \
+		while (readin.size() && written.size()) { \
+			QCOMPARE(written.takeFirst().trimmed(), \
+				readin.takeFirst().trimmed()); \
+		} \
+	} while (false)
+
 void TestParse::initTestCase()
 {
 	TestBase::initTestCase();
@@ -1003,6 +1027,76 @@ void TestParse::importUddfCcrNamespace31()
 	QCOMPARE(save_dives("./testuddfccrnamespace31.xml"), 0);
 	FILE_COMPARE("./testuddfccrnamespace31.xml",
 		     SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-reference.xml");
+}
+
+// AI-generated (Claude): An AP DiveSight CCR dive declares its dive mode in the
+// first waypoint but selects the first diluent a few seconds later. The
+// declaration must not add a gas change to a gas that was never selected
+// (it used to pick air, which is not even the first diluent here); the dive
+// starts on the first diluent cylinder until the explicit switch.
+void TestParse::importApDiveSightStartGas()
+{
+	parse_file(SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-start-gas.uddf", &divelog);
+
+	QCOMPARE(save_dives("./testapdivesightstartgas.xml"), 0);
+	FILE_COMPARE_STRICT("./testapdivesightstartgas.xml",
+		     SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-start-gas-reference.xml");
+}
+
+// AI-generated (Claude): The guard that leaves out the start-of-dive mode
+// declaration for AP DiveSight must not depend on the first waypoint's mode
+// matching the dive's overall mode. Here the first waypoint declares open
+// circuit while the dive is a CCR dive overall (because of the later closed
+// circuit waypoint), and no gas has been selected yet; the declaration still
+// has no gas to refer to and must be left out, not matched to an arbitrary
+// cylinder.
+void TestParse::importApDiveSightModeMismatch()
+{
+	parse_file(SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-mode-mismatch.uddf", &divelog);
+
+	QCOMPARE(save_dives("./testapdivesightmodemismatch.xml"), 0);
+	FILE_COMPARE_STRICT("./testapdivesightmodemismatch.xml",
+		     SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-mode-mismatch-reference.xml");
+}
+
+// AI-generated (Claude): A preceding divemode waypoint is not evidence that a
+// gas has been selected: an AP DiveSight dive can declare its mode twice (e.g.
+// open circuit, then closed circuit) before the first switchmix. The second
+// declaration must be left out just like the first, not let through because
+// an earlier waypoint already had a divemode.
+void TestParse::importApDiveSightDoubleMode()
+{
+	parse_file(SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-double-mode.uddf", &divelog);
+
+	QCOMPARE(save_dives("./testapdivesightdoublemode.xml"), 0);
+	FILE_COMPARE_STRICT("./testapdivesightdoublemode.xml",
+		     SUBSURFACE_TEST_DATA "/dives/test-apd-divesight-double-mode-reference.xml");
+}
+
+// AI-generated (Claude): Each switch to an open circuit bailout gas of a CCR
+// dive used to add another cylinder for the same gas, so repeated bailout
+// drills left several identical, unused bailout cylinders behind. There is
+// one cylinder per bailout gas now, in order of first use.
+void TestParse::importUddfCcrRepeatedBailout()
+{
+	parse_file(SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-repeated-bailout.uddf", &divelog);
+
+	QCOMPARE(save_dives("./testuddfccrrepeatedbailout.xml"), 0);
+	FILE_COMPARE_STRICT("./testuddfccrrepeatedbailout.xml",
+		     SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-repeated-bailout-reference.xml");
+}
+
+// AI-generated (Claude): Only AP DiveSight exports repeat the first controller's
+// sensors and batteries in the second controller's slots. A CCR file from
+// another generator, even one that names its dive computer "INSPIRATION", has
+// to keep all six sensors and four batteries.
+void TestParse::importUddfCcrSixSensors()
+{
+	parse_file(SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-six-sensors.uddf", &divelog);
+
+	QCOMPARE(save_dives("./testuddfccrsixsensors.xml"), 0);
+	FILE_COMPARE_STRICT("./testuddfccrsixsensors.xml",
+		     SUBSURFACE_TEST_DATA "/dives/test-uddf-ccr-six-sensors-reference.xml");
 }
 
 // AI-generated (Claude): Boundary coverage for the namespace shape check in

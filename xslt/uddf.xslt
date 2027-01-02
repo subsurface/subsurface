@@ -5,9 +5,20 @@
   <xsl:strip-space elements="*"/>
   <xsl:output method="xml" indent="yes"/>
 
-  <xsl:variable name="is_apd_inspiration">
-    <xsl:value-of select="boolean(/uddf/diver/owner/equipment/divecomputer/@id = 'INSPIRATION')"/>
-  </xsl:variable>
+  <!-- AP DiveSight exports of the APD Inspiration (and Evolution+) with its two
+       controllers. Detect them by the generator: the divecomputer id is not
+       reliable, e.g. one export of an Inspiration has the id "V2 5X & Hg".
+       This has to be a boolean: a variable with content is a result tree
+       fragment, which is always true when used as a test. -->
+  <xsl:variable name="is_ap_divesight" select="/uddf/generator/name = 'AP DiveSight'"/>
+
+  <!-- For CCR dives, groups the open circuit bailout gas switches (see below) by dive and gas
+       reference, so the first one per dive and gas can be found with a key() lookup instead of
+       a preceding-sibling scan and node-set union for every candidate waypoint. The match pattern
+       mirrors the selection of $bailout_switches below and must be kept in sync with it. -->
+  <xsl:key name="bailout_switch_by_dive_and_gas"
+           match="samples/waypoint[switchmix][(preceding-sibling::waypoint[divemode]|self::waypoint[divemode])[last()]/divemode/@type != 'closedcircuit' or (self::waypoint[divemode]|following-sibling::waypoint[divemode])[1]/divemode/@type != 'closedcircuit']"
+           use="concat(generate-id(ancestor::dive), '|', switchmix/@ref)"/>
 
   <xsl:template match="/">
     <divelog program="subsurface-import" version="2">
@@ -90,8 +101,8 @@
     </xsl:variable>
     <xsl:variable name="max_num_o2sensors">
       <xsl:choose>
-        <!-- On the APD Inspiration, sensor slots 4 to 6 contain the second controller's readings for the first 3 cells.-->
-        <xsl:when test="$is_apd_inspiration">
+        <!-- On the APD Inspiration and Evolution+, sensor slots 4 to 6 contain the second controller's readings for the first 3 cells.-->
+        <xsl:when test="$is_ap_divesight">
           <xsl:text>3</xsl:text>
         </xsl:when>
         <xsl:otherwise>
@@ -397,34 +408,37 @@
         </cylinder>
       </xsl:for-each>
 
-      <!-- For CCR dives, find switches to open circuit and gas switches during open circuit segments, and add bailout cylinders for them -->
+      <!-- For CCR dives, find switches to open circuit and gas switches during open circuit segments, and add bailout cylinders for them.
+           Add one cylinder per gas, however often the diver switches to it. The candidate waypoint
+           is kept only if it is the first (in document order) one for its gas reference in this
+           dive, found with the bailout_switch_by_dive_and_gas key. A preceding-sibling scan with a
+           node-set union for every candidate, as before, is quadratic or worse in their number. -->
       <xsl:if test="$divemode = 'closedcircuit'">
-        <xsl:for-each select="samples/waypoint[switchmix]">
-          <xsl:if test="(preceding-sibling::waypoint[divemode]|self::waypoint[divemode])[last()]/divemode/@type != 'closedcircuit' or (self::waypoint[divemode]|following-sibling::waypoint[divemode])[1]/divemode/@type != 'closedcircuit'">
-            <xsl:variable name="reference" select="switchmix/@ref"/>
-            <xsl:for-each select="//gasdefinitions/mix[@id=$reference]">
-              <cylinder use="OC-gas">
-                <xsl:attribute name="description">
-                  <xsl:choose>
-                    <xsl:when test="name">
-                      <xsl:value-of select="concat(name, ' (bailout)')"/>
-                    </xsl:when>
-                    <xsl:otherwise>
-                      <xsl:text>unknown</xsl:text>
-                    </xsl:otherwise>
-                  </xsl:choose>
+        <xsl:variable name="dive_id" select="generate-id(.)"/>
+        <xsl:for-each select="samples/waypoint[switchmix][(preceding-sibling::waypoint[divemode]|self::waypoint[divemode])[last()]/divemode/@type != 'closedcircuit' or (self::waypoint[divemode]|following-sibling::waypoint[divemode])[1]/divemode/@type != 'closedcircuit'][generate-id() = generate-id(key('bailout_switch_by_dive_and_gas', concat($dive_id, '|', switchmix/@ref))[1])]">
+          <xsl:variable name="reference" select="switchmix/@ref"/>
+          <xsl:for-each select="//gasdefinitions/mix[@id=$reference]">
+            <cylinder use="OC-gas">
+              <xsl:attribute name="description">
+                <xsl:choose>
+                  <xsl:when test="name">
+                    <xsl:value-of select="concat(name, ' (bailout)')"/>
+                  </xsl:when>
+                  <xsl:otherwise>
+                    <xsl:text>unknown</xsl:text>
+                  </xsl:otherwise>
+                </xsl:choose>
+              </xsl:attribute>
+              <xsl:attribute name="o2">
+                <xsl:value-of select="concat(o2 * 100, '%')"/>
+              </xsl:attribute>
+              <xsl:if test="he &gt; 0">
+                <xsl:attribute name="he">
+                  <xsl:value-of select="concat(he * 100, '%')"/>
                 </xsl:attribute>
-                <xsl:attribute name="o2">
-                  <xsl:value-of select="concat(o2 * 100, '%')"/>
-                </xsl:attribute>
-                <xsl:if test="he &gt; 0">
-                  <xsl:attribute name="he">
-                    <xsl:value-of select="concat(he * 100, '%')"/>
-                  </xsl:attribute>
-                </xsl:if>
-              </cylinder>
-            </xsl:for-each>
-          </xsl:if>
+              </xsl:if>
+            </cylinder>
+          </xsl:for-each>
         </xsl:for-each>
       </xsl:if>
 
@@ -502,8 +516,8 @@
         <xsl:for-each select="/uddf/diver/owner/equipment/rebreather/battery">
           <xsl:variable name="reference" select="@id"/>
 
-          <!-- On the APD Inspiration, battery slots 3 and 4 contain the second controller's readings for the batteries.-->
-          <xsl:if test="not($is_apd_inspiration and position() &gt; 2)">
+          <!-- On the APD Inspiration and Evolution+, battery slots 3 and 4 contain the second controller's readings for the batteries.-->
+          <xsl:if test="not($is_ap_divesight and position() &gt; 2)">
             <extradata>
               <xsl:attribute name="key">
                 <xsl:value-of select="concat('Battery ', position(), ' at Begin [V]')"/>
@@ -626,8 +640,8 @@
           </extradata>
         </xsl:if>
 
-        <xsl:if test="$is_apd_inspiration and informationbeforedive/divenumber">
-          <!-- APD Inspiration unit dive number - this is a non-user-modifiable counter -->
+        <xsl:if test="$is_ap_divesight and informationbeforedive/divenumber">
+          <!-- AP DiveSight unit dive number - this is a non-user-modifiable counter -->
           <extradata key="Unit dive number">
             <xsl:attribute name="value">
               <xsl:value-of select="informationbeforedive/divenumber"/>
@@ -789,7 +803,13 @@
         </xsl:for-each>
 
         <!-- Add gaschange events to a cylinder of the appropriate use type when switching divemode -->
-        <xsl:for-each select="samples/waypoint[divemode]">
+        <!-- AP DiveSight: leave out a divemode declaration while no gas has been selected yet, however
+             many of them precede the first switchmix. Each one only repeats the dive's dctype, and the
+             event has no gas to refer to, so it would be matched to an arbitrary cylinder instead of
+             the default initial one. A preceding divemode waypoint is not enough to allow it through:
+             only an actual gas selection, on this waypoint or an earlier one, means there is a gas to
+             refer to. -->
+        <xsl:for-each select="samples/waypoint[divemode][not($is_ap_divesight) or switchmix or preceding-sibling::waypoint[switchmix]]">
           <xsl:variable name="reference" select="(preceding-sibling::waypoint[switchmix]|self::waypoint[switchmix])[last()]/switchmix/@ref"/>
           <xsl:variable name="type">
             <xsl:choose>
