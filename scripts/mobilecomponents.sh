@@ -7,6 +7,8 @@
 # trick - you can also run this to update to the latest upstream when
 # you don't want to rerun the whole build.sh script.
 
+set -e
+
 SRC=$(cd .. ; pwd)
 
 if [ ! -d "$SRC/subsurface" ] || [ ! -d "mobile-widgets" ] || [ ! -d "core" ] ; then
@@ -26,6 +28,11 @@ KIRIGAMI_INSTALL_PREFIX="${KIRIGAMI_INSTALL_PREFIX:-$SRC/install-root}"
 # fetch/update the source checkouts
 ./scripts/get-dep-lib.sh single "$MOBILE_COMPONENTS_DIR" kirigami
 ./scripts/get-dep-lib.sh single "$MOBILE_COMPONENTS_DIR" breeze-icons
+# A checkout already at the pinned revision may still be missing tracked icons.
+if [ -n "$(git -C "$MOBILE_COMPONENTS_DIR/breeze-icons" ls-files --deleted)" ]; then
+	git -C "$MOBILE_COMPONENTS_DIR/breeze-icons" ls-files --deleted -z |
+		git -C "$MOBILE_COMPONENTS_DIR/breeze-icons" restore --pathspec-from-file=- --pathspec-file-nul
+fi
 ./scripts/get-dep-lib.sh single "$MOBILE_COMPONENTS_DIR" extra-cmake-modules
 
 # now install the ECM to keep things more contained, install into 3rdparty/ECM
