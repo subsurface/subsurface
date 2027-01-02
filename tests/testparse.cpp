@@ -859,6 +859,54 @@ void TestParse::importUddfGradientFactors()
 	check();
 }
 
+// AI-generated (GPT-6.2 Sol)
+void TestParse::importUddfApDiveSightGradientFactors_data()
+{
+	QTest::addColumn<QByteArray>("generator");
+	QTest::addColumn<QByteArray>("computer");
+	QTest::addColumn<QByteArray>("waypoints");
+	QTest::addColumn<QString>("expected");
+
+	const QByteArray ap("AP DiveSight"), inspiration("INSPIRATION");
+	const QByteArray start("<waypoint><divetime>0.0</divetime><setgflow>0.40</setgflow><setgfhigh>0.75</setgfhigh></waypoint>");
+	const QByteArray later("<waypoint><divetime>10</divetime><setgflow>0.45</setgflow><setgfhigh>0.80</setgfhigh></waypoint>");
+	QTest::newRow("start only") << ap << inspiration << start << QStringLiteral("GF 40/75");
+	QTest::newRow("prefer in-dive settings") << ap << inspiration << (start + later) << QStringLiteral("GF 45/80");
+	QTest::newRow("other generator") << QByteArray("Other") << inspiration << start << QString();
+	QTest::newRow("other computer") << ap << QByteArray("Other") << start << QString();
+	QTest::newRow("placeholder") << ap << inspiration
+		<< QByteArray("<waypoint><divetime>0</divetime><setgflow>0</setgflow><setgfhigh>0</setgfhigh></waypoint>") << QString();
+	QTest::newRow("malformed") << ap << inspiration
+		<< QByteArray("<waypoint><divetime>0</divetime><setgflow>unknown</setgflow><setgfhigh>0.75</setgfhigh></waypoint>") << QString();
+	QTest::newRow("incomplete") << ap << inspiration
+		<< QByteArray("<waypoint><divetime>0</divetime><setgflow>0.40</setgflow></waypoint>") << QString();
+	QTest::newRow("partial later pair") << ap << inspiration
+		<< (start + "<waypoint><divetime>10</divetime><setgflow>0.45</setgflow></waypoint>") << QString();
+}
+
+// AI-generated (GPT-6.2 Sol)
+void TestParse::importUddfApDiveSightGradientFactors()
+{
+	QFETCH(QByteArray, generator);
+	QFETCH(QByteArray, computer);
+	QFETCH(QByteArray, waypoints);
+	QFETCH(QString, expected);
+
+	const QByteArray xml = "<uddf><generator><name>" + generator + "</name></generator>"
+		"<diver><owner><equipment><divecomputer id=\"" + computer + "\"/></equipment></owner></diver>"
+		"<decomodel><buehlmann id=\"model\"><gradientfactorlow>0.35</gradientfactorlow>"
+		"<gradientfactorhigh>0.85</gradientfactorhigh></buehlmann></decomodel>"
+		"<profiledata><repetitiongroup><dive><informationbeforedive><datetime>2024-05-01T09:00:00</datetime>"
+		"<link ref=\"model\"/></informationbeforedive><samples>" + waypoints +
+		"</samples></dive></repetitiongroup></profiledata></uddf>";
+	QCOMPARE(parse_xml_buffer("input.uddf", xml.constData(), xml.size(), &divelog, nullptr), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	const auto &dc = divelog.dives[0]->dcs[0];
+	QCOMPARE(gfExtraData(dc, "Deco model"), expected);
+	QCOMPARE(gfExtraData(dc, "GF Low"), expected.isEmpty() ? QStringLiteral("35") : QString());
+	QCOMPARE(gfExtraData(dc, "GF High"), expected.isEmpty() ? QStringLiteral("85") : QString());
+}
+
 void TestParse::importUddfGradientFactorFallback_data()
 {
 	QTest::addColumn<QByteArray>("generator");

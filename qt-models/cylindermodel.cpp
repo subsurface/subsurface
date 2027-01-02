@@ -14,7 +14,9 @@
 #include "core/subsurface-qt/divelistnotifier.h"
 #include "core/subsurface-string.h"
 #include "core/tanksensormapping.h"
+#include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <string>
 
 // AI-generated (Claude)
@@ -39,7 +41,6 @@ CylindersModel::CylindersModel(bool planner, QObject *parent) : CleanerTableMode
 	d(nullptr),
 	dcNr(-1),
 	inPlanner(planner),
-	numRows(0),
 	tempRow(-1)
 {
 	setHeaderDataStrings(QStringList() << "#" << "" << tr("Type") << tr("Size") << tr("Work press.") << tr("Start press.") << tr("End press.") << tr("O₂%") << tr("He%")
@@ -157,16 +158,33 @@ static QVariant o2_percent_string(struct gasmix mix)
 	return percent_string(mix.o2);
 }
 
-// Calculate the number of displayed cylinders: If we are in planner
-// or prefs.include_unused_tanks is set we show unused cylinders
-// at the end of the list.
-int CylindersModel::calcNumRows() const
+// AI-generated (Claude)
+// Calculate the cylinders that are displayed, as the indices into the
+// dive's cylinder list in display order. If we are in the planner or
+// prefs.include_unused_tanks is set we show all cylinders. Otherwise,
+// unused cylinders are hidden wherever they are in the list. The rows of
+// this model therefore do not necessarily correspond to the cylinder
+// indices, which is what gas-change events and tank sensor mappings use.
+std::vector<int> CylindersModel::calcRows() const
 {
 	if (!d)
-		return 0;
-	if (inPlanner || prefs.include_unused_tanks)
-		return static_cast<int>(d->cylinders.size());
-	return first_hidden_cylinder(d);
+		return {};
+	if (inPlanner || prefs.include_unused_tanks) {
+		std::vector<int> res(d->cylinders.size());
+		std::iota(res.begin(), res.end(), 0);
+		return res;
+	}
+	return shown_cylinders(d);
+}
+
+// AI-generated (Claude)
+// Map a row of this model to the index of the cylinder in the dive.
+// Returns -1 if there is no such row.
+int CylindersModel::cylinderIndex(int row) const
+{
+	if (row < 0 || row >= static_cast<int>(rows.size()))
+		return -1;
+	return rows[row];
 }
 
 QVariant CylindersModel::data(const QModelIndex &index, int role) const
@@ -174,12 +192,16 @@ QVariant CylindersModel::data(const QModelIndex &index, int role) const
 	if (!d || !index.isValid())
 		return QVariant();
 
-	if (index.row() >= numRows) {
+	if (index.row() >= rowCount()) {
 		qWarning("CylindersModel and dive are out of sync!");
 		return QVariant();
 	}
 
-	const cylinder_t *cyl = index.row() == tempRow ? &tempCyl : d->get_cylinder(index.row());
+	// The row is not necessarily the index of the cylinder in the dive, as unused cylinders may be hidden.
+	const int cylIdx = cylinderIndex(index.row());
+	const cylinder_t *cyl = index.row() == tempRow ? &tempCyl : d->get_cylinder(cylIdx);
+	if (!cyl)
+		return QVariant();
 
 	bool isInappropriateUse = !is_cylinder_use_appropriate(*d->get_dc(dcNr), *cyl, true);
 	switch (role) {
@@ -208,7 +230,7 @@ QVariant CylindersModel::data(const QModelIndex &index, int role) const
 		break;
 	case Qt::ForegroundRole:
 		// de-emphasise the placeholder shown when no sensor is assigned yet
-		if (index.column() == SENSORS && get_cylinder_sensor_id(d->get_dc(dcNr), index.row()) == NO_SENSOR)
+		if (index.column() == SENSORS && get_cylinder_sensor_id(d->get_dc(dcNr), cylIdx) == NO_SENSOR)
 			return QColor(Qt::gray);
 
 		break;
@@ -235,7 +257,7 @@ QVariant CylindersModel::data(const QModelIndex &index, int role) const
 	case Qt::EditRole:
 		switch (index.column()) {
 		case NUMBER:
-			return index.row() + 1;
+			return cylIdx + 1;
 		case TYPE:
 			return QString::fromStdString(cyl->type.description);
 		case SIZE:
@@ -285,7 +307,7 @@ QVariant CylindersModel::data(const QModelIndex &index, int role) const
 		case SIZE_INT:
 			return static_cast<int>(cyl->type.size.mliter);
 		case SENSORS: {
-			int sensorId = get_cylinder_sensor_id(d->get_dc(dcNr), index.row());
+			int sensorId = get_cylinder_sensor_id(d->get_dc(dcNr), cylIdx);
 			if (sensorId == NO_SENSOR)
 				return "<" + tr("none") + ">";
 			return QString::number(sensorId + 1);
@@ -294,8 +316,8 @@ QVariant CylindersModel::data(const QModelIndex &index, int role) const
 		break;
 	case Qt::DecorationRole:
 		if (index.column() == REMOVE) {
-			if ((inPlanner && DivePlannerPointsModel::instance()->tankInUse(index.row())) ||
-				(!inPlanner && d->is_cylinder_prot(index.row()))) {
+			if ((inPlanner && DivePlannerPointsModel::instance()->tankInUse(cylIdx)) ||
+				(!inPlanner && d->is_cylinder_prot(cylIdx))) {
 					return trashForbiddenIcon();
 			}
 			return trashIcon();
@@ -308,8 +330,8 @@ QVariant CylindersModel::data(const QModelIndex &index, int role) const
 	case Qt::ToolTipRole:
 		switch (index.column()) {
 		case REMOVE:
-			if ((inPlanner && DivePlannerPointsModel::instance()->tankInUse(index.row())) ||
-				(!inPlanner && d->is_cylinder_prot(index.row()))) {
+			if ((inPlanner && DivePlannerPointsModel::instance()->tankInUse(cylIdx)) ||
+				(!inPlanner && d->is_cylinder_prot(cylIdx))) {
 					return tr("This gas is in use. Only cylinders that are not used in the dive can be removed.");
 			}
 			return tr("Clicking here will remove this cylinder.");
@@ -341,7 +363,7 @@ cylinder_t *CylindersModel::cylinderAt(const QModelIndex &index)
 {
 	if (!d)
 		return nullptr;
-	return d->get_cylinder(index.row());
+	return d->get_cylinder(cylinderIndex(index.row()));
 }
 
 bool CylindersModel::setData(const QModelIndex &index, const QVariant &value, int role)
@@ -350,8 +372,10 @@ bool CylindersModel::setData(const QModelIndex &index, const QVariant &value, in
 		return false;
 
 	int row = index.row();
-	if (row < 0 || row >= numRows)
+	if (row < 0 || row >= rowCount())
 		return false;
+	// Unused cylinders may be hidden, so the row is not necessarily the cylinder index.
+	const int cylIdx = cylinderIndex(row);
 
 	if (index.column() == NUMBER)
 		return true;
@@ -407,7 +431,7 @@ bool CylindersModel::setData(const QModelIndex &index, const QVariant &value, in
 	// First, we make a shallow copy of the old cylinder. Then we modify the fields inside that copy.
 	// At the end, we either place an EditCylinder undo command (EquipmentTab) or copy the cylinder back (planner).
 	// Yes, this is not ideal, but the pragmatic thing to do for now.
-	cylinder_t cyl = *d->get_cylinder(row);
+	cylinder_t cyl = *d->get_cylinder(cylIdx);
 
 	if (index.column() != TYPE && index.column() != SENSORS && !changed)
 		return false;
@@ -511,8 +535,8 @@ bool CylindersModel::setData(const QModelIndex &index, const QVariant &value, in
 		bool ok = false;
 		int s = vString.toInt(&ok);
 		const struct divecomputer &dc = *d->get_dc(dcNr);
-		if (ok && std::find_if(dc.tank_sensor_mappings.begin(), dc.tank_sensor_mappings.end(), [row, s](const auto &mapping) { return (const int)mapping.cylinder_index == row && mapping.sensor_id == s; }) == dc.tank_sensor_mappings.end()) {
-			Command::editSensors(row, s, dcNr);
+		if (ok && std::find_if(dc.tank_sensor_mappings.begin(), dc.tank_sensor_mappings.end(), [cylIdx, s](const auto &mapping) { return (const int)mapping.cylinder_index == cylIdx && mapping.sensor_id == s; }) == dc.tank_sensor_mappings.end()) {
+			Command::editSensors(cylIdx, s, dcNr);
 			// We don't use the edit cylinder command and editing sensors is not relevant for planner
 			return true;
 		}
@@ -522,11 +546,11 @@ bool CylindersModel::setData(const QModelIndex &index, const QVariant &value, in
 
 	if (inPlanner) {
 		// In the planner - simply overwrite the cylinder in the dive with the modified cylinder.
-		*d->get_cylinder(row) = std::move(cyl);
+		*d->get_cylinder(cylIdx) = std::move(cyl);
 		dataChanged(index, index);
 	} else {
 		// On the EquipmentTab - place an editCylinder command.
-		int count = Command::editCylinder(index.row(), std::move(cyl), type, false);
+		int count = Command::editCylinder(cylIdx, std::move(cyl), type, false);
 		emit divesEdited(count);
 	}
 	return true;
@@ -534,7 +558,7 @@ bool CylindersModel::setData(const QModelIndex &index, const QVariant &value, in
 
 int CylindersModel::rowCount(const QModelIndex&) const
 {
-	return numRows;
+	return static_cast<int>(rows.size());
 }
 
 // Only invoked from planner.
@@ -546,7 +570,7 @@ void CylindersModel::add()
 	cylinder_t cyl = create_new_manual_cylinder(d);
 	beginInsertRows(QModelIndex(), row, row);
 	d->cylinders.add(row, std::move(cyl));
-	++numRows;
+	rows.push_back(row);
 	endInsertRows();
 	emit dataChanged(createIndex(row, 0), createIndex(row, COLUMNS - 1));
 }
@@ -556,6 +580,7 @@ void CylindersModel::clear()
 	beginResetModel();
 	d = nullptr;
 	dcNr = -1;
+	rows.clear();
 	endResetModel();
 }
 
@@ -568,7 +593,7 @@ void CylindersModel::updateDive(dive *dIn, int dcNrIn)
 	beginResetModel();
 	d = dIn;
 	dcNr = dcNrIn;
-	numRows = calcNumRows();
+	rows = calcRows();
 	endResetModel();
 }
 
@@ -595,7 +620,7 @@ void CylindersModel::remove(QModelIndex index)
 
 	beginRemoveRows(QModelIndex(), index.row(), index.row());
 	remove_cylinder(d, index.row());
-	--numRows;
+	rows.pop_back(); // In the planner all cylinders are shown, so the rows are the cylinder indices.
 	endRemoveRows();
 
 	std::vector<int> mapping = get_cylinder_map_for_remove(static_cast<int>(d->cylinders.size() + 1), index.row());
@@ -608,13 +633,8 @@ void CylindersModel::cylinderAdded(struct dive *changed, int pos)
 	if (d != changed)
 		return;
 
-	// The row was already inserted by the undo command. Just inform the model.
-	if (pos < numRows) {
-		beginInsertRows(QModelIndex(), pos, pos);
-		++numRows;
-		endInsertRows();
-	}
-	updateNumRows();
+	// The cylinder was already inserted by the undo command. Just inform the model.
+	updateRows(pos, 1);
 }
 
 void CylindersModel::cylinderRemoved(struct dive *changed, int pos)
@@ -622,13 +642,8 @@ void CylindersModel::cylinderRemoved(struct dive *changed, int pos)
 	if (d != changed)
 		return;
 
-	// The row was already deleted by the undo command. Just inform the model.
-	if (pos < numRows) {
-		beginRemoveRows(QModelIndex(), pos, pos);
-		--numRows;
-		endRemoveRows();
-	}
-	updateNumRows();
+	// The cylinder was already deleted by the undo command. Just inform the model.
+	updateRows(pos, -1);
 }
 
 void CylindersModel::cylinderEdited(struct dive *changed, int pos)
@@ -636,9 +651,14 @@ void CylindersModel::cylinderEdited(struct dive *changed, int pos)
 	if (d != changed)
 		return;
 
-	if (pos < numRows)
-		dataChanged(index(pos, TYPE), index(pos, USE));
-	updateNumRows();
+	// An edit can change whether the cylinder is shown.
+	updateRows(pos, 0);
+
+	auto it = std::find(rows.begin(), rows.end(), pos);
+	if (it != rows.end()) {
+		int row = static_cast<int>(it - rows.begin());
+		dataChanged(index(row, TYPE), index(row, USE));
+	}
 }
 
 // Tank-sensor mapping changes (Command::editSensors()) are not tied to a single
@@ -658,16 +678,57 @@ void CylindersModel::diveComputerEdited(dive &dive, divecomputer &dc)
 	emitDataChanged();
 }
 
-void CylindersModel::updateNumRows()
+// AI-generated (Claude)
+// Changing a tank sensor mapping clears the sample pressures of the cylinder
+// (EditSensors), and the pressure fixup that follows fills them in again from the
+// samples. Both can change whether an unused cylinder is displayed. The rows can
+// therefore only be reconciled once that fixup has run, which is why this is
+// invoked by the owner of the fixup (TabDiveEquipment) and not from
+// diveComputerEdited(), where the pressures may be in an intermediate state.
+void CylindersModel::updateVisibleCylinders()
 {
-	int numRowsNew = calcNumRows();
-	if (numRowsNew < numRows) {
-		beginRemoveRows(QModelIndex(), numRowsNew, numRows - 1);
-		numRows = numRowsNew;
+	if (!d)
+		return;
+
+	updateRows(0, 0);
+	if (rowCount() > 0)
+		emitDataChanged();
+}
+
+// AI-generated (Claude)
+// The dive's cylinders changed: A cylinder was inserted at position pos (shift = 1),
+// removed from position pos (shift = -1), or only edited (shift = 0). Bring the
+// rows up to date, informing the views about the removed and inserted rows.
+void CylindersModel::updateRows(int pos, int shift)
+{
+	std::vector<int> newRows = calcRows();
+
+	// Renumber the old rows so that they refer to the cylinders after the change.
+	// The row of a removed cylinder is marked with -1.
+	for (int &cyl: rows) {
+		if (shift > 0 && cyl >= pos)
+			++cyl;
+		else if (shift < 0 && cyl == pos)
+			cyl = -1;
+		else if (shift < 0 && cyl > pos)
+			--cyl;
+	}
+
+	// First remove the rows that are not shown any more, back to front.
+	for (int row = static_cast<int>(rows.size()) - 1; row >= 0; --row) {
+		if (rows[row] >= 0 && std::binary_search(newRows.begin(), newRows.end(), rows[row]))
+			continue;
+		beginRemoveRows(QModelIndex(), row, row);
+		rows.erase(rows.begin() + row);
 		endRemoveRows();
-	} else if (numRowsNew > numRows) {
-		beginInsertRows(QModelIndex(), numRows, numRowsNew - 1);
-		numRows = numRowsNew;
+	}
+
+	// The remaining rows are a subsequence of the new rows. Insert the missing ones.
+	for (int row = 0; row < static_cast<int>(newRows.size()); ++row) {
+		if (row < static_cast<int>(rows.size()) && rows[row] == newRows[row])
+			continue;
+		beginInsertRows(QModelIndex(), row, row);
+		rows.insert(rows.begin() + row, newRows[row]);
 		endInsertRows();
 	}
 }
@@ -699,7 +760,7 @@ void CylindersModel::moveAtFirst(int cylid)
 // Only invoked from planner.
 void CylindersModel::updateDecoDepths(pressure_t olddecopo2)
 {
-	if (!d || numRows <= 0)
+	if (!d || rowCount() <= 0)
 		return;
 
 	pressure_t decopo2;
@@ -711,15 +772,15 @@ void CylindersModel::updateDecoDepths(pressure_t olddecopo2)
 			cyl.depth = d->gas_mod(cyl.gasmix, decopo2, m_or_ft(3, 10));
 		}
 	}
-	emit dataChanged(createIndex(0, 0), createIndex(numRows - 1, COLUMNS - 1));
+	emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, COLUMNS - 1));
 }
 
 void CylindersModel::updateTrashIcon()
 {
-	if (!d || numRows <= 0)
+	if (!d || rowCount() <= 0)
 		return;
 
-	emit dataChanged(createIndex(0, 0), createIndex(numRows - 1, 0));
+	emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, 0));
 }
 
 // Only invoked from planner.
@@ -758,7 +819,7 @@ bool CylindersModel::updateBestMixes()
 
 void CylindersModel::emitDataChanged()
 {
-	emit dataChanged(createIndex(0, 0), createIndex(numRows - 1, COLUMNS - 1));
+	emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, COLUMNS - 1));
 }
 
 void CylindersModel::cylindersReset(const QVector<dive *> &dives)
@@ -770,7 +831,7 @@ void CylindersModel::cylindersReset(const QVector<dive *> &dives)
 
 	// And update the model (the actual change was already performed in the backend)..
 	beginResetModel();
-	numRows = calcNumRows();
+	rows = calcRows();
 	endResetModel();
 }
 
@@ -780,7 +841,7 @@ void CylindersModel::initTempCyl(int row)
 	if (!d || tempRow == row)
 		return;
 	clearTempCyl();
-	const cylinder_t *cyl = d->get_cylinder(row);
+	const cylinder_t *cyl = d->get_cylinder(cylinderIndex(row));
 	if (!cyl)
 		return;
 
@@ -806,7 +867,8 @@ void CylindersModel::commitTempCyl(int row)
 		return;
 	if (row != tempRow)
 		return clearTempCyl(); // Huh? We are supposed to commit a different row than the one we stored?
-	cylinder_t *cyl = d->get_cylinder(tempRow);
+	const int cylIdx = cylinderIndex(tempRow);
+	cylinder_t *cyl = d->get_cylinder(cylIdx);
 	if (!cyl)
 		return;
 	// Only submit a command if the type changed
@@ -814,7 +876,7 @@ void CylindersModel::commitTempCyl(int row)
 		if (inPlanner) {
 			std::swap(*cyl, tempCyl);
 		} else {
-			int count = Command::editCylinder(tempRow, tempCyl, Command::EditCylinderType::TYPE, false);
+			int count = Command::editCylinder(cylIdx, tempCyl, Command::EditCylinderType::TYPE, false);
 			emit divesEdited(count);
 		}
 	}

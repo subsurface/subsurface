@@ -51,6 +51,8 @@ private slots:
 	void exportKML();
 	void importUDDF();
 	void importUddfGradientFactors();
+	void importUddfApDiveSightGradientFactors_data();
+	void importUddfApDiveSightGradientFactors();
 	void importUddfGradientFactorFallback_data();
 	void importUddfGradientFactorFallback();
 	void importUDDFEvents();

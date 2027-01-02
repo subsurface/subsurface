@@ -481,12 +481,25 @@
           </extradata>
         </xsl:if>
 
+        <!-- AI-generated (GPT-6.2 Sol): AP DiveSight uses a non-standard waypoint extension.
+             Prefer the first in-dive readings, since older exports can start with 0/0.
+             Some exports only write the pair at time zero. Do not mix those values
+             with a partial pair recorded later in the dive. -->
+        <xsl:variable name="in_dive_low" select="samples/waypoint[divetime &gt; 0 and setgflow][1]/setgflow"/>
+        <xsl:variable name="in_dive_high" select="samples/waypoint[divetime &gt; 0 and setgfhigh][1]/setgfhigh"/>
+        <xsl:variable name="start_gf" select="samples/waypoint[divetime = 0 and setgflow and setgfhigh][$is_apd_inspiration = 'true' and /uddf/generator/name = 'AP DiveSight' and not($in_dive_low or $in_dive_high)][1]"/>
+        <xsl:variable name="sample_low_nodes" select="$in_dive_low | $start_gf/setgflow"/>
+        <xsl:variable name="sample_high_nodes" select="$in_dive_high | $start_gf/setgfhigh"/>
+        <xsl:variable name="sample_low" select="number($sample_low_nodes)"/>
+        <xsl:variable name="sample_high" select="number($sample_high_nodes)"/>
+        <xsl:variable name="has_sample_gf" select="count($sample_low_nodes) = 1 and count($sample_high_nodes) = 1 and $sample_low &gt;= 0 and $sample_low &lt;= $sample_high and $sample_high &gt; 0 and $sample_high &lt;= 1"/>
+
         <!-- A linked model belongs to this dive, not necessarily the first dive or model.
              Only D-TWIN's unlinked single-dive export has an unambiguous implicit model. -->
         <xsl:variable name="linked_models" select="/uddf/decomodel/*[normalize-space(@id) != '' and @id = current()/informationbeforedive/link/@ref]"/>
         <xsl:variable name="fallback_models" select="/uddf/decomodel/*[/uddf/generator/name = 'D-TWIN' and count(/uddf/profiledata/repetitiongroup/dive) = 1 and count(/uddf/decomodel/*) = 1 and not(/uddf/profiledata/repetitiongroup/dive/informationbeforedive/link)]"/>
         <xsl:variable name="model" select="$linked_models[count($linked_models) = 1] | $fallback_models[not(current()/informationbeforedive/link)]"/>
-        <xsl:if test="count($model) = 1 and local-name($model) = 'buehlmann' and not(samples/waypoint/setgflow and samples/waypoint/setgfhigh)">
+        <xsl:if test="count($model) = 1 and local-name($model) = 'buehlmann' and not($has_sample_gf)">
           <xsl:variable name="low_nodes" select="$model/gradientfactorlow"/>
           <xsl:variable name="high_nodes" select="$model/gradientfactorhigh"/>
           <xsl:variable name="low" select="number($low_nodes)"/>
@@ -616,14 +629,8 @@
           </xsl:choose>
         </xsl:if>
 
-        <xsl:if test="samples/waypoint/setgflow and samples/waypoint/setgfhigh">
-          <!-- APD Inspiration gradient factors - this is not part of the UDDF standard -->
-          <extradata key="Deco model">
-            <xsl:attribute name="value">
-              <xsl:value-of select="concat('GF ', round(samples/waypoint[setgflow and divetime > 0][1]/setgflow * 100), '/', round(samples/waypoint[setgfhigh and divetime > 0][1]/setgfhigh * 100))"/>
-                <!-- The gradient factor readings at the beginning of the dive seem to be bogus -->
-            </xsl:attribute>
-          </extradata>
+        <xsl:if test="$has_sample_gf">
+          <extradata key="Deco model" value="{concat('GF ', round($sample_low * 100), '/', round($sample_high * 100))}"/>
         </xsl:if>
 
         <xsl:if test="$is_apd_inspiration and informationbeforedive/divenumber">

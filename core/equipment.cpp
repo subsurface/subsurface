@@ -525,7 +525,26 @@ static bool show_cylinder(const struct dive *d, int i)
 	return false;
 }
 
-/* The unused cylinders at the end of the cylinder list are hidden. */
+// AI-generated (Claude)
+/*
+ * Return the indices of all cylinders that are displayed when unused
+ * cylinders are hidden, in ascending order. Unused cylinders are hidden
+ * wherever they are in the list; the cylinders keep their real indices, as
+ * gas-change events and sensor mappings refer to cylinders by position.
+ */
+std::vector<int> shown_cylinders(const struct dive *d)
+{
+	std::vector<int> res;
+	for (int i = 0; i < static_cast<int>(d->cylinders.size()); ++i) {
+		if (show_cylinder(d, i))
+			res.push_back(i);
+	}
+	return res;
+}
+
+/* The unused cylinders at the end of the cylinder list are hidden.
+ * Returns the position after the last cylinder that is shown, which is
+ * where a cylinder added by the user is inserted. */
 int first_hidden_cylinder(const struct dive *d)
 {
 	size_t res = d->cylinders.size();

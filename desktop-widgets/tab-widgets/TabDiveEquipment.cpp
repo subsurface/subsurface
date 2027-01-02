@@ -259,7 +259,7 @@ void TabDiveEquipment::editCylinderWidget(const QModelIndex &index)
 		return;
 
 	if (index.column() == CylindersModel::REMOVE) {
-		divesEdited(Command::removeCylinder(index.row(), false));
+		divesEdited(Command::removeCylinder(cylindersModel->cylinderIndex(index.row()), false));
 	} else if (index.column() != CylindersModel::NUMBER) {
 		ui.cylinders->edit(index);
 	}
@@ -288,8 +288,11 @@ void TabDiveEquipment::divesEdited(int i)
 
 void TabDiveEquipment::diveComputerEdited(dive &dive, divecomputer &dc)
 {
-	if (parent.currentDive == &dive && parent.currentDive->get_dc(parent.currentDC) == &dc)
+	if (parent.currentDive == &dive && parent.currentDive->get_dc(parent.currentDC) == &dc) {
 		dive.fixup_dive_dc(dc);
+		// The fixup can change the cylinder pressures, and with them whether an unused cylinder is shown.
+		cylindersModel->updateVisibleCylinders();
+	}
 }
 
 void TabDiveEquipment::cylinderRemoved(struct dive *dive, int)
