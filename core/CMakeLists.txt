@@ -62,6 +62,8 @@ set(SUBSURFACE_CORE_LIB_SRCS
 	cochran.h
 	color.cpp
 	color.h
+	communitysites.cpp
+	communitysites.h
 	configuredivecomputer.cpp
 	configuredivecomputer.h
 	configuredivecomputerthreads.cpp
@@ -235,6 +237,8 @@ set(SUBSURFACE_CORE_LIB_SRCS
 	settings/qPref.h
 	settings/qPrefCloudStorage.cpp
 	settings/qPrefCloudStorage.h
+	settings/qPrefCommunitySites.cpp
+	settings/qPrefCommunitySites.h
 	settings/qPrefDisplay.cpp
 	settings/qPrefDisplay.h
 	settings/qPrefDiveComputer.cpp

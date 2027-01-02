@@ -65,9 +65,13 @@ QVariant MapLocation::getRole(int role) const
 		       inEditMode() ? QString("qrc:///dive-location-marker-inactive-icon") :
 				    QString("qrc:///dive-location-marker-icon");
 	case RoleZ:
-		return selected ? 1 : 0;
+		// AI-generated (Claude): of the flags at one place, the one with the
+		// label is on top, so it is also the one that is clicked.
+		return (selected ? 2 : 0) + (labelled ? 1 : 0);
 	case RoleIsSelected:
 		return QVariant::fromValue(selected);
+	case RoleLabel:
+		return label;
 	default:
 		return QVariant();
 	}
@@ -99,6 +103,7 @@ QHash<int, QByteArray> MapLocationModel::roleNames() const
 	roles[MapLocation::RolePixmap] = "pixmap";
 	roles[MapLocation::RoleZ] = "z";
 	roles[MapLocation::RoleIsSelected] = "isSelected";
+	roles[MapLocation::RoleLabel] = "label";
 	return roles;
 }
 
@@ -133,12 +138,63 @@ static bool hasSelectedDive(const dive_site &ds)
 			   [] (const dive *d) { return d->selected; });
 }
 
+// AI-generated (Claude)
+// Flags at the same place are drawn on top of each other, and their names
+// would be too. Label only one of them, a selected one if there is one and
+// preferably one with a name, with its name and the number of other flags
+// there. Returns the rows that changed.
+std::vector<int> MapLocationModel::updateLabels()
+{
+	// An edit can give a site a position that cannot exist. Its flag isn't
+	// drawn, so isn't at any place.
+	std::vector<size_t> drawn;
+	std::vector<location_t> locations;
+	for (size_t i = 0; i < m_mapLocations.size(); ++i) {
+		const QGeoCoordinate &coordinate = m_mapLocations[i].coordinate;
+		if (!coordinate.isValid())
+			continue;
+		drawn.push_back(i);
+		locations.push_back(create_location(coordinate.latitude(), coordinate.longitude()));
+	}
+	const std::vector<size_t> places = dive_site_table::group_by_place(locations);
+
+	// By place: the flag to label, and how many there are.
+	auto rank = [](const MapLocation &m) { return (m.selected ? 2 : 0) + (m.name.isEmpty() ? 0 : 1); };
+	std::vector<size_t> best(places.size()), count(places.size(), 0);
+	for (size_t i = 0; i < places.size(); ++i) {
+		size_t &row = best[places[i]];
+		if (count[places[i]]++ == 0 || rank(m_mapLocations[drawn[i]]) > rank(m_mapLocations[row]))
+			row = drawn[i];
+	}
+
+	std::vector<int> changed;
+	for (size_t i = 0; i < places.size(); ++i) {
+		MapLocation &m = m_mapLocations[drawn[i]];
+		const size_t others = count[places[i]] - 1;
+		const bool labelled = best[places[i]] == drawn[i];
+		QString label;
+		if (labelled && others == 0)
+			label = m.name;
+		else if (labelled)
+			//: The label of several flags at one place on the map: a dive site's name and how many more there are, e.g. "Plate Top +3".
+			label = tr("%1 +%2").arg(m.name.isEmpty() ? tr("Dive site without a name") : m.name, QString::number(others));
+		if (labelled != m.labelled || label != m.label) {
+			m.labelled = labelled;
+			m.label = std::move(label);
+			changed.push_back(static_cast<int>(drawn[i]));
+		}
+	}
+	return changed;
+}
+
+// The selected sites changed: draw their flags as selected.
 void MapLocationModel::selectionChanged()
 {
 	if (m_mapLocations.empty())
 		return;
 	for(MapLocation &m: m_mapLocations)
 		m.selected = range_contains(m_selectedDs, m.divesite);
+	updateLabels();
 	emit dataChanged(createIndex(0, 0), createIndex((int)m_mapLocations.size() - 1, 0));
 }
 
@@ -208,6 +264,7 @@ void MapLocationModel::reload(QObject *map)
 		if (!diveSiteMode)
 			locationNameMap[name] = m_mapLocations.size() - 1;
 	}
+	updateLabels();
 
 	endResetModel();
 }
@@ -233,6 +290,7 @@ MapLocation *MapLocationModel::getMapLocation(const struct dive_site *ds)
 	return nullptr;
 }
 
+// A site's flag moves or is renamed with it.
 void MapLocationModel::diveSiteChanged(struct dive_site *ds, int field)
 {
 	// Find dive site
@@ -259,4 +317,12 @@ void MapLocationModel::diveSiteChanged(struct dive_site *ds, int field)
 
 	int row = static_cast<int>(it - m_mapLocations.begin());
 	emit dataChanged(createIndex(row, 0), createIndex(row, 0));
+
+	// AI-generated (Claude): the labels of flags where it was, and where it
+	// is now, can change too. Many sites can be moved in one edit, so only
+	// the flags that did change are redrawn.
+	if (field == LocationInformationModel::LOCATION || field == LocationInformationModel::NAME) {
+		for (int changed: updateLabels())
+			emit dataChanged(createIndex(changed, 0), createIndex(changed, 0));
+	}
 }

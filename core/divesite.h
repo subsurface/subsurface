@@ -16,6 +16,10 @@ struct dive_site
 	std::string description;
 	std::string notes;
 	taxonomy_data taxonomy;
+	// AI-generated (Claude)
+	// The community site this is, as "source:id", e.g. "osm:node/123" for an
+	// OpenStreetMap node. Empty if the site isn't linked to one.
+	std::string ref;
 
 	dive_site();
 	dive_site(const std::string &name);

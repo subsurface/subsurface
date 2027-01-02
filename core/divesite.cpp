@@ -9,7 +9,9 @@
 #include "subsurface-string.h"
 #include "sha1.h"
 
+#include <algorithm>
 #include <math.h>
+#include <numeric>
 
 int divesite_comp_uuid(const dive_site &ds1, const dive_site &ds2)
 {
@@ -37,6 +39,77 @@ dive_site *dive_site_table::get_by_uuid(uint32_t uuid) const
 dive_site *dive_site_table::get_by_name(const std::string &name) const
 {
 	return get_by_predicate(*this, [&name](const auto &ds) { return ds->name == name; });
+}
+
+// AI-generated (Claude)
+// The sites linked to the community site ref, e.g. "osm:node/123": several
+// can be, such as two dives from one way in. An empty ref finds nothing.
+std::vector<dive_site *> dive_site_table::get_all_by_ref(const std::string &ref) const
+{
+	std::vector<dive_site *> res;
+	if (ref.empty())
+		return res;
+	for (const auto &ds: *this) {
+		if (ds->ref == ref)
+			res.push_back(ds.get());
+	}
+	return res;
+}
+
+// AI-generated (Claude)
+// Sites this close are at the same place.
+static const unsigned int same_place_m = 1;
+
+// AI-generated (Claude)
+// The site itself, and the others that are at the same place: within about a
+// metre of it, or linked to the same community site (the diver can have kept
+// another position for one of them). The site given comes first.
+std::vector<dive_site *> dive_site_table::get_all_at_same_place(const dive_site &site) const
+{
+	std::vector<dive_site *> res;
+	for (const auto &ds: *this) {
+		if (ds.get() == &site)
+			res.insert(res.begin(), ds.get());
+		else if ((!site.ref.empty() && ds->ref == site.ref) ||
+			 (site.has_gps_location() && ds->has_gps_location() &&
+			  get_distance(site.location, ds->location) <= same_place_m))
+			res.push_back(ds.get());
+	}
+	return res;
+}
+
+// AI-generated (Claude)
+// See the header. A place is what is within about a metre of its southernmost
+// location, so a row of locations a metre apart is several places, not one.
+// Going from south to north, each location is compared only
+// with those hardly further north, so that a log with thousands of sites
+// doesn't need every pair compared.
+std::vector<size_t> dive_site_table::group_by_place(const std::vector<location_t> &locations)
+{
+	const int same_place_udeg = 20; // of latitude: about 2 m, as get_distance() rounds to whole metres
+	std::vector<size_t> order(locations.size());
+	std::iota(order.begin(), order.end(), 0);
+	std::stable_sort(order.begin(), order.end(), [&locations](size_t a, size_t b)
+			 { return locations[a].lat.udeg < locations[b].lat.udeg; });
+
+	std::vector<size_t> res(locations.size());
+	std::vector<bool> done(locations.size(), false);
+	for (size_t i = 0; i < order.size(); ++i) {
+		if (done[order[i]])
+			continue;
+		const location_t &here = locations[order[i]];
+		std::vector<size_t> group { order[i] };
+		for (size_t j = i + 1; j < order.size() && locations[order[j]].lat.udeg - here.lat.udeg <= same_place_udeg; ++j) {
+			if (!done[order[j]] && get_distance(here, locations[order[j]]) <= same_place_m)
+				group.push_back(order[j]);
+		}
+		const size_t first = *std::min_element(group.begin(), group.end());
+		for (size_t member: group) {
+			res[member] = first;
+			done[member] = true;
+		}
+	}
+	return res;
 }
 
 /* there could be multiple sites at the same GPS fix - return the first one */
@@ -157,6 +230,7 @@ bool dive_site::is_empty() const
 	return name.empty() &&
 	       description.empty() &&
 	       notes.empty() &&
+	       ref.empty() &&
 	       !has_location(&location);
 }
 
@@ -187,7 +261,10 @@ static bool same(const struct dive_site &a, const struct dive_site &b)
 	return a.name == b.name
 	    && a.location == b.location
 	    && a.description == b.description
-	    && a.notes == b.notes;
+	    && a.notes == b.notes
+	    // AI-generated (Claude): a site imported without a link, e.g. from
+	    // a log saved before it was linked, is still the site that has one.
+	    && (a.ref == b.ref || b.ref.empty());
 }
 
 dive_site *dive_site_table::get_same(const struct dive_site &site) const
@@ -195,12 +272,18 @@ dive_site *dive_site_table::get_same(const struct dive_site &site) const
 	return get_by_predicate(*this, [site](const auto &ds) { return same(*ds, site); });
 }
 
+// Merge site b into this one, keeping what this one has and filling in what it
+// lacks.
 void dive_site::merge(dive_site &b)
 {
 	if (!has_location(&location)) location = b.location;
 	merge_string(name, b.name);
 	merge_string(notes, b.notes);
 	merge_string(description, b.description);
+	// A site can only be one community site, so keep this one's link if it
+	// has one. "(a) or (b)" would link to neither.
+	if (ref.empty())
+		ref = b.ref;
 
 	if (taxonomy.empty())
 		taxonomy = std::move(b.taxonomy);

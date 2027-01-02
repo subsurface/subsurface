@@ -31,6 +31,10 @@ public slots:
 	void on_diveSiteDescription_editingFinished();
 	void on_diveSiteName_editingFinished();
 	void on_diveSiteNotes_editingFinished();
+	void on_diveSiteRef_editingFinished();
+	void on_diveSiteRef_textEdited(const QString &s);
+	void on_diveSiteRefButton_clicked();
+	void on_diveSiteCompareButton_clicked();
 	void on_diveSiteDistance_textChanged(const QString &s);
 	void reverseGeocode();
 	void mergeSelectedDiveSites();
@@ -45,9 +49,12 @@ private:
 	void keyPressEvent(QKeyEvent *e) override;
 	void clearLabels();
 	void coordinatesSetWarning(bool warn);
+	void updateRef(bool keepText = false);
+	void refSetWarning(bool warn);
 	GPSLocationInformationModel filter_model;
 	dive_site *diveSite;
 	int64_t closeDistance; // Distance of "close" dive sites in mm
+	int addButtonWidth = 0; // AI-generated (Claude): of "Add to OpenStreetMap…", see updateRef
 };
 
 class DiveLocationFilterProxyModel : public QSortFilterProxyModel {
@@ -66,11 +73,24 @@ private:
 class DiveLocationModel : public QAbstractTableModel {
 	Q_OBJECT
 public:
+	// AI-generated (Claude)
+	// A community site offered after the user's own sites, e.g. one from
+	// OpenStreetMap. Choosing it gives the dive a site linked to it.
+	struct CommunityRow {
+		QString name;
+		QString ref; // e.g. "osm:node/123"
+		QString detail; // the second line, e.g. "From OpenStreetMap, 1.2 km away"
+		QString colour; // its source's colour, e.g. "#1769aa"
+		QIcon icon; // a dot in that colour, as on the map
+	};
 	DiveLocationModel(QObject *o = 0);
 	void resetModel();
+	void setCommunityRows(std::vector<CommunityRow> rows);
+	int firstCommunityRow() const;
 	bool setData(const QModelIndex& index, const QVariant& value, int role = Qt::EditRole) override;
 private:
 	QString new_ds_value[2];
+	std::vector<CommunityRow> community;
 	Qt::ItemFlags flags(const QModelIndex &index) const override;
 	QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 	int rowCount(const QModelIndex& parent = QModelIndex()) const override;
@@ -96,6 +116,7 @@ public:
 	bool eventFilter(QObject*, QEvent*);
 	void itemActivated(const QModelIndex& index);
 	struct dive_site *currDiveSite() const;
+	QString currCommunityRef() const;
 	void fixPopupPosition();
 	void setCurrentDiveSite(struct dive *d);
 	void showAllSites();
@@ -117,6 +138,10 @@ private:
 	DiveLocationListView *view;
 	LocationFilterDelegate delegate;
 	struct dive_site *currDs;
+	QString currRef; // the community site chosen, if any
+	QString currRefName; // its name, as put in the field
+	location_t currentLocation; // of the dive, to sort community sites by distance
+	void updateCommunityRows(const QString &text);
 };
 
 #endif

@@ -12,6 +12,7 @@
 #include "qt-models/maplocationmodel.h"
 #include "qt-models/divelocationmodel.h"
 #include "commands/command.h"
+#include "desktop-widgets/communitysitechoice.h"
 
 static const QUrl urlMapWidget = QUrl(QStringLiteral("qrc:/qml/MapWidget.qml"));
 static const QUrl urlMapWidgetError = QUrl(QStringLiteral("qrc:/qml/MapWidgetError.qml"));
@@ -41,6 +42,8 @@ MapWidget::MapWidget(QWidget *parent) : QQuickWidget(parent)
 	setSource(urlMapWidget);
 }
 
+// Once the map's QML has loaded, connect to its helper; if it failed, load the
+// error page instead.
 void MapWidget::doneLoading(QQuickWidget::Status status)
 {
 	// the default map widget QML failed; load the error QML.
@@ -58,6 +61,19 @@ void MapWidget::doneLoading(QQuickWidget::Status status)
 	connect(m_mapHelper, &MapWidgetHelper::selectedDivesChanged, this, &MapWidget::selectedDivesChanged);
 	connect(m_mapHelper, &MapWidgetHelper::coordinatesChanged, this, &MapWidget::coordinatesChanged);
 	connect(m_centerTimer, &QTimer::timeout, m_mapHelper, &MapWidgetHelper::centerOnSelectedDiveSite);
+	// AI-generated (Claude): on the desktop, a community site's card can set the selected dives' site.
+	m_mapHelper->setProperty("canUseCommunitySites", true);
+	connect(m_mapHelper, &MapWidgetHelper::communitySiteChosen, this,
+		[this](const QString &ref) { CommunitySiteChoice::useForSelectedDives(this, ref); });
+	// And a flag's card can choose one of the user's own sites, or make one.
+	// Queued, as this rebuilds the card that the click came from.
+	connect(m_mapHelper, &MapWidgetHelper::ownSiteChosen, this,
+		[](unsigned int uuid) { CommunitySiteChoice::useSiteForSelectedDives(uuid); }, Qt::QueuedConnection);
+	connect(m_mapHelper, &MapWidgetHelper::newSiteWanted, this,
+		[this](unsigned int uuid) { CommunitySiteChoice::makeSiteAtSamePlace(this, uuid); }, Qt::QueuedConnection);
+	// Or link that site to a community site nearby.
+	connect(m_mapHelper, &MapWidgetHelper::linkWanted, this,
+		[this](unsigned int uuid, const QString &ref) { CommunitySiteChoice::linkSite(this, uuid, ref); }, Qt::QueuedConnection);
 }
 
 void MapWidget::centerOnDiveSite(struct dive_site *ds)

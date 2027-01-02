@@ -2,6 +2,7 @@
 #include "qPref.h"
 #include "qPrefPrivate.h"
 #include "qPrefCloudStorage.h"
+#include "qPrefCommunitySites.h"
 #include "qPrefDisplay.h"
 #include "qPrefDiveComputer.h"
 #include "qPrefDivePlanner.h"
@@ -27,6 +28,7 @@ void qPref::loadSync(bool doSync)
 	// the following calls, ensures qPref* is instanciated, registred and
 	// that properties are loaded
 	qPrefCloudStorage::loadSync(doSync);
+	qPrefCommunitySites::loadSync(doSync);
 	qPrefDisplay::loadSync(doSync);
 	qPrefDiveComputer::loadSync(doSync);
 	qPrefDivePlanner::loadSync(doSync);

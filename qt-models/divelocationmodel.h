@@ -15,8 +15,8 @@ class LocationInformationModel : public QAbstractTableModel {
 public:
 	// Common columns, roles and accessor function for all dive-site models.
 	// Thus, different views can connect to different models.
-	enum Columns { EDIT, REMOVE, NAME, DESCRIPTION, NUM_DIVES, LOCATION, NOTES, DIVESITE, TAXONOMY, COLUMNS };
-	enum Roles { DIVESITE_ROLE = Qt::UserRole + 1 };
+	enum Columns { EDIT, REMOVE, NAME, DESCRIPTION, NUM_DIVES, LOCATION, NOTES, DIVESITE, TAXONOMY, REF, COLUMNS };
+	enum Roles { DIVESITE_ROLE = Qt::UserRole + 1, COMMUNITY_REF_ROLE };
 	static QVariant getDiveSiteData(const struct dive_site &ds, int column, int role);
 
 	LocationInformationModel(QObject *obj = 0);

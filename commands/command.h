@@ -8,6 +8,7 @@
 #include "core/taxonomy.h"
 #include <QVector>
 #include <QAction>
+#include <optional>
 #include <vector>
 
 struct divecomputer;
@@ -65,6 +66,9 @@ void deleteDiveSites(const QVector <dive_site *> &sites);
 void editDiveSiteName(dive_site *ds, const QString &value);
 void editDiveSiteDescription(dive_site *ds, const QString &value);
 void editDiveSiteNotes(dive_site *ds, const QString &value);
+void editDiveSiteRef(dive_site *ds, const std::string &value);
+// AI-generated (Claude): copy a community site's name and/or position into a site, as one step.
+void editDiveSiteFromCommunity(dive_site *ds, const std::optional<std::string> &name, const std::optional<location_t> &location);
 void editDiveSiteCountry(dive_site *ds, const QString &value);
 void editDiveSiteLocation(dive_site *ds, location_t value);
 void editDiveSiteTaxonomy(dive_site *ds, taxonomy_data &value); // value is consumed (i.e. will be erased after call)!
@@ -93,6 +97,7 @@ int editDepth(int newValue, bool currentDiveOnly);
 int editDuration(int newValue, bool currentDiveOnly);
 int editDiveSite(struct dive_site *newValue, bool currentDiveOnly);
 int editDiveSiteNew(const QString &newName, bool currentDiveOnly);
+int editDiveSiteNewLinked(const QString &newName, location_t location, const std::string &ref, bool currentDiveOnly);
 int editTags(const QStringList &newList, bool currentDiveOnly);
 int editBuddies(const QStringList &newList, bool currentDiveOnly);
 int editDiveGuide(const QStringList &newList, bool currentDiveOnly);
