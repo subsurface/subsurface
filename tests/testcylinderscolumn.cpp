@@ -27,6 +27,12 @@ static cylinder_t *addCylinder(dive &d, const char *description, volume_t size, 
 	return cyl;
 }
 
+static void verifySummary(const dive &d, const QStringList &expected)
+{
+	QCOMPARE(formatCylinderSummaryEntries(&d), expected);
+	QCOMPARE(formatCylinderSummary(&d), expected.join(", "));
+}
+
 // Register a dive with the given number in the global dive log.
 static dive *registerDive(int number, std::unique_ptr<dive> d)
 {
@@ -70,12 +76,21 @@ void TestCylindersColumn::cleanup()
 void TestCylindersColumn::testEmpty()
 {
 	dive d;
-	QCOMPARE(formatCylinderSummary(&d), QString());
+	verifySummary(d, {});
 	QCOMPARE(countSummaryCylinders(&d), 0);
 
 	d.get_or_create_cylinder(1);
-	QCOMPARE(formatCylinderSummary(&d), QString());
+	verifySummary(d, {});
 	QCOMPARE(countSummaryCylinders(&d), 0);
+}
+
+void TestCylindersColumn::testSingleCylinder()
+{
+	dive d;
+	cylinder_t *cyl = addCylinder(d, " AL80\t", 11100_ml, 0_percent);
+	verifySummary(d, { "AL80" });
+	cyl->gasmix.o2 = 32_percent;
+	verifySummary(d, { "AL80 (EAN32)" });
 }
 
 // Without a description, the size is shown. Without a size either, the
@@ -86,13 +101,17 @@ void TestCylindersColumn::testFallbackLabels()
 	addCylinder(d, "", 11100_ml, 0_percent);
 	cylinder_t *cyl = addCylinder(d, "  ", 0_l, 0_percent);
 	cyl->start = 200_bar;
-	QCOMPARE(formatCylinderSummary(&d), QString("11.1L, unknown"));
+	verifySummary(d, { "11.1L (Air)", "unknown (Air)" });
 	QCOMPARE(countSummaryCylinders(&d), 2);
+
+	dive sizeOnly;
+	addCylinder(sizeOnly, " ", 7_l, 36_percent);
+	verifySummary(sizeOnly, { "7.0L (EAN36)" });
 
 	dive gasOnly;
 	addCylinder(gasOnly, "", 0_l, 32_percent);
 	addCylinder(gasOnly, "", 0_l, 21_percent);
-	QCOMPARE(formatCylinderSummary(&gasOnly), QString("unknown"));
+	verifySummary(gasOnly, { "unknown (EAN32)" });
 	QCOMPARE(countSummaryCylinders(&gasOnly), 1);
 }
 
@@ -101,22 +120,31 @@ void TestCylindersColumn::testFallbackLabels()
 void TestCylindersColumn::testCollapseSameTypeAndMix()
 {
 	dive twinset;
-	addCylinder(twinset, "", 15_l, 0_percent);
-	addCylinder(twinset, "", 15_l, 0_percent);
-	QCOMPARE(formatCylinderSummary(&twinset), QString("2×15.0L"));
+	addCylinder(twinset, "AL80", 11100_ml, 0_percent);
+	addCylinder(twinset, " AL80 ", 11100_ml, 0_percent);
+	verifySummary(twinset, { "2×AL80 (Air)" });
 	QCOMPARE(countSummaryCylinders(&twinset), 2);
 
-	dive stages;
-	addCylinder(stages, "AL80", 11100_ml, 50_percent);
-	addCylinder(stages, "D20", 20_l, 0_percent);
-	addCylinder(stages, "AL80", 11100_ml, 100_percent);
-	QCOMPARE(formatCylinderSummary(&stages), QString("D20, AL80, AL80"));
-	QCOMPARE(countSummaryCylinders(&stages), 3);
+	twinset.cylinders.back().gasmix.o2 = 32_percent;
+	verifySummary(twinset, { "AL80 (Air)", "AL80 (EAN32)" });
+	twinset.cylinders.front().gasmix.o2 = 32_percent;
+	verifySummary(twinset, { "2×AL80 (EAN32)" });
+
+	// Distinct logged mixes can have the same rounded gas label.
+	twinset.cylinders.front().gasmix.o2 = make_fraction(319);
+	verifySummary(twinset, { "AL80 (EAN32)", "AL80 (EAN32)" });
 
 	dive trimix;
-	addCylinder(trimix, "AL80", 11100_ml, 21_percent)->gasmix.he = 35_percent;
+	addCylinder(trimix, "AL80", 11100_ml, 21_percent)->gasmix.he = 50_percent;
 	addCylinder(trimix, "AL80", 11100_ml, 21_percent);
-	QCOMPARE(formatCylinderSummary(&trimix), QString("AL80, AL80"));
+	addCylinder(trimix, "AL80", 11100_ml, 21_percent)->gasmix.he = 35_percent;
+	addCylinder(trimix, "AL80", 11100_ml, 21_percent)->gasmix.he = 35_percent;
+	verifySummary(trimix, { "AL80 (Air)", "2×AL80 (21/35)", "AL80 (21/50)" });
+
+	dive names;
+	addCylinder(names, "Al80", 11100_ml, 0_percent);
+	addCylinder(names, "AL80", 11100_ml, 0_percent);
+	verifySummary(names, { "AL80 (Air)", "Al80 (Air)" });
 }
 
 // Cylinders without a description are grouped by their water volume, not
@@ -130,17 +158,17 @@ void TestCylindersColumn::testGroupingIndependentOfUnits()
 	addCylinder(d, "", 12_l, 0_percent)->type.workingpressure = 200_bar;
 	addCylinder(d, "", 10_l, 0_percent)->type.workingpressure = 240_bar;
 	prefs.units.volume = units::LITER;
-	QCOMPARE(formatCylinderSummary(&d), QString("12.0L, 10.0L"));
+	verifySummary(d, { "12.0L (Air)", "10.0L (Air)" });
 	prefs.units.volume = units::CUFT;
-	QCOMPARE(formatCylinderSummary(&d), QString("84cuft, 84cuft"));
+	verifySummary(d, { "84cuft (Air)", "84cuft (Air)" });
 
 	dive twinset;
 	addCylinder(twinset, "", 12_l, 0_percent)->type.workingpressure = 232_bar;
 	addCylinder(twinset, "", 12_l, 0_percent)->type.workingpressure = 232_bar;
 	prefs.units.volume = units::LITER;
-	QCOMPARE(formatCylinderSummary(&twinset), QString("2×12.0L"));
+	verifySummary(twinset, { "2×12.0L (Air)" });
 	prefs.units.volume = units::CUFT;
-	QCOMPARE(formatCylinderSummary(&twinset), QString("2×97cuft"));
+	verifySummary(twinset, { "2×97cuft (Air)" });
 
 	// The text doesn't depend on the order of the cylinders either.
 	for (int first: { 190, 232 }) {
@@ -150,9 +178,9 @@ void TestCylindersColumn::testGroupingIndependentOfUnits()
 		addCylinder(mixed, "", 12_l, 0_percent)->type.workingpressure = 232_bar;
 		addCylinder(mixed, "", 12_l, 0_percent);
 		prefs.units.volume = units::LITER;
-		QCOMPARE(formatCylinderSummary(&mixed), QString("4×12.0L"));
+		verifySummary(mixed, { "4×12.0L (Air)" });
 		prefs.units.volume = units::CUFT;
-		QCOMPARE(formatCylinderSummary(&mixed), QString("4×12.0L"));
+		verifySummary(mixed, { "4×12.0L (Air)" });
 	}
 }
 
@@ -170,8 +198,9 @@ void TestCylindersColumn::testOrderByOxygenThenSize()
 	addCylinder(d2, "D12", 24_l, 32_percent);
 	addCylinder(d2, "AL40", 5700_ml, 50_percent);
 	addCylinder(d2, "Pony", 3_l, 32_percent);
-	QCOMPARE(formatCylinderSummary(&d1), QString("D12, Pony, AL40, AL40"));
-	QCOMPARE(formatCylinderSummary(&d2), formatCylinderSummary(&d1));
+	const QStringList expected{ "D12 (EAN32)", "Pony (EAN32)", "AL40 (EAN50)", "AL40 (Oxygen)" };
+	verifySummary(d1, expected);
+	verifySummary(d2, expected);
 }
 
 // A cylinder that was carried but not breathed from is still listed.
@@ -179,8 +208,10 @@ void TestCylindersColumn::testUnusedCylinderIncluded()
 {
 	dive d;
 	addCylinder(d, "AL80", 11100_ml, 0_percent);
-	addCylinder(d, "AL13", 1900_ml, 0_percent)->cylinder_use = NOT_USED;
-	QCOMPARE(formatCylinderSummary(&d), QString("AL80, AL13"));
+	addCylinder(d, "AL13", 1900_ml, 50_percent)->cylinder_use = NOT_USED;
+	addCylinder(d, " \t", 0_l, 0_percent);
+	QVERIFY(!d.is_cylinder_used(1));
+	verifySummary(d, { "AL80 (Air)", "AL13 (EAN50)" });
 	QCOMPARE(countSummaryCylinders(&d), 2);
 }
 
@@ -227,9 +258,9 @@ void TestCylindersColumn::testDisplayAndSort()
 	QModelIndex cSingle = cell(base, dSingle);
 	QModelIndex cStage = cell(base, dStage);
 	QModelIndex cNone = cell(base, dNone);
-	QCOMPARE(cTwinset.data().toString(), QString("2×D12"));
-	QCOMPARE(cSingle.data().toString(), QString("HP100"));
-	QCOMPARE(cStage.data().toString(), QString("Al80, AL80"));
+	QCOMPARE(cTwinset.data().toString(), QString("2×D12 (Air)"));
+	QCOMPARE(cSingle.data().toString(), QString("HP100 (EAN32)"));
+	QCOMPARE(cStage.data().toString(), QString("Al80 (Air), AL80 (EAN50)"));
 	QCOMPARE(cNone.data().toString(), QString());
 
 	QVERIFY(base.lessThan(cNone, cSingle));
@@ -237,7 +268,7 @@ void TestCylindersColumn::testDisplayAndSort()
 	QVERIFY(base.lessThan(cSingle, cStage));
 	QVERIFY(!base.lessThan(cTwinset, cSingle));
 	// Both have two cylinders: the alphabetical order of the text decides
-	bool twinsetFirst = QString::localeAwareCompare(QString("2×D12"), QString("Al80, AL80")) < 0;
+	bool twinsetFirst = QString::localeAwareCompare(cTwinset.data().toString(), cStage.data().toString()) < 0;
 	QCOMPARE(base.lessThan(cTwinset, cStage), twinsetFirst);
 	QCOMPARE(base.lessThan(cStage, cTwinset), !twinsetFirst);
 }

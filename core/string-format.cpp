@@ -214,8 +214,8 @@ static QString cylinder_summary_label(const cylinder_t &cyl, bool mixedPressures
 }
 
 // AI-generated (Claude)
-// The number of cylinders in the cylinder summary of a dive: all but the
-// blank ones, so that "2×AL80" counts as two. Much cheaper than
+// The number of logged cylinder records in the summary: all but the
+// blank ones, so that "2×AL80 (Air)" counts as two. Much cheaper than
 // formatCylinderSummary(), because it creates no text.
 int countSummaryCylinders(const dive *d)
 {
@@ -225,7 +225,7 @@ int countSummaryCylinders(const dive *d)
 
 // AI-generated (Claude)
 // Summarize all cylinders logged for a dive, used or not, for example
-// "2×AL80, 7.0L". Cylinders of the same type and gas mix are collapsed
+// "2×AL80 (Air), 7.0L (EAN32)". Cylinders of the same type and gas mix are collapsed
 // into one entry. The type is the description, or, for cylinders without
 // one, the size, meaning the water volume. That doesn't depend on the
 // display units, unlike the size in cuft, which also depends on the working
@@ -238,7 +238,7 @@ int countSummaryCylinders(const dive *d)
 // largest first, so that the same setup always gives the same text,
 // independent of the order in which the cylinders were entered.
 // Blank cylinders are skipped.
-QString formatCylinderSummary(const dive *d)
+QStringList formatCylinderSummaryEntries(const dive *d)
 {
 	struct Entry {
 		const cylinder_t *cyl; // the first cylinder of this type
@@ -288,9 +288,23 @@ QString formatCylinderSummary(const dive *d)
 	});
 
 	QStringList parts;
-	for (const Entry &e: entries)
-		parts << (e.count > 1 ? QStringLiteral("%1×%2").arg(e.count).arg(e.label) : e.label);
-	return parts.join(QStringLiteral(", "));
+	for (const Entry &e: entries) {
+		QString part = e.count > 1 ? QStringLiteral("%1×%2").arg(e.count).arg(e.label) : e.label;
+		// Omit the mix only for a lone air record.
+		if (entries.size() > 1 || e.count > 1 || !gasmix_is_air(e.cyl->gasmix)) {
+			const QString mix = get_gas_string(e.cyl->gasmix);
+			// The existing trimix notation already includes parentheses.
+			part = mix.startsWith('(') ? gettextFromC::tr("%1 %2").arg(part, mix)
+						   : gettextFromC::tr("%1 (%2)").arg(part, mix);
+		}
+		parts << part;
+	}
+	return parts;
+}
+
+QString formatCylinderSummary(const dive *d)
+{
+	return formatCylinderSummaryEntries(d).join(QStringLiteral(", "));
 }
 
 QString formatGas(const dive *d)

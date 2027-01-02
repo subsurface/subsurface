@@ -264,6 +264,8 @@ Item {
 	}
 	GridLayout {
 		id: bottomLayout
+		readonly property bool compactCylinder: cylinderSummary.length <= 1
+			&& cylinderTextMetrics.advanceWidth <= detailsView.col1Width
 		anchors {
 			top: divePlate.bottom
 			left: parent.left
@@ -512,10 +514,39 @@ Item {
 			Layout.fillWidth: true
 		}
 
-		// thrid row
-		//------------
+		// AI-generated (Claude)
+		// Keep a short single entry beside Weight and SAC. Give all other
+		// entries their own full-width rows above those fields.
+		TextMetrics {
+			id: cylinderTextMetrics
+			font: txtCylinder.font
+			text: txtCylinder.text
+		}
+		Controls.Label {
+			visible: !bottomLayout.compactCylinder
+			text: cylinderHeading.text
+			font: cylinderHeading.font
+			opacity: cylinderHeading.opacity
+			color: subsurfaceTheme.textColor
+			wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+			Layout.fillWidth: true
+			Layout.columnSpan: 3
+		}
+		Controls.Label {
+			visible: !bottomLayout.compactCylinder
+			text: cylinderSummary.join("\n")
+			textFormat: Text.PlainText
+			font: txtCylinder.font
+			color: subsurfaceTheme.textColor
+			wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+			Layout.columnSpan: 3
+			Layout.fillWidth: true
+			Layout.preferredWidth: 0
+		}
 		TemplateLabelSmall {
-			text: qsTr("Cylinder:")
+			id: cylinderHeading
+			visible: bottomLayout.compactCylinder
+			text: qsTr("Cylinders:")
 			opacity: 0.6
 			wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 			Layout.maximumWidth: detailsView.col1Width
@@ -527,6 +558,7 @@ Item {
 			opacity: 0.6
 			wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 			Layout.maximumWidth: detailsView.col2Width
+			Layout.columnSpan: bottomLayout.compactCylinder ? 1 : 2
 			Layout.bottomMargin: 0
 			color: subsurfaceTheme.textColor
 		}
@@ -543,7 +575,9 @@ Item {
 		//------------
 		TemplateLabelSmall {
 			id: txtCylinder
-			text: cylinder
+			visible: bottomLayout.compactCylinder
+			text: cylinderSummary.length > 0 ? cylinderSummary[0] : ""
+			textFormat: Text.PlainText
 			wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 			Layout.maximumWidth: detailsView.col1Width
 			color: subsurfaceTheme.textColor
@@ -553,6 +587,7 @@ Item {
 			text: sumWeight
 			wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 			Layout.maximumWidth: detailsView.col2Width
+			Layout.columnSpan: bottomLayout.compactCylinder ? 1 : 2
 			color: subsurfaceTheme.textColor
 		}
 		TemplateLabelSmall {

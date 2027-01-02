@@ -11,6 +11,7 @@ private slots:
 	void init();
 	void cleanup();
 	void testEmpty();
+	void testSingleCylinder();
 	void testFallbackLabels();
 	void testCollapseSameTypeAndMix();
 	void testGroupingIndependentOfUnits();

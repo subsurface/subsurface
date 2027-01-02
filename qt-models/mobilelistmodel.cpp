@@ -2,6 +2,7 @@
 #include "mobilelistmodel.h"
 #include "core/divefilter.h" // for shown_dives
 #include "core/settings/qPrefLanguage.h"
+#include "core/settings/qPrefUnit.h"
 #include "core/subsurface-qt/divelistnotifier.h"
 
 MobileListModelBase::MobileListModelBase(DiveTripModelBase *sourceIn) : source(sourceIn)
@@ -58,6 +59,7 @@ QHash<int, QByteArray> MobileListModelBase::roleNames() const
 	roles[TripNotesRole] = "tripNotes";
 	roles[IsInvalidRole] = "isInvalid";
 	roles[SurfaceIntervalRole] = "surfaceInterval";
+	roles[CylinderSummaryRole] = "cylinderSummary";
 	return roles;
 }
 
@@ -984,6 +986,8 @@ MobileModels::MobileModels() :
 	// mobile views without modifying dive data or scheduling a cloud save.
 	QObject::connect(qPrefLanguage::instance(), &qPrefLanguage::dateTimeFormatsChanged, &lm, &MobileListModel::invalidate);
 	QObject::connect(qPrefLanguage::instance(), &qPrefLanguage::dateTimeFormatsChanged, &sm, &MobileSwipeModel::invalidate);
+	QObject::connect(qPrefUnits::instance(), &qPrefUnits::volumeChanged, &lm, &MobileListModel::invalidate);
+	QObject::connect(qPrefUnits::instance(), &qPrefUnits::volumeChanged, &sm, &MobileSwipeModel::invalidate);
 }
 
 MobileListModel *MobileModels::listModel()

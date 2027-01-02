@@ -63,7 +63,8 @@ public:
 		TripLocationRole,
 		TripNotesRole,
 		IsInvalidRole,
-		SurfaceIntervalRole
+		SurfaceIntervalRole,
+		CylinderSummaryRole
 	};
 	QHash<int, QByteArray> roleNames() const override;
 protected:
