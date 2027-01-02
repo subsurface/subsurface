@@ -914,7 +914,9 @@ static int might_be_same_dc(const struct divecomputer &a, const struct divecompu
 	return a.deviceid == b.deviceid;
 }
 
-static bool match_one_dive(const struct divecomputer &a, const struct dive &dive)
+// AI-generated (Claude): return the matching dive computer, not just a flag,
+// so that the caller can see which deviceid / diveid the existing dive uses.
+static const struct divecomputer *match_one_dive(const struct divecomputer &a, const struct dive &dive)
 {
 	/*
 	 * Walk the existing dive computer data,
@@ -924,25 +926,29 @@ static bool match_one_dive(const struct divecomputer &a, const struct dive &dive
 	 */
 	for (auto &b: dive.dcs) {
 		if (match_one_dc(a, b) > 0)
-			return true;
+			return &b;
 	}
 
 	/* Ok, no exact dive computer match. Does the date match? */
 	for (auto &b: dive.dcs) {
 		if (a.when == b.when && might_be_same_dc(a, b))
-			return true;
+			return &b;
 	}
 
-	return false;
+	return nullptr;
 }
 
 /*
- * Check if this dive already existed before the import
+ * Check if this dive already existed before the import.
+ * Returns the matching dive computer of the existing dive, or nullptr.
  */
-static bool find_dive(const struct divecomputer &match)
+static const struct divecomputer *find_dive(const struct divecomputer &match)
 {
-	return std::any_of(divelog.dives.rbegin(), divelog.dives.rend(),
-			   [&match] (auto &old) { return match_one_dive(match, *old);} );
+	for (auto it = divelog.dives.rbegin(); it != divelog.dives.rend(); ++it) {
+		if (const struct divecomputer *dc = match_one_dive(match, **it))
+			return dc;
+	}
+	return nullptr;
 }
 
 /*
@@ -1302,6 +1308,9 @@ static int dive_cb(const unsigned char *data, unsigned int size,
 	}
 
 	auto dive = std::make_unique<struct dive>();
+	// AI-generated (Claude): declared here so that the goto below does not skip them
+	bool fingerprinted_this_dive = false;
+	const struct divecomputer *existing = nullptr;
 
 	// Fill in basic fields
 	dive->dcs[0].model = devdata->model;
@@ -1371,13 +1380,17 @@ static int dive_cb(const unsigned char *data, unsigned int size,
 	 * If the dive parser didn't give us serial/firmware as string fields,
 	 * fall back to the numeric devinfo values from DC_EVENT_DEVINFO.
 	 * These are available for virtually all dive computers.
+	 *
+	 * AI-generated (Claude): store them as extra data rather than setting the
+	 * fields directly. The serial and firmware fields are only saved through
+	 * the extra data, and the git loader derives the deviceid from the saved
+	 * serial. Without this, the deviceid was lost on reload and the saved
+	 * fingerprint never matched a dive, so every download was a full one.
 	 */
-	if (dive->dcs[0].serial.empty() && devdata->devinfo.serial) {
-		dive->dcs[0].serial = std::to_string(devdata->devinfo.serial);
-		dive->dcs[0].deviceid = calculate_string_hash(dive->dcs[0].serial.c_str());
-	}
+	if (dive->dcs[0].serial.empty() && devdata->devinfo.serial)
+		add_extra_data(&dive->dcs[0], STRING_KEY_SERIAL_NUMBER, std::to_string(devdata->devinfo.serial));
 	if (dive->dcs[0].fw_version.empty() && devdata->devinfo.firmware)
-		dive->dcs[0].fw_version = std::to_string(devdata->devinfo.firmware);
+		add_extra_data(&dive->dcs[0], STRING_KEY_FIRMWARE_VERSION, std::to_string(devdata->devinfo.firmware));
 
 	/*
 	 * Save off fingerprint data.
@@ -1392,11 +1405,26 @@ static int dive_cb(const unsigned char *data, unsigned int size,
 			devdata->fdeviceid = dive->dcs[0].deviceid;
 			devdata->fdiveid = dive->dcs[0].diveid;
 			memcpy(devdata->fingerprint, fingerprint, fsize);
+			fingerprinted_this_dive = true;
 		}
 	}
 
 	/* If we already saw this dive, abort. */
-	if (!devdata->force_download && find_dive(dive->dcs[0])) {
+	if (!devdata->force_download)
+		existing = find_dive(dive->dcs[0]);
+	if (existing) {
+		/*
+		 * AI-generated (Claude): the dive is not imported, so the
+		 * fingerprint has to refer to the copy that is already in the
+		 * log. Its deviceid can differ from the one just computed, for
+		 * example for dives that were downloaded before the serial
+		 * number was recorded. Otherwise the fingerprint is rejected on
+		 * the next download and everything is downloaded again.
+		 */
+		if (fingerprinted_this_dive && existing->diveid) {
+			devdata->fdeviceid = existing->deviceid;
+			devdata->fdiveid = existing->diveid;
+		}
 		std::string date_string = get_dive_date_c_string(dive->when);
 		dev_info(translate("gettextFromC", "Already downloaded dive at %s"), date_string.c_str());
 		return false;
