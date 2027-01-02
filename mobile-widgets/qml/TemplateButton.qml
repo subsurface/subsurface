@@ -6,6 +6,9 @@ import org.kde.kirigami as Kirigami
 Button {
 	id: root
 	property double fontSize: subsurfaceTheme.regularPointSize
+	// AI-generated: don't reserve more space than the background uses
+	leftPadding: buttonText.height / 2
+	rightPadding: buttonText.height / 2
 	background: Rectangle {
 		id: buttonBackground
 		color: root.enabled? (root.pressed ? subsurfaceTheme.darkerPrimaryColor : subsurfaceTheme.primaryColor) : "gray"
