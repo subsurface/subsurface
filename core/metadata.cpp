@@ -3,6 +3,7 @@
 #include "xmp_parser.h"
 #include "exif.h"
 #include "qthelper.h"
+#include "subsurface-time.h"
 #include <QString>
 #include <QFile>
 #include <QFileInfo>
@@ -542,6 +543,27 @@ degrees_t degminsec_to_udeg(float a[3])
 }
 
 #ifdef LIBRAW_SUPPORT
+// AI-generated (Claude)
+// LibRaw turns the camera's wall-clock time into a time_t using mktime(), i.e. it
+// assumes that the picture was taken in the current timezone of this computer.
+// Subsurface stores local times as if they were UTC. Therefore, undo the conversion
+// to recover the wall-clock time and reinterpret that as UTC.
+static timestamp_t librawToTimestamp(time_t t)
+{
+	// LibRaw uses 0 for "unknown"
+	if (t == 0)
+		return 0;
+	struct tm tm;
+#ifdef _WIN32
+	if (localtime_s(&tm, &t) != 0)
+		return 0;
+#else
+	if (!localtime_r(&t, &tm))
+		return 0;
+#endif
+	return utc_mktime(&tm);
+}
+
 static bool parseRaw(const char *fn, metadata *metadata)
 {
 	// Might think about reusing that
@@ -551,7 +573,7 @@ static bool parseRaw(const char *fn, metadata *metadata)
 	if (raw->open_file(fn) != LIBRAW_SUCCESS)
 		return false;
 
-	metadata->timestamp = raw->imgdata.other.timestamp;
+	metadata->timestamp = librawToTimestamp(raw->imgdata.other.timestamp);
 	metadata->location.lat = degminsec_to_udeg(raw->imgdata.other.parsed_gps.latitude);
 #if LIBRAW_MINOR_VERSION < 20
 	// what a funny typo in the structure...

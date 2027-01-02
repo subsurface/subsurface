@@ -9,6 +9,7 @@ class TestPicture : public TestBase {
 private slots:
 	void initTestCase();
 	void addPicture();
+	void rawTimestamp();
 };
 
 #endif
