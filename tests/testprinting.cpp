@@ -46,6 +46,7 @@ ProfileScene::ProfileScene(double dpr, bool printMode, bool isGrayscale) :
 	cylinderPressureAxis(nullptr),
 	heartBeatAxis(nullptr),
 	percentageAxis(nullptr),
+	sacAxis(nullptr),
 	diveProfileItem(nullptr),
 	temperatureItem(nullptr),
 	meanDepthItem(nullptr),
@@ -63,6 +64,7 @@ ProfileScene::ProfileScene(double dpr, bool printMode, bool isGrayscale) :
 	diveCeiling(nullptr),
 	decoModelParameters(nullptr),
 	heartBeatItem(nullptr),
+	sacItem(nullptr),
 	percentageItem(nullptr),
 	tankItem(nullptr)
 {

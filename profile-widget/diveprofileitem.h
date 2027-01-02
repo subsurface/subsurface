@@ -3,6 +3,7 @@
 #define DIVEPROFILEITEM_H
 
 #include <QGraphicsPolygonItem>
+#include <QPainterPath>
 #include <memory>
 
 #include "divelineitem.h"
@@ -98,6 +99,22 @@ public:
 
 private:
 	void createTextItem(int seconds, int hr, bool last);
+};
+
+// AI-generated (Claude)
+// The SAC rate as a line. Values above the top of the axis, such as the
+// high rates of a descent, run along the top edge and are marked there
+// with short ticks, so that they don't squash the rest of the dive.
+class DiveSacItem : public AbstractProfilePolygonItem {
+public:
+	DiveSacItem(const plot_info &pInfo, const DiveCartesianAxis &hAxis, const DiveCartesianAxis &vAxis,
+		    DataAccessor accessor, double dpr);
+	void replot(const dive *d, int from, int to, bool in_planner) override;
+	void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
+
+private:
+	QPainterPath line;	// broken where there is no SAC value
+	QPainterPath marks;	// ticks where the values are clipped
 };
 
 class DiveGasPressureItem : public AbstractProfilePolygonItem {

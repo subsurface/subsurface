@@ -12,6 +12,8 @@ private slots:
 	void testProfileExport();
 	void testProfileExportVPMB();
 	void testEquivalentAirDepth();
+	void testSacScaleTop();
+	void testSacScaleDecimals();
 };
 
 #endif

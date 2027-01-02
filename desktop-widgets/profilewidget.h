@@ -33,8 +33,6 @@ private
 slots:
 	void divesChanged(const QVector<dive *> &dives, DiveField field);
 	void cylindersChanged(struct dive *changed, int pos);
-	void unsetProfHR();
-	void unsetProfTissues();
 	void stopAdded();
 	void stopRemoved(int count);
 	void stopMoved(int count);
