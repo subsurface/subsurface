@@ -19,6 +19,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
+#include <QNetworkProxy>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTcpServer>
@@ -561,6 +562,7 @@ void TestGitStorage::testGitStorageReferencedEmptyDiveSite()
 // only one that sets a variable of a branch.
 static bool failCacheRepositoryInit;
 static bool failCacheConfigWrite;
+static bool failProxyWrite;
 
 extern "C" int git_repository_init_ext(git_repository **out, const char *repoPath, git_repository_init_options *opts)
 {
@@ -577,6 +579,10 @@ extern "C" int git_config_set_string(git_config *cfg, const char *name, const ch
 {
 	if (failCacheConfigWrite && name && strncmp(name, "branch.", 7) == 0) {
 		giterr_set_str(GITERR_CONFIG, "injected config failure for the test");
+		return -1;
+	}
+	if (failProxyWrite && name && strcmp(name, "http.proxy") == 0) {
+		giterr_set_str(GITERR_CONFIG, "injected proxy failure for the test");
 		return -1;
 	}
 	using SetString = int (*)(git_config *, const char *, const char *);
@@ -720,6 +726,25 @@ void TestGitStorage::testGitStorageCacheConfigFailure()
 {
 #ifdef CAN_INJECT_GIT_FAILURES
 	openNewBranchWithFailure("configfailure", failCacheConfigWrite, "injected config failure for the test");
+#else
+	QSKIP("injecting libgit2 failures is only implemented for Linux with glibc and a shared libgit2");
+#endif
+}
+
+// AI-generated (Claude)
+// The same for the clone of a repository that has no local cache yet: the new repository is
+// created by Subsurface, and the clone fails when its proxy can't be configured. What the clone
+// created so far must not be left behind, as opening the branch again would use it as a cache.
+void TestGitStorage::testGitStorageCloneProxyFailure()
+{
+#ifdef CAN_INJECT_GIT_FAILURES
+	auto savedPrefs = prefs;
+	prefs.proxy_type = QNetworkProxy::HttpProxy;
+	prefs.proxy_host = "127.0.0.1";
+	prefs.proxy_port = 3128;
+	prefs.proxy_auth = false;
+	openNewBranchWithFailure("proxyfailure", failProxyWrite, "injected proxy failure for the test");
+	prefs = savedPrefs;
 #else
 	QSKIP("injecting libgit2 failures is only implemented for Linux with glibc and a shared libgit2");
 #endif

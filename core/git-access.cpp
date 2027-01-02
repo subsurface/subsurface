@@ -860,10 +860,24 @@ static bool update_local_repo(struct git_info *info)
 	return true;
 }
 
+// AI-generated (Claude)
+// If setting up a new local cache fails half way, remove what was created so far. An
+// empty directory or a repository without its first commit can't be used, and later
+// attempts to open the repository would not set it up again, but fail until the user
+// removes the directory by hand.
+static void discard_new_cache(const char *dir, bool cache_is_new)
+{
+	if (cache_is_new)
+		QDir(QString::fromUtf8(dir)).removeRecursively();
+}
+
 static int repository_create_cb(git_repository **out, const char *path, int bare, void *)
 {
 	git_config *conf;
 
+	// libgit2 removes what a failed clone created, but not if this callback fails: do that
+	// here, unless the directory was there before
+	bool path_is_new = !QDir(QString::fromUtf8(path)).exists();
 	int ret = git_repository_init(out, path, bare);
 	if (ret != 0) {
 		if (verbose)
@@ -877,6 +891,7 @@ static int repository_create_cb(git_repository **out, const char *path, int bare
 		// release the new repository and make sure the caller cannot see a dangling pointer
 		git_repository_free(*out);
 		*out = nullptr;
+		discard_new_cache(path, path_is_new);
 		return ret;
 	}
 	std::string proxy_string = getProxyString();
@@ -889,6 +904,7 @@ static int repository_create_cb(git_repository **out, const char *path, int bare
 			git_config_free(conf);
 			git_repository_free(*out);
 			*out = nullptr;
+			discard_new_cache(path, path_is_new);
 			return ret;
 		}
 	} else {
@@ -898,17 +914,6 @@ static int repository_create_cb(git_repository **out, const char *path, int bare
 	}
 	git_config_free(conf);
 	return 0;
-}
-
-// AI-generated (Claude)
-// If setting up a new local cache fails half way, remove what was created so far. An
-// empty directory or a repository without its first commit can't be used, and later
-// attempts to open the repository would not set it up again, but fail until the user
-// removes the directory by hand.
-static void discard_new_cache(const struct git_info *info, bool cache_is_new)
-{
-	if (cache_is_new)
-		QDir(QString::fromStdString(info->localdir)).removeRecursively();
 }
 
 /* this should correctly initialize both the local and remote
@@ -941,7 +946,7 @@ static bool create_and_push_remote(struct git_info *info)
 	if (git_repository_init_ext(&repo, info->localdir.c_str(), &init_opts)) {
 		report_error(translate("gettextFromC", "Unable to initialize the local cache repository in %s (%s)"),
 			     info->localdir.c_str(), git_last_error_message());
-		discard_new_cache(info, cache_is_new);
+		discard_new_cache(info->localdir.c_str(), cache_is_new);
 		return false;
 	}
 
@@ -950,7 +955,7 @@ static bool create_and_push_remote(struct git_info *info)
 		report_error(translate("gettextFromC", "Unable to access the configuration of the local cache repository in %s (%s)"),
 			     info->localdir.c_str(), git_last_error_message());
 		git_repository_free(repo);
-		discard_new_cache(info, cache_is_new);
+		discard_new_cache(info->localdir.c_str(), cache_is_new);
 		return false;
 	}
 	std::string variable_name = "branch." + info->branch + ".remote";
@@ -963,7 +968,7 @@ static bool create_and_push_remote(struct git_info *info)
 			     info->localdir.c_str(), git_last_error_message());
 		git_config_free(conf);
 		git_repository_free(repo);
-		discard_new_cache(info, cache_is_new);
+		discard_new_cache(info->localdir.c_str(), cache_is_new);
 		return false;
 	}
 	git_config_free(conf);

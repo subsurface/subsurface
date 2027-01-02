@@ -18,6 +18,7 @@ private slots:
 	void testGitStorageDeviceId();
 	void testGitStorageCacheInitFailure();
 	void testGitStorageCacheConfigFailure();
+	void testGitStorageCloneProxyFailure();
 	void testGitStorageCloneFailure();
 	void testGitStorageCloud();
 	void testGitStorageCloudOfflineSync();
