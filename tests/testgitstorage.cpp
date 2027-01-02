@@ -33,8 +33,9 @@
 #include <sys/prctl.h>
 #endif
 
-// failure injection for testGitStorageCacheInitFailure() needs the glibc dynamic linker
-#if defined(__linux__) && defined(__GLIBC__)
+// failure injection for testGitStorageCacheInitFailure() needs the glibc dynamic linker, and libgit2 as
+// a shared library (CMake defines SUBSURFACE_TEST_LIBGIT2_STATIC if it is linked statically)
+#if defined(__linux__) && defined(__GLIBC__) && !defined(SUBSURFACE_TEST_LIBGIT2_STATIC)
 #include <dlfcn.h>
 #include <string.h>
 #if __GLIBC_PREREQ(2, 34)
@@ -584,13 +585,6 @@ extern "C" int git_config_set_string(git_config *cfg, const char *name, const ch
 }
 #endif
 
-static std::vector<std::string> reportedErrors;
-
-static void collectErrors(std::string error)
-{
-	reportedErrors.push_back(std::move(error));
-}
-
 // AI-generated (Claude)
 // The device id and serial number of every dive computer of every dive, in log order
 using DeviceIdList = std::vector<std::pair<uint32_t, std::string>>;
@@ -665,6 +659,13 @@ void TestGitStorage::testGitStorageDeviceId()
 }
 
 #ifdef CAN_INJECT_GIT_FAILURES
+static std::vector<std::string> reportedErrors;
+
+static void collectErrors(std::string error)
+{
+	reportedErrors.push_back(std::move(error));
+}
+
 // AI-generated (Claude)
 // Open a branch that doesn't exist on the remote yet while one of the steps of setting up the
 // local cache repository fails. This has to be reported as an error and fail the open, leave no
@@ -707,7 +708,7 @@ void TestGitStorage::testGitStorageCacheInitFailure()
 #ifdef CAN_INJECT_GIT_FAILURES
 	openNewBranchWithFailure("initfailure", failCacheRepositoryInit, "injected failure for the test");
 #else
-	QSKIP("injecting libgit2 failures is only implemented for Linux with glibc");
+	QSKIP("injecting libgit2 failures is only implemented for Linux with glibc and a shared libgit2");
 #endif
 }
 
@@ -720,7 +721,7 @@ void TestGitStorage::testGitStorageCacheConfigFailure()
 #ifdef CAN_INJECT_GIT_FAILURES
 	openNewBranchWithFailure("configfailure", failCacheConfigWrite, "injected config failure for the test");
 #else
-	QSKIP("injecting libgit2 failures is only implemented for Linux with glibc");
+	QSKIP("injecting libgit2 failures is only implemented for Linux with glibc and a shared libgit2");
 #endif
 }
 

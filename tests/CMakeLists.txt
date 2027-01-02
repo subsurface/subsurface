@@ -192,6 +192,13 @@ TEST(TestRenumber testrenumber.cpp)
 # runs against a local git daemon and a temporary directory, without network access;
 # it is skipped (with a message) if git or its daemon are not available
 TEST(TestGitStorage testgitstorage.cpp)
+# The test replaces a function of libgit2 to inject failures, which only works with a shared
+# libgit2: the definition in the test would clash with the one of a static library.
+foreach(LIBGIT2_LIBRARY ${LIBGIT2_LIBRARIES})
+	if(LIBGIT2_LIBRARY MATCHES "\\.a$")
+		target_compile_definitions(TestGitStorage PRIVATE SUBSURFACE_TEST_LIBGIT2_STATIC)
+	endif()
+endforeach()
 if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 TEST(TestPicture testpicture.cpp)
 set(TEST_PICTURE TestPicture)
