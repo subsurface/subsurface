@@ -23,6 +23,7 @@
 #include <stdarg.h>
 #include <git2.h>
 #include <QDir>
+#include <QFileInfo>
 #include <QString>
 #include <QRegularExpression>
 #include <QUrl>
@@ -919,10 +920,14 @@ static bool create_and_push_remote(struct git_info *info)
 	if (verbose)
 		report_info("git storage: create and push remote\n");
 
-	/* first make sure the directory for the local cache exists */
-	struct stat st;
-	bool cache_is_new = subsurface_stat(info->localdir.c_str(), &st) != 0;
-	subsurface_mkdir(info->localdir.c_str());
+	/* first make sure the directory for the local cache exists. Only the call that creates
+	 * the last component owns it: mkdir() either creates it, or fails if it exists already,
+	 * for example because another process created it in the meantime */
+	QString cache_dir = QString::fromStdString(info->localdir);
+	subsurface_mkdir(QFileInfo(cache_dir).absolutePath().toUtf8().constData());
+	bool cache_is_new = QDir().mkdir(cache_dir);
+	if (!cache_is_new)
+		subsurface_mkdir(info->localdir.c_str());
 
 	std::string head = "refs/heads/" + info->branch;
 
