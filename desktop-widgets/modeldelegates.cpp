@@ -115,7 +115,9 @@ QWidget *ComboBoxDelegate::createEditor(QWidget *parent, const QStyleOptionViewI
 	comboDelegate->completer()->setCaseSensitivity(Qt::CaseInsensitive);
 	comboDelegate->completer()->setCompletionMode(QCompleter::PopupCompletion);
 	comboDelegate->completer()->setFilterMode(Qt::MatchContains);
-	comboDelegate->view()->setEditTriggers(QAbstractItemView::AllEditTriggers);
+	// AI-generated (Claude): the list only offers choices; with an editable
+	// model (TankInfoModel) an edit trigger would rename the type globally.
+	comboDelegate->view()->setEditTriggers(QAbstractItemView::NoEditTriggers);
 	comboDelegate->lineEdit()->installEventFilter(const_cast<QObject *>(qobject_cast<const QObject *>(this)));
 	comboDelegate->lineEdit()->setEnabled(editable);
 	comboDelegate->view()->installEventFilter(const_cast<QObject *>(qobject_cast<const QObject *>(this)));

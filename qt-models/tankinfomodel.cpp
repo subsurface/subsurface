@@ -274,6 +274,18 @@ void TankInfoModel::remove(int row)
 		qPrefEquipment::set_default_cylinder(QString());
 }
 
+// AI-generated (Claude): same check as in remove(), so the dialog can explain
+// why a file-only type is not removed.
+bool TankInfoModel::canRemove(int row) const
+{
+	if (row < 0 || row >= (int)tank_info_table.size())
+		return false;
+	const std::string &name = tank_info_table[row].name;
+	const std::vector<tank_info> &baseline = get_tank_info_baseline();
+	return std::any_of(baseline.begin(), baseline.end(),
+			   [&name](const tank_info &ti) { return ti.name == name; });
+}
+
 int TankInfoModel::rowCount(const QModelIndex&) const
 {
 	return (int)tank_info_table.size();
