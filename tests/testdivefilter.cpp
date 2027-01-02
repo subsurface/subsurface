@@ -4,6 +4,7 @@
 #include "core/divefilter.h"
 #include "core/divelog.h"
 #include "core/divesite.h"
+#include "core/filterconstraint.h"
 #include "core/pref.h"
 
 void TestDiveFilter::testDiveSiteFilterInvalidDives()
@@ -104,3 +105,49 @@ void TestDiveFilter::testDiveSiteFilterInvalidDives()
 }
 
 QTEST_GUILESS_MAIN(TestDiveFilter)
+
+// AI-generated (Claude)
+// The dive mode constraint matches the overall dive mode of a dive, not the mode of
+// its first dive computer.
+void TestDiveFilter::testDiveModeFilterUsesOverallMode()
+{
+	prefs = default_prefs;
+	divelog.clear();
+
+	// Overall mode CCR, first dive computer OC
+	auto a = std::make_unique<dive>();
+	a->when = 1000;
+	a->dcs[0].divemode = OC;
+	a->divemode = CCR;
+	dive *ccrOverall = divelog.dives.register_dive(std::move(a));
+
+	// Overall mode OC, first dive computer CCR (and a second one that is OC)
+	auto b = std::make_unique<dive>();
+	b->when = 2000;
+	b->dcs[0].divemode = CCR;
+	b->dcs.emplace_back().divemode = OC;
+	b->divemode = OC;
+	dive *ocOverall = divelog.dives.register_dive(std::move(b));
+
+	// Single dive computer, no explicit overall mode: the mode of the dive computer
+	auto c = std::make_unique<dive>();
+	c->when = 3000;
+	c->dcs[0].divemode = PSCR;
+	dive *derived = divelog.dives.register_dive(std::move(c));
+	QCOMPARE(derived->divemode, UNDEF_COMP_TYPE);
+
+	filter_constraint ccr(FILTER_CONSTRAINT_DIVE_MODE);
+	filter_constraint_set_multiple_choice(ccr, 1ULL << CCR);
+	QVERIFY(filter_constraint_match_dive(ccr, ccrOverall));
+	QVERIFY(!filter_constraint_match_dive(ccr, ocOverall));
+	QVERIFY(!filter_constraint_match_dive(ccr, derived));
+
+	filter_constraint oc(FILTER_CONSTRAINT_DIVE_MODE);
+	filter_constraint_set_multiple_choice(oc, 1ULL << OC);
+	QVERIFY(!filter_constraint_match_dive(oc, ccrOverall));
+	QVERIFY(filter_constraint_match_dive(oc, ocOverall));
+
+	filter_constraint pscr(FILTER_CONSTRAINT_DIVE_MODE);
+	filter_constraint_set_multiple_choice(pscr, 1ULL << PSCR);
+	QVERIFY(filter_constraint_match_dive(pscr, derived));
+}

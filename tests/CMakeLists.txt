@@ -209,6 +209,18 @@ if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 	endif()
 	set(TEST_PASTE_DIVES TestPasteDives)
 endif()
+# Uses the real undo commands as well, see TestPasteDives.
+if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
+	add_executable(TestDivemodeCommands testdivemodecommands.cpp testdivemodecommands.h)
+	target_link_libraries(TestDivemodeCommands subsurface_commands subsurface_models_desktop
+		subsurface_backend_shared subsurface_corelib
+		${QT_TEST_LIBRARIES} ${SUBSURFACE_LINK_LIBRARIES})
+	add_test(NAME TestDivemodeCommands COMMAND $<TARGET_FILE:TestDivemodeCommands>)
+	if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+		set_tests_properties(TestDivemodeCommands PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+	endif()
+	set(TEST_DIVEMODE_COMMANDS TestDivemodeCommands)
+endif()
 TEST(TestMerge testmerge.cpp)
 if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 # the update decision does not depend on the rest of the desktop interface
@@ -290,6 +302,7 @@ TEST(TestQPrefUpdateManager testqPrefUpdateManager.cpp)
 TEST(TestOstcFirmware testostcfirmware.cpp)
 TEST(TestformatDiveGasString testformatDiveGasString.cpp)
 TEST(TestFormatNotes testformatnotes.cpp)
+TEST(TestDiveDivemode testdivedivemode.cpp)
 TEST(TestRuler testruler.cpp)
 TEST(TestMobileCylinderEdit testmobilecylinderedit.cpp)
 if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
@@ -347,6 +360,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestRenumber
 	${TEST_PICTURE}
 	${TEST_PASTE_DIVES}
+	${TEST_DIVEMODE_COMMANDS}
 	TestMerge
 	${TEST_UPDATE_CHECK}
 	TestTagList
@@ -374,6 +388,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestOstcFirmware
 	TestformatDiveGasString
 	TestFormatNotes
+	TestDiveDivemode
 	TestQML
 	TestRuler
 	TestMobileCylinderEdit

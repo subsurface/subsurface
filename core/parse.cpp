@@ -252,12 +252,51 @@ void dive_start(struct parser_state *state)
 	reset_dc_info(&state->cur_dive->dcs[0], state);
 	memset(&state->cur_tm, 0, sizeof(state->cur_tm));
 	state->o2pressure_sensor = 1;
+	state->dc_divemode_explicit.clear();
+}
+
+// AI-generated (Claude)
+/* Remember that the mode of the given dive computer of the current dive was
+ * set explicitly (dctype or divemode inside <divecomputer>). */
+void mark_dc_divemode_explicit(struct parser_state *state, const struct divecomputer *dc)
+{
+	if (!state->cur_dive)
+		return;
+	const std::vector<divecomputer> &dcs = state->cur_dive->dcs;
+	if (dc < dcs.data() || dc >= dcs.data() + dcs.size())
+		return;
+	size_t idx = dc - dcs.data();
+	if (state->dc_divemode_explicit.size() <= idx)
+		state->dc_divemode_explicit.resize(idx + 1, false);
+	state->dc_divemode_explicit[idx] = true;
+}
+
+// AI-generated (Claude)
+/*
+ * Legacy files (and files from other programs) store the dive mode as a
+ * dive-level "divemode" and only write a per-dive-computer "dctype" for
+ * dive computers that differ. Every dive computer that has no explicit mode
+ * and is still OC takes the dive-level value. "Still OC" keeps the PO2 at
+ * 0:00 CCR heuristic in event_end() intact; an explicit dctype / divemode is
+ * never overridden. The dive-level value itself is left untouched.
+ */
+static void migrate_dive_level_divemode(struct parser_state *state)
+{
+	struct dive &d = *state->cur_dive;
+	if (d.divemode == UNDEF_COMP_TYPE)
+		return;
+	for (size_t i = 0; i < d.dcs.size(); ++i) {
+		bool is_explicit = i < state->dc_divemode_explicit.size() && state->dc_divemode_explicit[i];
+		if (!is_explicit && d.dcs[i].divemode == OC)
+			d.dcs[i].divemode = d.divemode;
+	}
 }
 
 void dive_end(struct parser_state *state)
 {
 	if (!state->cur_dive)
 		return;
+	migrate_dive_level_divemode(state);
 	if (is_dive(state)) {
 		if (state->cur_trip)
 			state->cur_trip->add_dive(state->cur_dive.get());
@@ -265,6 +304,7 @@ void dive_end(struct parser_state *state)
 		state->log->dives.record_dive(std::move(state->cur_dive));
 	}
 	state->cur_dive.reset();
+	state->dc_divemode_explicit.clear();
 	state->cur_dc = NULL;
 	state->cur_location = location_t();
 }

@@ -134,9 +134,10 @@ static int seac_dive(void *param, int, char **data, char **)
 		case 1:
 			state->cur_dive->dcs[0].divemode = OC;
 			break;
-		// Gauge Mode
+		// Gauge Mode. A dive computer mode is never undefined; as in the
+		// libdivecomputer import, gauge dives are stored as open circuit.
 		case 2:
-			state->cur_dive->dcs[0].divemode = UNDEF_COMP_TYPE;
+			state->cur_dive->dcs[0].divemode = OC;
 			break;
 		case 3:
 			state->cur_dive->dcs[0].divemode = FREEDIVE;

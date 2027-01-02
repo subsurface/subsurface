@@ -175,9 +175,9 @@ static int countPhotos(const struct dive *d)
 static QString displayDuration(const struct dive *d)
 {
 	if (prefs.units.show_units_table)
-		return get_dive_duration_string(d->duration.seconds, gettextFromC::tr("h"), gettextFromC::tr("min"), "", ":", d->dcs[0].divemode == FREEDIVE);
+		return get_dive_duration_string(d->duration.seconds, gettextFromC::tr("h"), gettextFromC::tr("min"), "", ":", d->get_divemode() == FREEDIVE);
 	else
-		return get_dive_duration_string(d->duration.seconds, "", "", "", ":", d->dcs[0].divemode == FREEDIVE);
+		return get_dive_duration_string(d->duration.seconds, "", "", "", ":", d->get_divemode() == FREEDIVE);
 }
 
 static QString displayTemperature(const struct dive *d, bool units)
@@ -464,7 +464,7 @@ QVariant DiveTripModelBase::diveData(const struct dive *d, int column, int role)
 		case NOTES:
 			return QString::fromStdString(d->notes);
 		case DIVEMODE:
-			return QString(divemode_text_ui[(int)d->dcs[0].divemode]);
+			return QString(divemode_text_ui[(int)d->get_divemode()]);
 		case SURFACE_INTERVAL:
 			return displaySurfaceInterval(d);
 		case SURFACE_GF: {
@@ -2035,7 +2035,7 @@ bool DiveTripModelList::lessThan(const QModelIndex &i1, const QModelIndex &i2) c
 	case NOTES:
 		return lessThanHelper(strCmp(d1->notes, d2->notes), row_diff);
 	case DIVEMODE:
-		return lessThanHelper((int)d1->dcs[0].divemode - (int)d2->dcs[0].divemode, row_diff);
+		return lessThanHelper((int)d1->get_divemode() - (int)d2->get_divemode(), row_diff);
 	case SURFACE_INTERVAL: {
 		// Compare the numerical values: no interval (-1) sorts before an interval of 0 seconds.
 		// Don't subtract, because timestamp_t is 64 bit.

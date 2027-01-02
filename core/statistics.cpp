@@ -150,8 +150,11 @@ stats_summary calculate_stats_summary(bool selected_only)
 		out.stats_by_type[0].selection_size++;
 		process_dive(*dp, out.stats_by_type[0]);
 
-		process_dive(*dp, out.stats_by_type[dp->dcs[0].divemode + 1]);
-		out.stats_by_type[dp->dcs[0].divemode + 1].selection_size++;
+		// AI-generated (Claude)
+		// The overall dive mode, not the mode of the first dive computer
+		int type_idx = static_cast<int>(dp->get_divemode()) + 1;
+		process_dive(*dp, out.stats_by_type[type_idx]);
+		out.stats_by_type[type_idx].selection_size++;
 
 		/* stats_by_depth[0] is all the dives combined */
 		out.stats_by_depth[0].selection_size++;

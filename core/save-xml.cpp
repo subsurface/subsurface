@@ -408,6 +408,15 @@ static void save_samples(struct membuffer *b, const struct divecomputer &dc)
 		save_sample(b, s, dummy);
 }
 
+// AI-generated (Claude)
+/* The overall dive mode is only written if it is set and differs from the
+ * majority of the dive computers; otherwise loading re-derives it. */
+static bool save_dive_divemode(const struct dive &dive)
+{
+	return dive.divemode >= 0 && dive.divemode < NUM_DIVEMODE &&
+	       dive.divemode != dive.majority_dc_divemode();
+}
+
 static void save_dc(struct membuffer *b, const struct dive &dive, const struct divecomputer &dc)
 {
 	put_format(b, "  <divecomputer");
@@ -422,11 +431,15 @@ static void save_dc(struct membuffer *b, const struct dive &dive, const struct d
 		show_date(b, dc.when);
 	if (dc.duration.seconds && dc.duration.seconds != dive.dcs[0].duration.seconds)
 		put_duration(b, dc.duration, " duration='", " min'");
-	if (dc.divemode != OC) {
+	// AI-generated (Claude)
+	// With a dive-level divemode every dive computer needs an explicit dctype, also OC:
+	// older versions read the dive-level value into the first dive computer only.
+	bool force_dctype = save_dive_divemode(dive);
+	if (dc.divemode != OC || force_dctype) {
 		int i = (int)dc.divemode;
 		if (i >= 0 && i < NUM_DIVEMODE)
 			show_utf8(b, divemode_text[i], " dctype='", "'", 1);
-		if (dc.no_o2sensors)
+		if (dc.divemode != OC && dc.no_o2sensors)
 			put_format(b," no_o2sensors='%d'", dc.no_o2sensors);
 	}
 	put_format(b, ">\n");
@@ -485,6 +498,9 @@ void save_one_dive_to_mb(struct membuffer *b, const struct dive &dive, bool anon
 		put_format(b, " chill='%d'", dive.chill);
 	if (dive.invalid)
 		put_format(b, " invalid='1'");
+	// AI-generated (Claude)
+	if (save_dive_divemode(dive))
+		put_format(b, " divemode='%s'", divemode_text[dive.divemode]);
 
 	// These three are calculated, and not read when loading.
 	// But saving them into the XML is useful for data export.

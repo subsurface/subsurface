@@ -14,6 +14,10 @@ private slots:
 	void testMergeBackwards();
 	void testReimportDoesNotReplaceUnchangedDives();
 	void testMergeWeights();
+	void testMergeRecomputesOverallDivemode();
+	void testDeleteDivecomputerRecomputesOverallDivemode();
+	void testSplitDivecomputerRecomputesOverallDivemode();
+	void testTimeSplitAndMoveToFrontKeepOverallDivemode();
 };
 
 #endif

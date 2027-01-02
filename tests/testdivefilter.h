@@ -8,6 +8,7 @@ class TestDiveFilter : public TestBase {
 	Q_OBJECT
 private slots:
 	void testDiveSiteFilterInvalidDives();
+	void testDiveModeFilterUsesOverallMode();
 };
 
 #endif // TESTDIVEFILTER_H

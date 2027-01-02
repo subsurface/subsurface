@@ -73,7 +73,6 @@ public
 slots: // Necessary to call from QAction's signals.
 	void settingsChanged();
 	void actionRequestedReplot(bool triggered);
-	void divesChanged(const QVector<dive *> &dives, DiveField field);
 #if defined(SUBSURFACE_DESKTOP)
 	void plotPictures();
 	void picturesRemoved(dive *d, QVector<QString> filenames);

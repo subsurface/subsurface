@@ -841,8 +841,13 @@ static int match_dc_data_fields(struct divecomputer *dc, const char *name, char 
 		return 1;
 	if (MATCH("cylinderindex.tanksensormapping", get_index, (int *)&state->cur_tank_sensor_mapping.cylinder_index))
 		return 1;
-	if (MATCH("divemode", get_dc_type, &dc->divemode))
+	if (MATCH("divemode", get_dc_type, &dc->divemode)) {
+		// AI-generated (Claude)
+		// Only a divemode inside <divecomputer> is explicit; the dive-level one
+		// is intercepted in try_to_fill_dive() and never reaches this point.
+		mark_dc_divemode_explicit(state, dc);
 		return 1;
+	}
 	if (MATCH("salinity", salinity, &dc->salinity))
 		return 1;
 	if (MATCH_STATE("atmospheric", pressure, &dc->surface_pressure))
@@ -865,8 +870,11 @@ static void try_to_fill_dc(struct divecomputer *dc, const char *name, char *buf,
 		return;
 	if (MATCH("diveid", hex_value, &dc->diveid))
 		return;
-	if (MATCH("dctype", get_dc_type, &dc->divemode))
+	if (MATCH("dctype", get_dc_type, &dc->divemode)) {
+		// AI-generated (Claude)
+		mark_dc_divemode_explicit(state, dc);
 		return;
+	}
 	if (MATCH("no_o2sensors", get_uint8, &dc->no_o2sensors))
 		return;
 	if (match_dc_data_fields(dc, name, buf, state))
@@ -1286,6 +1294,11 @@ static void try_to_fill_dive(struct dive *dive, const char *name, char *buf, str
 	if (MATCH_STATE("time", divetime, &dive->when))
 		return;
 	if (MATCH_STATE("datetime", divedatetime, &dive->when))
+		return;
+	// AI-generated (Claude)
+	// The dive-level divemode is the overall dive mode. It is not written into
+	// dcs[0]; dive_end() migrates it to the dive computers without an explicit mode.
+	if (MATCH("divemode", get_dc_type, &dive->divemode))
 		return;
 	/*
 	 * Legacy format note: per-dive depths and duration get saved

@@ -58,7 +58,7 @@ struct DiveField {
 		CHILL = 1 << 15,
 		SUIT = 1 << 16,
 		TAGS = 1 << 17,
-		MODE = 1 << 18,
+		MODE = 1 << 18,		// overall dive mode (dive::divemode), not a dive computer mode
 		NOTES = 1 << 19,
 		SALINITY = 1 << 20,
 		INVALID = 1 << 21

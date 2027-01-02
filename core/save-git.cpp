@@ -423,6 +423,11 @@ static void create_dive_buffer(const struct dive &dive, struct membuffer *b)
 		SAVE("airpressure", surface_pressure.mbar);
 	cond_put_format(dive.notrip, b, "notrip\n");
 	cond_put_format(dive.invalid, b, "invalid\n");
+	// AI-generated (Claude)
+	// The overall mode is derived from the dive computers when it matches their majority
+	// mode, so it is only stored when it differs. Dive files without it stay unchanged.
+	if (dive.divemode >= 0 && dive.divemode < NUM_DIVEMODE && dive.divemode != dive.majority_dc_divemode())
+		put_format(b, "divemode %s\n", divemode_text[dive.divemode]);
 	save_tags(b, dive.tags);
 	if (dive.dive_site)
 		put_format(b, "divesiteid %08x\n", dive.dive_site->uuid);

@@ -82,6 +82,28 @@ private slots:
 	void importGarminFitSidemountPromotesSecondTank();
 	void importGarminFitExcludedOverridesGasmix();
 #endif
+
+	void importSeacGaugeDiveIsOpenCircuit();
+
+	void divemodeDiveLevelSetsOverall();
+	void divemodeDiveLevelChildElement();
+	void divemodeInvalidDiveLevelLeavesUnset();
+	void divemodeMigrationLegacySingleDc();
+	void divemodeMigrationTwoDcsWithoutDctype();
+	void divemodeMigrationExplicitDcKeepsMode();
+	void divemodeMigrationExplicitOcDcKept();
+	void divemodeMigrationPo2EventKeepsCcr();
+	void divemodeMigrationImplicitDc();
+	void divemodeWriterOmitsMajority();
+	void divemodeWriterOverrideWritesDctypeOnEveryDc();
+	void divemodeOldVersionSimulation();
+	void divemodeRoundTripOverride();
+
+	void divemodeImportLibdivecomputerCcr();
+	void divemodeImportUddfCcr();
+	void divemodeImportLegacyDiveLevelFile();
+	void divemodeImportMergeRecomputes();
+	void exportCSVDiveSummaryDiveMode();
 private:
 	sqlite3 *_sqlite3_handle = NULL;
 };

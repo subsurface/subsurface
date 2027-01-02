@@ -446,6 +446,106 @@ void TestGitStorage::testGitStorageReferencedEmptyDiveSite()
 	QVERIFY(!foundUnreferenced);
 }
 
+// AI-generated (Claude)
+// Count the dive files in the repository at "path" that contain a top-level "divemode" line.
+static int countDiveFilesWithDivemode(const std::string &path, const char *branch)
+{
+	git_repository *repo = nullptr;
+	git_object *obj = nullptr;
+	git_tree *tree = nullptr;
+	int count = 0;
+	if (git_repository_open(&repo, path.c_str()) ||
+	    git_revparse_single(&obj, repo, (std::string(branch) + "^{tree}").c_str()) ||
+	    git_tree_lookup(&tree, repo, git_object_id(obj))) {
+		git_object_free(obj);
+		git_repository_free(repo);
+		return -1;
+	}
+	struct walk_data {
+		git_repository *repo;
+		int *count;
+	} data { repo, &count };
+	git_tree_walk(tree, GIT_TREEWALK_PRE, [](const char *, const git_tree_entry *entry, void *payload) {
+		auto *d = static_cast<walk_data *>(payload);
+		if (git_tree_entry_type(entry) != GIT_OBJ_BLOB)
+			return 0;
+		git_blob *blob = nullptr;
+		if (git_blob_lookup(&blob, d->repo, git_tree_entry_id(entry)))
+			return 0;
+		std::string content(static_cast<const char *>(git_blob_rawcontent(blob)), git_blob_rawsize(blob));
+		if (content.rfind("divemode ", 0) == 0 || content.find("\ndivemode ") != std::string::npos)
+			++*d->count;
+		git_blob_free(blob);
+		return 0;
+	}, &data);
+	git_tree_free(tree);
+	git_object_free(obj);
+	git_repository_free(repo);
+	return count;
+}
+
+// AI-generated (Claude): The overall dive mode is stored only when it differs from the
+// majority mode of the dive computers, and survives a round trip together with every
+// dive computer's own mode.
+void TestGitStorage::testGitStorageOverallDivemode()
+{
+	QTemporaryDir destinationDir;
+	QVERIFY(destinationDir.isValid());
+	std::string destination = destinationDir.path().toStdString();
+	std::string target = destination + "[main]";
+	git_repository *repo = nullptr;
+	QCOMPARE(git_repository_init(&repo, destination.c_str(), false), 0);
+	git_repository_free(repo);
+
+	QCOMPARE(parse_file(SUBSURFACE_TEST_DATA "/dives/test10.xml", &divelog), 0);
+	QVERIFY(!divelog.dives.empty());
+	dive &d = *divelog.dives.front();
+	d.dcs.resize(1);
+	d.dcs.emplace_back(d.dcs[0]);
+	d.dcs.emplace_back(d.dcs[0]);
+	d.dcs[0].model = "DC one";
+	d.dcs[0].deviceid = 0x1001;
+	d.dcs[1].model = "DC two";
+	d.dcs[1].deviceid = 0x1002;
+	d.dcs[2].model = "DC three";
+	d.dcs[2].deviceid = 0x1003;
+	d.dcs[0].divemode = FREEDIVE;
+	d.dcs[1].divemode = OC;
+	d.dcs[2].divemode = OC;
+	QCOMPARE(d.majority_dc_divemode(), OC);
+
+	// Overall mode equal to the majority of the dive computers: nothing is stored.
+	d.divemode = OC;
+	QCOMPARE(save_dives(target.c_str()), 0);
+	QCOMPARE(countDiveFilesWithDivemode(destination, "main"), 0);
+
+	// Overall mode differing from the majority: stored, and restored on load.
+	d.divemode = PSCR;
+	QCOMPARE(save_dives(target.c_str()), 0);
+	QCOMPARE(countDiveFilesWithDivemode(destination, "main"), 1);
+
+	clear_dive_file_data();
+	QCOMPARE(parse_file(target.c_str(), &divelog), 0);
+	QCOMPARE((int)divelog.dives.size(), 1);
+	const dive &loaded = *divelog.dives.front();
+	QCOMPARE(loaded.divemode, PSCR);
+	QCOMPARE((int)loaded.dcs.size(), 3);
+	QCOMPARE(loaded.dcs[0].divemode, FREEDIVE);
+	QCOMPARE(loaded.dcs[1].divemode, OC);
+	QCOMPARE(loaded.dcs[2].divemode, OC);
+
+	// Without a stored value the overall mode is derived from the dive computers.
+	clear_dive_file_data();
+	QCOMPARE(parse_file(target.c_str(), &divelog), 0);
+	divelog.dives.front()->divemode = UNDEF_COMP_TYPE;
+	divelog.dives.front()->invalidate_cache();	// force the dive file to be rewritten
+	QCOMPARE(save_dives(target.c_str()), 0);
+	QCOMPARE(countDiveFilesWithDivemode(destination, "main"), 0);
+	clear_dive_file_data();
+	QCOMPARE(parse_file(target.c_str(), &divelog), 0);
+	QCOMPARE(divelog.dives.front()->divemode, OC);
+}
+
 void TestGitStorage::testGitStorageCloud()
 {
 	// test writing and reading back from cloud storage

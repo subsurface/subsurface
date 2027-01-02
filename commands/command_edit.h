@@ -215,10 +215,12 @@ public:
 	void redo() override;
 };
 
+// AI-generated (Claude)
+// Edits the overall dive mode (dive::divemode). The dive computers, their modes
+// and their events are not touched.
 class EditMode : public EditTemplate<int, DiveField::MODE> {
-	int index;
 public:
-	EditMode(int indexIn, int newValue, bool currentDiveOnly);
+	using EditTemplate::EditTemplate;	// Use constructor of base class.
 	void set(struct dive *d, int i) const override;
 	int data(struct dive *d) const override;
 	QString fieldName() const override;
@@ -334,6 +336,7 @@ class ReplanDive : public Base {
 	pressure_t surface_pressure;
 	duration_t duration;
 	int salinity;
+	divemode_t divemode;	// AI-generated (Claude): overall dive mode, see the constructor
 public:
 	// Dive computer(s) and cylinders(s) of the source dive will be reset!
 	ReplanDive(dive *source);

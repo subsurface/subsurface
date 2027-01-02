@@ -10,6 +10,7 @@
 #include "core/file.h"
 #include "core/import-csv.h"
 #include "core/parse.h"
+#include "core/membuffer.h"
 #include "core/pref.h"
 #include "core/qthelper.h"
 #include "core/subsurface-string.h"
@@ -18,11 +19,13 @@
 #include <libxml/parser.h>
 #include <libxslt/transform.h>
 #include <libxslt/xsltutils.h>
+#include <QFile>
 #include <QTextStream>
 #include <QTemporaryDir>
 #include <QXmlStreamReader>
 
 #include <algorithm>
+#include <optional>
 #include <cstdint>
 #include <vector>
 
@@ -1517,5 +1520,463 @@ void TestParse::importGarminFitExcludedOverridesGasmix()
 	QCOMPARE(divelog.dives[0]->cylinders[1].cylinder_use, NOT_USED);
 }
 #endif
+
+// AI-generated (Claude)
+// SEAC dive_type 1 is open circuit, 2 is gauge and 3 is freedive. Gauge is not a
+// valid dive computer mode and is stored as open circuit, as for libdivecomputer.
+void TestParse::importSeacGaugeDiveIsOpenCircuit()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	QString path = dir.filePath("seac.db");
+	QVERIFY(QFile::copy(SUBSURFACE_TEST_DATA "/dives/TestDiveSeacSync.db", path));
+	QVERIFY(QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner));
+
+	// The unmodified fixture: both dives are dive_type 1, open circuit.
+	QCOMPARE(sqlite3_open(qPrintable(path), &_sqlite3_handle), 0);
+	QCOMPARE(parse_seac_buffer(_sqlite3_handle, 0, 0, 0, &divelog), 0);
+	QCOMPARE(divelog.dives.size(), 2);
+	for (auto &d: divelog.dives) {
+		QCOMPARE(d->dcs[0].divemode, OC);
+		QCOMPARE(d->divemode, OC);	// derived from the dive computer
+	}
+	sqlite3_close(_sqlite3_handle);
+	_sqlite3_handle = nullptr;
+	divelog.clear();
+
+	// Dive 16 (the earlier one) becomes a gauge dive, dive 17 a freedive.
+	QCOMPARE(sqlite3_open(qPrintable(path), &_sqlite3_handle), 0);
+	QCOMPARE(sqlite3_exec(_sqlite3_handle, "UPDATE headers_dive SET dive_type = '2' WHERE dive_number = 16", NULL, NULL, NULL), SQLITE_OK);
+	QCOMPARE(sqlite3_exec(_sqlite3_handle, "UPDATE headers_dive SET dive_type = '3' WHERE dive_number = 17", NULL, NULL, NULL), SQLITE_OK);
+	QCOMPARE(parse_seac_buffer(_sqlite3_handle, 0, 0, 0, &divelog), 0);
+	QCOMPARE(divelog.dives.size(), 2);
+	QCOMPARE(divelog.dives[0]->number, 16);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, OC);
+	QCOMPARE(divelog.dives[0]->divemode, OC);
+	QCOMPARE(divelog.dives[1]->number, 17);
+	QCOMPARE(divelog.dives[1]->dcs[0].divemode, FREEDIVE);
+	QCOMPARE(divelog.dives[1]->divemode, FREEDIVE);
+}
+
+// AI-generated (Claude)
+// Helpers for the dive-level divemode tests: parse a <dive> given as XML text.
+static std::string divemodeXml(const std::string &diveAttrs, const std::string &diveBody)
+{
+	// A diluent and an open circuit / drive gas cylinder keep fixup_dive() from reporting
+	// missing cylinders for the CCR and PSCR dive computers (which fails TestBase tests).
+	return "<divelog program='subsurface' version='3'>\n<dives>\n<dive date='2020-01-01' time='10:00:00' duration='10:00 min'" +
+	       diveAttrs + ">\n"
+	       "<cylinder size='3.0 l' workpressure='200.0 bar' description='Dil' o2='21.0%' start='200.0 bar' end='150.0 bar' use='diluent' />\n"
+	       "<cylinder size='12.0 l' workpressure='200.0 bar' description='AL80' start='200.0 bar' end='150.0 bar' />\n" +
+	       diveBody + "</dive>\n</dives>\n</divelog>\n";
+}
+
+static std::string divemodeDc(const std::string &attrs, const std::string &extra = std::string())
+{
+	return "<divecomputer model='Test'" + attrs + ">\n<depth max='10.0 m' mean='5.0 m' />\n" + extra +
+	       "<sample time='0:10 min' depth='5.0 m' />\n</divecomputer>\n";
+}
+
+static int divemodeParse(const std::string &xml)
+{
+	return parse_xml_buffer("divemode-test.xml", xml.c_str(), xml.size(), &divelog, NULL);
+}
+
+static std::vector<divemode_t> divemodeDcModes(const dive &d)
+{
+	std::vector<divemode_t> res;
+	for (const divecomputer &dc: d.dcs)
+		res.push_back(dc.divemode);
+	return res;
+}
+
+static std::string divemodeSave(const dive &d)
+{
+	membuffer b;
+	save_one_dive_to_mb(&b, d, false);
+	return mb_cstring(&b);
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeDiveLevelSetsOverall()
+{
+	// Attribute form, with a libdivecomputer spelling.
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='cc'", divemodeDc(" dctype='CCR'"))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeDiveLevelChildElement()
+{
+	QCOMPARE(divemodeParse(divemodeXml("", "<divemode>PSCR</divemode>\n" + divemodeDc(""))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->divemode, PSCR);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, PSCR);	// migrated: no explicit mode
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeInvalidDiveLevelLeavesUnset()
+{
+	// Unset on load: fixup_dive() then derives the overall mode from the dive computers.
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='banana'", divemodeDc(" dctype='Freedive'"))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->divemode, FREEDIVE);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, FREEDIVE);
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeMigrationLegacySingleDc()
+{
+	// (a) single DC, dive-level CCR, no dctype
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='CCR'", divemodeDc(""))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->dcs.size(), 1u);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeMigrationTwoDcsWithoutDctype()
+{
+	// (b) two DCs without dctype, dive-level CCR
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='CCR'", divemodeDc("") + divemodeDc(""))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QVERIFY((divemodeDcModes(*divelog.dives[0]) == std::vector<divemode_t>{ CCR, CCR }));
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeMigrationExplicitDcKeepsMode()
+{
+	// (c) dive-level CCR, DC 0 without dctype, DC 1 dctype='OC'
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='CCR'", divemodeDc("") + divemodeDc(" dctype='OC'"))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QVERIFY((divemodeDcModes(*divelog.dives[0]) == std::vector<divemode_t>{ CCR, OC }));
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
+	divelog.clear();
+
+	// (d) dive-level OC, DC dctype='CCR': the DC keeps CCR, the overall mode stays OC
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='OC'", divemodeDc(" dctype='CCR'"))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+	QCOMPARE(divelog.dives[0]->divemode, OC);
+	divelog.clear();
+
+	// A divemode inside <divecomputer> is explicit as well.
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='CCR'", divemodeDc("", "<divemode>OC</divemode>\n"))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, OC);
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeMigrationExplicitOcDcKept()
+{
+	// Explicit OC on DC 0 is not overridden by the dive-level value; DC 1 is migrated.
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='PSCR'", divemodeDc(" dctype='OC'") + divemodeDc(""))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QVERIFY((divemodeDcModes(*divelog.dives[0]) == std::vector<divemode_t>{ OC, PSCR }));
+	QCOMPARE(divelog.dives[0]->divemode, PSCR);
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeMigrationPo2EventKeepsCcr()
+{
+	// (e) dive-level OC, DC with a PO2 event at 0:00 and no dctype: the heuristic makes it CCR and
+	// the migration must not turn it back into OC.
+	std::string event = "<event time='0:00 min' type='" + std::to_string((int)SAMPLE_EVENT_PO2) + "' value='700' />\n";
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='OC'", divemodeDc("", event))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+	QCOMPARE(divelog.dives[0]->divemode, OC);
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeMigrationImplicitDc()
+{
+	// (f) legacy file: samples directly under <dive>, no <divecomputer> at all
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='CCR'", "<depth max='10.0 m' mean='5.0 m' />\n"
+					   "<sample time='0:10 min' depth='5.0 m' />\n")), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->dcs.size(), 1u);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeWriterOmitsMajority()
+{
+	// Overall mode equals the majority: not written, and the OC computer keeps omitting dctype.
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='CCR'", divemodeDc(" dctype='CCR'") + divemodeDc(" dctype='CCR'") +
+					   divemodeDc(""))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
+	std::string out = divemodeSave(*divelog.dives[0]);
+	QVERIFY(out.find(" divemode=") == std::string::npos);
+	QCOMPARE(out.find("dctype='OC'"), std::string::npos);
+	QVERIFY(out.find("dctype='CCR'") != std::string::npos);
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeWriterOverrideWritesDctypeOnEveryDc()
+{
+	// Overall OC but the dive computers are CCR, OC, CCR (majority CCR).
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='OC'", divemodeDc(" dctype='CCR'") + divemodeDc(" dctype='OC'") +
+					   divemodeDc(" dctype='CCR' no_o2sensors='2'"))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	const dive &d = *divelog.dives[0];
+	QCOMPARE(d.divemode, OC);
+	std::string out = divemodeSave(d);
+
+	size_t diveTag = out.find("<dive");
+	QVERIFY(diveTag != std::string::npos);
+	size_t diveTagEnd = out.find('>', diveTag);
+	QVERIFY(out.substr(diveTag, diveTagEnd - diveTag).find(" divemode='OC'") != std::string::npos);
+
+	// every <divecomputer> carries an explicit dctype, including OC
+	size_t pos = 0;
+	int count = 0;
+	std::vector<std::string> types;
+	while ((pos = out.find("<divecomputer", pos)) != std::string::npos) {
+		size_t end = out.find('>', pos);
+		std::string tag = out.substr(pos, end - pos);
+		size_t t = tag.find(" dctype='");
+		QVERIFY(t != std::string::npos);
+		types.push_back(tag.substr(t + 9, tag.find('\'', t + 9) - (t + 9)));
+		count++;
+		pos = end;
+	}
+	QCOMPARE(count, 3);
+	QVERIFY((types == std::vector<std::string>{ "CCR", "OC", "CCR" }));
+	// no_o2sensors is still only written for non-OC
+	QVERIFY(out.find(" no_o2sensors='2'") != std::string::npos);
+}
+
+// AI-generated (Claude)
+/*
+ * Simulate how a version without the overall dive mode reads a saved dive: a
+ * dive-level divemode goes into the first dive computer, which the first
+ * <divecomputer> reuses; a dctype overrides it; later dive computers start as OC.
+ */
+static std::vector<divemode_t> legacyReaderModes(const std::string &xml)
+{
+	std::vector<divemode_t> modes;
+	divemode_t dc0 = OC;
+	QXmlStreamReader reader(QString::fromStdString(xml));
+	auto parse = [](const QString &s) {
+		for (int i = 0; i < NUM_DIVEMODE; i++)
+			if (s.trimmed() == divemode_text[i])
+				return std::optional<divemode_t>((divemode_t)i);
+		return std::optional<divemode_t>();
+	};
+	while (!reader.atEnd()) {
+		if (reader.readNext() != QXmlStreamReader::StartElement)
+			continue;
+		if (reader.name() == QLatin1String("dive")) {
+			if (auto m = parse(reader.attributes().value("divemode").toString()))
+				dc0 = *m;
+		} else if (reader.name() == QLatin1String("divecomputer")) {
+			divemode_t m = modes.empty() ? dc0 : OC;
+			if (auto t = parse(reader.attributes().value("dctype").toString()))
+				m = *t;
+			modes.push_back(m);
+		}
+	}
+	return modes;
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeOldVersionSimulation()
+{
+	struct Case { std::string attrs; std::string dcs; };
+	std::vector<Case> cases = {
+		// override dives (overall mode differs from the majority)
+		{ " divemode='OC'", divemodeDc(" dctype='CCR'") + divemodeDc(" dctype='OC'") + divemodeDc(" dctype='CCR'") },
+		{ " divemode='CCR'", divemodeDc(" dctype='OC'") + divemodeDc(" dctype='CCR'") + divemodeDc(" dctype='OC'") },
+		{ " divemode='PSCR'", divemodeDc(" dctype='OC'") + divemodeDc(" dctype='CCR'") },
+		{ " divemode='OC'", divemodeDc(" dctype='Freedive'") },
+		// not written (equals the majority)
+		{ " divemode='CCR'", divemodeDc(" dctype='CCR'") + divemodeDc(" dctype='OC'") },
+		{ "", divemodeDc(" dctype='OC'") + divemodeDc(" dctype='CCR'") + divemodeDc(" dctype='CCR'") },
+	};
+	for (const Case &c: cases) {
+		divelog.clear();
+		QCOMPARE(divemodeParse(divemodeXml(c.attrs, c.dcs)), 0);
+		QCOMPARE(divelog.dives.size(), 1);
+		const dive &d = *divelog.dives[0];
+		std::vector<divemode_t> expected = divemodeDcModes(d);
+		QVERIFY(legacyReaderModes(divemodeSave(d)) == expected);
+	}
+}
+
+// AI-generated (Claude)
+void TestParse::divemodeRoundTripOverride()
+{
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='OC'", divemodeDc(" dctype='CCR'") + divemodeDc(" dctype='OC'") +
+					   divemodeDc(" dctype='CCR'"))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	std::vector<divemode_t> expected = divemodeDcModes(*divelog.dives[0]);
+	std::string first = divemodeSave(*divelog.dives[0]);
+	QCOMPARE(divelog.dives[0]->divemode, OC);
+
+	divelog.clear();
+	std::string wrapped = "<divelog program='subsurface' version='3'>\n<dives>\n" + first + "</dives>\n</divelog>\n";
+	QCOMPARE(divemodeParse(wrapped), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->divemode, OC);
+	QVERIFY(divemodeDcModes(*divelog.dives[0]) == expected);
+	QCOMPARE(divemodeSave(*divelog.dives[0]), first);
+}
+
+// AI-generated (Claude)
+// Every import path stores the mode in the dive computer and leaves the overall
+// dive mode to be derived by fixup_dive(). Each test below asserts both the
+// dive computer mode and the derived overall mode of the imported dive.
+
+// AI-generated (Claude)
+// The raw Shearwater logs in this database are parsed by libdivecomputer
+// (libdc_buffer_parser), which reports the mode of the Petrel 3 dive as CCR.
+void TestParse::divemodeImportLibdivecomputerCcr()
+{
+	QCOMPARE(sqlite3_open(SUBSURFACE_TEST_DATA "/dives/TestDiveShearwaterCloud.db", &_sqlite3_handle), 0);
+	QCOMPARE(parse_shearwater_cloud_buffer(_sqlite3_handle, 0, 0, 0, &divelog), 0);
+	QCOMPARE(divelog.dives.size(), 2);
+
+	int ccr = 0;
+	for (auto &d: divelog.dives) {
+		QCOMPARE(d->dcs.size(), 1u);
+		if (d->dcs[0].model == "Shearwater Petrel 3") {
+			QCOMPARE(d->dcs[0].divemode, CCR);
+			QCOMPARE(d->divemode, CCR);
+			++ccr;
+		} else {
+			QCOMPARE(d->dcs[0].divemode, OC);
+			QCOMPARE(d->divemode, OC);
+		}
+	}
+	QCOMPARE(ccr, 1);
+}
+
+// AI-generated (Claude)
+// The UDDF stylesheet writes dctype on <divecomputer>, never on <dive>.
+void TestParse::divemodeImportUddfCcr()
+{
+	for (const char *file: { "/dives/test-uddf-ccr-3.1.uddf", "/dives/test-uddf-ccr-3.2.uddf" }) {
+		divelog.clear();
+		QCOMPARE(parse_file(QByteArray(SUBSURFACE_TEST_DATA).append(file).constData(), &divelog), 0);
+		QCOMPARE(divelog.dives.size(), 1);
+		const dive &d = *divelog.dives[0];
+		QCOMPARE(d.dcs.size(), 1u);
+		QCOMPARE(d.dcs[0].divemode, CCR);
+		QCOMPARE(d.divemode, CCR);
+	}
+}
+
+// AI-generated (Claude)
+// A legacy file, read through the file loader (not the buffer parser used by
+// the other tests), with the mode only on <dive> and no dctype.
+void TestParse::divemodeImportLegacyDiveLevelFile()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	QString path = dir.filePath("legacy.xml");
+	std::string xml = divemodeXml(" divemode='CCR'", divemodeDc(""));
+	QFile f(path);
+	QVERIFY(f.open(QIODevice::WriteOnly));
+	QCOMPARE(f.write(xml.c_str(), xml.size()), static_cast<qint64>(xml.size()));
+	f.close();
+
+	QCOMPARE(parse_file(qPrintable(path), &divelog), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->dcs.size(), 1u);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
+}
+
+// AI-generated (Claude)
+// An import merged into an existing dive recomputes the overall mode from the
+// merged dive computers: here the existing dive's overall mode is OC although
+// its only dive computer is CCR, and the merge adds a second CCR dive computer.
+void TestParse::divemodeImportMergeRecomputes()
+{
+	auto dc = [](const std::string &model, const std::string &depth) {
+		return "<divecomputer model='" + model + "' dctype='CCR'>\n<depth max='" + depth + " m' mean='5.0 m' />\n"
+		       "<sample time='0:10 min' depth='" + depth + " m' />\n</divecomputer>\n";
+	};
+	QCOMPARE(divemodeParse(divemodeXml(" divemode='OC'", dc("ModelA", "10.0"))), 0);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->divemode, OC);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+
+	struct divelog import;
+	QCOMPARE(parse_xml_buffer("divemode-import.xml", divemodeXml("", dc("ModelB", "11.0")).c_str(),
+				  divemodeXml("", dc("ModelB", "11.0")).size(), &import, NULL), 0);
+	QCOMPARE(import.dives.size(), 1);
+	QCOMPARE(import.dives[0]->divemode, CCR);	// derived on import
+
+	divelog.add_imported_dives(import, import_flags::merge_all_trips);
+	QCOMPARE(divelog.dives.size(), 1);
+	QCOMPARE(divelog.dives[0]->dcs.size(), 2u);
+	QCOMPARE(divelog.dives[0]->dcs[0].divemode, CCR);
+	QCOMPARE(divelog.dives[0]->dcs[1].divemode, CCR);
+	QCOMPARE(divelog.dives[0]->divemode, CCR);
+}
+
+// AI-generated (Claude)
+// The mode column of the summary CSV is the overall dive mode: the dive level divemode
+// if the XML has one (it is only written if it differs from the majority of the dive
+// computers), otherwise the mode of most dive computers, the first one wins a tie.
+// Open circuit without an explicit mode is an empty field, as it always was.
+void TestParse::exportCSVDiveSummaryDiveMode()
+{
+	struct Case {
+		std::string diveAttrs;
+		std::string dcs;
+		std::string expected;
+	};
+	// divemodeDc() sets the model itself, so build the dive computers by hand
+	auto dcm = [](const std::string &model, const std::string &dctype) {
+		return "<divecomputer model='" + model + "'" + (dctype.empty() ? "" : " dctype='" + dctype + "'") +
+		       ">\n<depth max='10.0 m' mean='5.0 m' />\n<sample time='0:10 min' depth='5.0 m' />\n</divecomputer>\n";
+	};
+	std::vector<Case> cases = {
+		{ "", dcm("A", ""), "" },					// OC
+		{ "", dcm("A", "CCR"), "CCR" },					// one dive computer
+		{ " divemode='CCR'", dcm("A", "OC"), "CCR" },			// overall differs from DC 1
+		{ " divemode='Freedive'", dcm("A", "CCR") + dcm("B", "CCR"), "Freedive" },
+		{ "", dcm("A", "") + dcm("B", "CCR") + dcm("C", "CCR"), "CCR" },	// DC 1 in the minority
+		{ "", dcm("A", "") + dcm("B", "CCR"), "" },			// tie: the first dive computer, OC
+		{ "", dcm("A", "CCR") + dcm("B", ""), "CCR" },			// tie: the first dive computer, CCR
+		{ "", dcm("A", "PSCR") + dcm("B", "CCR") + dcm("C", "CCR") + dcm("D", "PSCR"), "PSCR" },
+		{ "", dcm("A", "Freedive") + dcm("B", "") + dcm("C", "") , "" },
+	};
+	std::string dives;
+	int number = 1;
+	for (const Case &c: cases) {
+		dives += "<dive number='" + std::to_string(number) + "' date='2020-01-" + (number < 10 ? "0" : "") + std::to_string(number) +
+			 "' time='10:00:00' duration='10:00 min'" + c.diveAttrs + ">\n"
+			 "<cylinder size='3.0 l' workpressure='200.0 bar' description='Dil' o2='21.0%' start='200.0 bar' end='150.0 bar' use='diluent' />\n"
+			 "<cylinder size='12.0 l' workpressure='200.0 bar' description='AL80' start='200.0 bar' end='150.0 bar' />\n" +
+			 c.dcs + "</dive>\n";
+		++number;
+	}
+	std::string xml = "<divelog program='subsurface' version='3'>\n<dives>\n" + dives + "</dives>\n</divelog>\n";
+	QCOMPARE(divemodeParse(xml), 0);
+	QCOMPARE(divelog.dives.size(), static_cast<int>(cases.size()));
+
+	export_dives_xslt("testcsvexportdivemode.csv", 0, 0, "xml2summarycsv.xslt", false);
+	QFile f("testcsvexportdivemode.csv");
+	QVERIFY(f.open(QIODevice::ReadOnly));
+	QStringList lines = QString::fromUtf8(f.readAll()).split('\n', Qt::SkipEmptyParts);
+	QCOMPARE(lines.size(), static_cast<int>(cases.size()) + 1); // header
+	QCOMPARE(lines[0].split(',')[7], QString("mode"));
+	for (size_t i = 0; i < cases.size(); ++i) {
+		QStringList fields = lines[i + 1].split(',');
+		QCOMPARE(fields[0], QString::number(i + 1));
+		QCOMPARE(fields[7], QString::fromStdString(cases[i].expected));
+	}
+}
 
 QTEST_GUILESS_MAIN(TestParse)

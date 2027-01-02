@@ -415,32 +415,17 @@ void EditDiveSiteNew::redo()
 }
 
 // ***** Mode *****
-// Editing the dive mode has very peculiar semantics for historic reasons:
-// Since the dive-mode depends on the dive computer, the i-th dive computer
-// of each dive will be edited. If the dive has less than i dive computers,
-// the default dive computer will be edited.
-// The index "i" will be stored as an additional payload with the command.
-// Thus, we need an explicit constructor. Since the actual handling is done
-// by the base class, which knows nothing about this index, it will not be
-// sent via signals. Currently this is not needed. Should it turn out to
-// become necessary, then we might either
-//	- Not derive EditMode from EditBase.
-//	- Change the semantics of the mode-editing.
-// The future will tell.
-EditMode::EditMode(int indexIn, int newValue, bool currentDiveOnly)
-	: EditTemplate(newValue, currentDiveOnly), index(indexIn)
-{
-}
-
+// AI-generated (Claude)
+// The overall dive mode is a plain dive field. It is independent of the modes
+// that the dive computers recorded, which this command never modifies.
 void EditMode::set(struct dive *d, int i) const
 {
-	d->get_dc(index)->divemode = (enum divemode_t)i;
-	update_setpoint_events(d, d->get_dc(index));
+	d->divemode = static_cast<enum divemode_t>(i);
 }
 
 int EditMode::data(struct dive *d) const
 {
-	return d->get_dc(index)->divemode;
+	return d->divemode;	// Not get_divemode(): undo restores an unset mode as unset
 }
 
 QString EditMode::fieldName() const
@@ -805,10 +790,18 @@ void PasteDives::redo()
 // ***** ReplanDive *****
 ReplanDive::ReplanDive(dive *source) : d(current_dive),
 	when(0),
-	salinity(0)
+	salinity(0),
+	divemode(UNDEF_COMP_TYPE)
 {
 	if (!d)
 		return;
+
+	// AI-generated (Claude)
+	// The planner can change the mode of the dive computer that replaces the first
+	// one. If it does, the overall dive mode follows the dive computers again;
+	// if not, it is kept, so that a mode set by the user survives. This has to be
+	// done before the dive computer is taken out of the source dive.
+	divemode = d->divemode_with_dc_mode(0, source->dcs[0].divemode);
 
 	// Fix source. Things might be inconsistent after modifying the profile.
 	source->maxdepth = source->dcs[0].maxdepth = 0_m;
@@ -849,15 +842,26 @@ void ReplanDive::undo()
 	std::swap(d->surface_pressure, surface_pressure);
 	std::swap(d->duration, duration);
 	std::swap(d->salinity, salinity);
+
+	// AI-generated (Claude)
+	// Exchange the overall mode, but only after fixup_dive(), which fills an unset mode:
+	// the value is restored exactly, also if the previous mode was unset. MODE means the
+	// overall mode, so it is only announced if it changed.
+	divemode_t previousDivemode = d->divemode;
 	divelog.dives.fixup_dive(*d);
+	int changedFields = DiveField::DATETIME | DiveField::DURATION | DiveField::DEPTH |
+				  DiveField::NOTES | DiveField::SALINITY | DiveField::ATM_PRESS;
+	if (previousDivemode != divemode)
+		changedFields |= DiveField::MODE;
+	d->divemode = divemode;
+	divemode = previousDivemode;
 	d->invalidate_cache(); // Ensure that dive is written in git_save()
 
 	QVector<dive *> divesToNotify = { d };
 	// Note that we have to emit cylindersReset before divesChanged, because the divesChanged
 	// updates the profile, which is out-of-sync and gets confused.
 	emit diveListNotifier.cylindersReset(divesToNotify);
-	emit diveListNotifier.divesChanged(divesToNotify, DiveField::DATETIME | DiveField::DURATION | DiveField::DEPTH | DiveField::MODE |
-							  DiveField::NOTES | DiveField::SALINITY | DiveField::ATM_PRESS);
+	emit diveListNotifier.divesChanged(divesToNotify, changedFields);
 	if (!placingCommand())
 		setSelection({ d }, d, -1);
 }
@@ -1526,7 +1530,7 @@ EditDive::EditDive(dive *oldDiveIn, dive *newDiveIn, dive_site *createDs, dive_s
 		changedFields |= DiveField::SUIT;
 	if (taglist_get_tagstring(oldDive->tags) != taglist_get_tagstring(newDive->tags)) // This is cheating. Do we have a taglist comparison function?
 		changedFields |= DiveField::TAGS;
-	if (oldDive->dcs[0].divemode != newDive->dcs[0].divemode)
+	if (oldDive->divemode != newDive->divemode)
 		changedFields |= DiveField::MODE;
 	if (oldDive->notes != newDive->notes)
 		changedFields |= DiveField::NOTES;

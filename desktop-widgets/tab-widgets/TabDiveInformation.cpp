@@ -193,7 +193,7 @@ void TabDiveInformation::updateProfile()
 	ui->oxygenHeliumText->setText(gaslist);
 
 	ui->diveTimeText->setText(get_dive_duration_string(currentDive->duration.seconds, tr("h"), tr("min"), tr("sec"),
-			" ", currentDive->dcs[0].divemode == FREEDIVE));
+			" ", currentDive->get_divemode() == FREEDIVE));
 
 	// AI-generated (Claude)
 	// When per_cylinder_mean_depth_and_duration() returns zeroed depths (e.g. for
@@ -383,7 +383,7 @@ void TabDiveInformation::divesChanged(const QVector<dive *> &dives, DiveField fi
 		ui->chill->setCurrentStars(currentDive->chill);
 	if (field.mode)
 		updateMode();
-	if (field.duration || field.depth || field.mode)
+	if (field.duration || field.depth)
 		updateProfile();
 	if (field.air_temp)
 		ui->airtemp->setText(get_temperature_string(currentDive->airtemp, true));
@@ -434,15 +434,18 @@ void TabDiveInformation::on_chill_valueChanged(int value)
 
 void TabDiveInformation::updateMode()
 {
-	divecomputer *currentDC = parent.getCurrentDC();
-	if (currentDC)
-		setIndexNoSignal(ui->diveType, currentDC->divemode);
+	// AI-generated (Claude)
+	// The combo shows and edits the overall dive mode of the dive, independent
+	// of the selected dive computer. The mode recorded by a dive computer is
+	// shown, read-only, in the "Dive Computer Info" tab.
+	if (parent.currentDive)
+		setIndexNoSignal(ui->diveType, parent.currentDive->get_divemode());
 }
 
 void TabDiveInformation::diveModeChanged(int index)
 {
 	if (parent.currentDive)
-		divesEdited(Command::editMode(parent.currentDC, (enum divemode_t)index, false));
+		divesEdited(Command::editMode(index, false));
 }
 
 void TabDiveInformation::on_airtemp_editingFinished()
