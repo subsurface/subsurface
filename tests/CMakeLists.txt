@@ -189,9 +189,21 @@ set(TEST_DIVE_PLANNER_MODEL TestDivePlannerModel)
 endif()
 TEST(TestDiveSiteDuplication testdivesiteduplication.cpp)
 TEST(TestRenumber testrenumber.cpp)
-# this keeps randomly failing and I don't understand why
-# too many false positives, so disabling this test for now
-TEST(TestGitStorage testgitstorage.cpp storageconfig)
+# runs against a local git daemon and a temporary directory, without network access;
+# it is skipped (with a message) if git or its daemon are not available
+TEST(TestGitStorage testgitstorage.cpp)
+# QTest exits with 0 after QSKIP() in initTestCase(), so that CTest would report the test as
+# passed: have CTest recognize the message of the skipped initialization instead
+if(TEST TestGitStorage)
+	set_tests_properties(TestGitStorage PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP +: TestGitStorage::initTestCase\\(\\)")
+endif()
+# The test replaces a function of libgit2 to inject failures, which only works with a shared
+# libgit2: the definition in the test would clash with the one of a static library.
+foreach(LIBGIT2_LIBRARY ${LIBGIT2_LIBRARIES})
+	if(LIBGIT2_LIBRARY MATCHES "\\.a$")
+		target_compile_definitions(TestGitStorage PRIVATE SUBSURFACE_TEST_LIBGIT2_STATIC)
+	endif()
+endforeach()
 if (SUBSURFACE_TARGET_EXECUTABLE MATCHES "DesktopExecutable")
 TEST(TestPicture testpicture.cpp)
 set(TEST_PICTURE TestPicture)
@@ -345,6 +357,7 @@ add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND}
 	TestOtuCns
 	TestDiveSiteDuplication
 	TestRenumber
+	TestGitStorage
 	${TEST_PICTURE}
 	${TEST_PASTE_DIVES}
 	TestMerge
