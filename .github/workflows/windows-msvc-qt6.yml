@@ -199,7 +199,7 @@ jobs:
           # Suppress C4996 warnings/errors about deprecated POSIX names (strdup -> _strdup, etc.)
           # /WX- disables treating warnings as errors, /wd4996 disables warning 4996
           $env:CL = "/WX- /wd4996 /D_CRT_NONSTDC_NO_WARNINGS /D_CRT_SECURE_NO_WARNINGS"
-          msbuild -m -p:Platform=x64 -p:Configuration=${{ env.BUILD_TYPE }} -p:EnableLibmtp=true `
+          msbuild -m -p:Platform=x64 -p:Configuration=${{ env.BUILD_TYPE }} -p:EnableLibmtp=true -p:EnableHidapi=true `
             libdivecomputer/contrib/msvc/libdivecomputer.vcxproj
 
           # Copy the built files to install directory

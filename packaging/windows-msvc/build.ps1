@@ -397,7 +397,7 @@ if (-not $SkipLibdivecomputer) {
 
         Write-Host "Building with msbuild..."
         Update-PathEnvironment
-        msbuild -m -p:Platform=x64 -p:Configuration=$BuildType -p:EnableLibmtp=true $libdcProj
+        msbuild -m -p:Platform=x64 -p:Configuration=$BuildType -p:EnableLibmtp=true -p:EnableHidapi=true $libdcProj
 
         $msbuildExitCode = $LASTEXITCODE
     } finally {
