@@ -453,6 +453,13 @@ private:
 	unsigned int cylinderIndex;
 	int16_t	sensorId;
 	std::vector<struct tank_sensor_mapping> oldTankSensorMappings;
+	// Cylinders whose sensor changes, with their sample pressures from before the edit
+	struct AffectedCylinder {
+		int index;
+		pressure_t sampleStart;
+		pressure_t sampleEnd;
+	};
+	std::vector<AffectedCylinder> affectedCylinders;
 	void undo() override;
 	void redo() override;
 	bool workToBeDone() override;

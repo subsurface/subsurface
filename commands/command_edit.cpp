@@ -1307,39 +1307,21 @@ void EditCylinder::undo()
 	redo();
 }
 
-EditSensors::EditSensors(unsigned int cylinderIndexIn, int16_t sensorIdIn, int dcNr)
-	: d(current_dive), dc(d->get_dc(dcNr)), cylinderIndex(cylinderIndexIn), sensorId(sensorIdIn), oldTankSensorMappings(dc->tank_sensor_mappings)
-{
-	if (!d || !dc)
-		return;
+namespace {
 
-	setText(Command::Base::tr("Edit sensors"));
-}
-
-void EditSensors::undo()
-{
-	dc->tank_sensor_mappings = oldTankSensorMappings;
-
-	d->cylinders[cylinderIndex].sample_start = 0_bar;
-	d->cylinders[cylinderIndex].sample_end = 0_bar;
-
-	emit diveListNotifier.diveComputerEdited(*d, *dc);
-	d->invalidate_cache(); // Ensure that dive is written in git_save()
-}
-
-void EditSensors::redo()
+// AI-generated (Claude)
+// Map the sensor to the cylinder. For NO_SENSOR, the cylinder's mapping is replaced by a NO_SENSOR one.
+void applySensorMapping(std::vector<tank_sensor_mapping> &mappings, unsigned int cylinderIndex, int16_t sensorId)
 {
 	// If we're adding a real sensor mapping, first remove the "no sensors mapped" sentinel if present
-	if (sensorId != NO_SENSOR && dc->tank_sensor_mappings.size() == 1
-	    && dc->tank_sensor_mappings[0].sensor_id == NO_SENSOR) {
-		dc->tank_sensor_mappings.clear();
-	}
+	if (sensorId != NO_SENSOR && mappings.size() == 1 && mappings[0].sensor_id == NO_SENSOR)
+		mappings.clear();
 
 	bool found = false;
-	for (auto it = dc->tank_sensor_mappings.begin(); it != dc->tank_sensor_mappings.end();) {
+	for (auto it = mappings.begin(); it != mappings.end();) {
 		if (sensorId == NO_SENSOR) {
 			if ((*it).cylinder_index == cylinderIndex) {
-				it = dc->tank_sensor_mappings.erase(it);
+				it = mappings.erase(it);
 
 				break;
 			}
@@ -1348,7 +1330,7 @@ void EditSensors::redo()
 				(*it).cylinder_index = cylinderIndex;
 				found = true;
 			} else {
-				it = dc->tank_sensor_mappings.erase(it);
+				it = mappings.erase(it);
 
 				continue;
 			}
@@ -1357,7 +1339,7 @@ void EditSensors::redo()
 				(*it).sensor_id = sensorId;
 				found = true;
 			} else {
-				it = dc->tank_sensor_mappings.erase(it);
+				it = mappings.erase(it);
 
 				continue;
 			}
@@ -1366,12 +1348,74 @@ void EditSensors::redo()
 		it++;
 	}
 
-	if (!found) {
-		dc->tank_sensor_mappings.push_back(tank_sensor_mapping { sensorId, cylinderIndex });
+	if (!found)
+		mappings.push_back(tank_sensor_mapping { sensorId, cylinderIndex });
+}
+
+// AI-generated (Claude)
+// The sensor mapped to the cylinder, or NO_SENSOR.
+int16_t sensorOfCylinder(const std::vector<tank_sensor_mapping> &mappings, unsigned int cylinderIndex)
+{
+	auto it = std::find_if(mappings.begin(), mappings.end(), [cylinderIndex](const tank_sensor_mapping &m) {
+		return m.cylinder_index == cylinderIndex;
+	});
+	return it != mappings.end() ? it->sensor_id : NO_SENSOR;
+}
+
+}
+
+EditSensors::EditSensors(unsigned int cylinderIndexIn, int16_t sensorIdIn, int dcNr)
+	: d(current_dive), dc(d->get_dc(dcNr)), cylinderIndex(cylinderIndexIn), sensorId(sensorIdIn), oldTankSensorMappings(dc->tank_sensor_mappings)
+{
+	if (!d || !dc)
+		return;
+
+	setText(Command::Base::tr("Edit sensors"));
+
+	// AI-generated (Claude)
+	// The sample pressures of every cylinder whose sensor changes depend on the edit, not
+	// just the destination: a cylinder that lost its sensor must not keep its pressures.
+	std::vector<tank_sensor_mapping> newMappings = oldTankSensorMappings;
+	applySensorMapping(newMappings, cylinderIndex, sensorId);
+	std::vector<int> candidates { static_cast<int>(cylinderIndex) };
+	for (const auto *mappings: { &oldTankSensorMappings, &newMappings })
+		for (const auto &mapping: *mappings)
+			if (sensorOfCylinder(oldTankSensorMappings, mapping.cylinder_index) != sensorOfCylinder(newMappings, mapping.cylinder_index))
+				candidates.push_back(mapping.cylinder_index);
+	std::sort(candidates.begin(), candidates.end());
+	candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
+	for (int idx: candidates) {
+		if (static_cast<size_t>(idx) >= d->cylinders.size())
+			continue;
+		const cylinder_t &cyl = d->cylinders[idx];
+		affectedCylinders.push_back({ idx, cyl.sample_start, cyl.sample_end });
+	}
+}
+
+void EditSensors::undo()
+{
+	dc->tank_sensor_mappings = oldTankSensorMappings;
+
+	// Restore the values from before the edit, as re-deriving them might not give the same result
+	for (const auto &cyl: affectedCylinders) {
+		d->cylinders[cyl.index].sample_start = cyl.sampleStart;
+		d->cylinders[cyl.index].sample_end = cyl.sampleEnd;
 	}
 
-	d->cylinders[cylinderIndex].sample_start = 0_bar;
-	d->cylinders[cylinderIndex].sample_end = 0_bar;
+	emit diveListNotifier.diveComputerEdited(*d, *dc);
+	d->invalidate_cache(); // Ensure that dive is written in git_save()
+}
+
+void EditSensors::redo()
+{
+	applySensorMapping(dc->tank_sensor_mappings, cylinderIndex, sensorId);
+
+	// The sample pressures are shared by all dive computers: Another one may still feed a cylinder
+	// that lost its sensor on this one.
+	std::vector<int> indexes;
+	for (const auto &cyl: affectedCylinders)
+		indexes.push_back(cyl.index);
+	d->rederive_sample_pressures(indexes);
 
 	emit diveListNotifier.diveComputerEdited(*d, *dc);
 	d->invalidate_cache(); // Ensure that dive is written in git_save()
