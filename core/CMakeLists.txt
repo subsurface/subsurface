@@ -70,6 +70,8 @@ set(SUBSURFACE_CORE_LIB_SRCS
 	ostc4settingstransaction.h
 	connectionlistmodel.cpp
 	connectionlistmodel.h
+	cylinderchanges.cpp
+	cylinderchanges.h
 	datatrak.cpp
 	datatrak.h
 	deco.cpp

@@ -20,6 +20,7 @@ private slots:
 	void moreThanTwoSidemount();
 	void sidemountOnDifferentGases();
 	void inclusiveLimits();
+	void earlyDropsOnlyCountIfLarge();
 	void gasChangeDuringMissingReadings();
 	void noGasMixes();
 	void applyGuesses();

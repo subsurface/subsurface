@@ -2,6 +2,7 @@
 #include "desktop-widgets/downloadfromdivecomputer.h"
 #include "commands/command.h"
 #include "core/qthelper.h"
+#include "core/cylinderchanges.h"
 #include "core/device.h"
 #include "core/divelist.h"
 #include "core/divelog.h"
@@ -19,6 +20,7 @@
 #include <QMessageBox>
 #include <QShortcut>
 #include <QTimer>
+#include <QUrl>
 #include <QUndoStack>
 
 static bool is_vendor_searchable(QString vendor)
@@ -76,6 +78,8 @@ DownloadFromDCWidget::DownloadFromDCWidget(const QString &filename, QWidget *par
 	connect(ui.selectAllButton, SIGNAL(clicked()), diveImportedModel, SLOT(selectAll()));
 	connect(ui.unselectAllButton, SIGNAL(clicked()), diveImportedModel, SLOT(selectNone()));
 	connect(ui.syncDiveComputerTime, &QAbstractButton::toggled, qPrefDiveComputer::instance(), &qPrefDiveComputer::set_sync_dc_time);
+	// AI-generated (Claude): taking the downloaded cylinders only applies when preferring the downloaded dives
+	connect(ui.preferDownloaded, &QAbstractButton::toggled, ui.preferDownloadedCylinders, &QWidget::setEnabled);
 	connect(timer, SIGNAL(timeout()), this, SLOT(updateProgressBar()));
 	connect(close, SIGNAL(activated()), this, SLOT(close()));
 	connect(quit, SIGNAL(activated()), parent, SLOT(close()));
@@ -591,10 +595,17 @@ void DownloadFromDCWidget::on_ok_clicked()
 	int flags = import_flags::is_downloaded;
 	if (preferDownloaded())
 		flags |= import_flags::prefer_imported;
+	if (preferDownloaded() && ui.preferDownloadedCylinders->isChecked())
+		flags |= import_flags::prefer_imported_cylinders;
 	if (ui.createNewTrip->isChecked())
 		flags |= import_flags::add_to_new_trip;
 
+	// AI-generated (Claude)
+	// Without any selected dives, recordDives() imports nothing, and the
+	// import doesn't clear the changes of the last one.
+	clear_cylinder_changes();
 	diveImportedModel->recordDives(flags);
+	showCylinderChanges();
 
 	if (ostcFirmwareCheck && currentState == DONE) {
 		connect(ostcFirmwareCheck.get(), &OstcFirmwareCheck::checkCompleted, this, &DownloadFromDCWidget::accept);
@@ -607,6 +618,38 @@ void DownloadFromDCWidget::on_ok_clicked()
 	}
 
 	accept();
+}
+
+// AI-generated (Claude)
+/**
+ * @brief showCylinderChanges tells the user if downloading dives again changed the
+ * cylinders of dives in the log, with a link to a text file that lists the changes
+ * The list is also in the details of the message, so that it can be seen if the
+ * file can't be written.
+ */
+void DownloadFromDCWidget::showCylinderChanges()
+{
+	int count = (int)get_cylinder_changes().size();
+	if (count == 0)
+		return;
+	QString path = QString::fromStdString(write_cylinder_changes());
+	QString message = tr("Downloading the dives again changed the cylinders of %n dive(s).", "", count);
+	if (!path.isEmpty()) {
+		message += "<br><br>" + tr("The changes are listed in <a href=\"%1\">%2</a>.")
+			.arg(QUrl::fromLocalFile(path).toString().toHtmlEscaped(), path.toHtmlEscaped());
+	} else {
+		message += "<br><br>" + tr("The list of changes could not be saved in %1, but it is in the details.")
+			.arg(QString::fromStdString(system_default_directory()).toHtmlEscaped());
+	}
+	QMessageBox box(this);
+	box.setWindowTitle(tr("Cylinders changed"));
+	box.setIcon(QMessageBox::Information);
+	box.setTextFormat(Qt::RichText);
+	box.setTextInteractionFlags(Qt::TextBrowserInteraction);
+	box.setText(message);
+	box.setDetailedText(QString::fromStdString(cylinder_changes_text()));
+	box.setWindowModality(Qt::WindowModal);
+	box.exec();
 }
 
 void DownloadFromDCWidget::showUpdateDialog()
@@ -696,6 +739,7 @@ void DownloadFromDCWidget::markChildrenAsDisabled()
 	ui.forceDownload->setEnabled(false);
 	ui.createNewTrip->setEnabled(false);
 	ui.preferDownloaded->setEnabled(false);
+	ui.preferDownloadedCylinders->setEnabled(false);
 	ui.ok->setEnabled(false);
 	ui.search->setEnabled(false);
 	ui.logToFile->setEnabled(false);
@@ -717,6 +761,7 @@ void DownloadFromDCWidget::markChildrenAsEnabled()
 	ui.forceDownload->setEnabled(true);
 	ui.createNewTrip->setEnabled(true);
 	ui.preferDownloaded->setEnabled(true);
+	ui.preferDownloadedCylinders->setEnabled(ui.preferDownloaded->isChecked());
 	ui.ok->setEnabled(true);
 	ui.cancel->setEnabled(true);
 	ui.search->setEnabled(true);

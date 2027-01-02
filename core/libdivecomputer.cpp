@@ -295,7 +295,8 @@ static void tank_gas_sample_cb(dc_sample_type_t type, const dc_sample_value_t *p
 	switch (type) {
 	case DC_SAMPLE_TIME:
 		// Each sample starts with its time
-		trace->samples.push_back(tank_gas_sample { trace->gasmix, std::vector<int>(trace->ntanks, 0) });
+		trace->samples.push_back(tank_gas_sample { trace->gasmix, std::vector<int>(trace->ntanks, 0),
+							   static_cast<int>(pvalue->time / 1000) });
 		break;
 	case DC_SAMPLE_GASMIX:
 		trace->gasmix = pvalue->gasmix == DC_GASMIX_UNKNOWN ? -1 : (int)pvalue->gasmix;

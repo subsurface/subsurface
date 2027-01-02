@@ -1505,20 +1505,26 @@ static struct dive_trip *get_preferred_trip(const struct dive &a, const struct d
  * If new dives are merged into the dive table, dive a is supposed to
  * be the old dive and dive b is supposed to be the newly imported
  * dive. If the flag "prefer_downloaded" is set, data of the latter
- * will take priority over the former.
+ * will take priority over the former, and if "prefer_downloaded_cylinders"
+ * is also set, so will its cylinders, see dive::create_merged_dive().
  *
  * The dive site is set, but the caller still has to add it to the
  * divelog's dive site manually.
  *
  */
-std::unique_ptr<dive> dive_table::merge_two_dives(const struct dive &a_in, const struct dive &b_in, int offset, bool prefer_downloaded) const
+std::unique_ptr<dive> dive_table::merge_two_dives(const struct dive &a_in, const struct dive &b_in, int offset, bool prefer_downloaded,
+						 bool prefer_downloaded_cylinders) const
 {
 	const dive *a = &a_in;
 	const dive *b = &b_in;
-	if (is_dc_planner(&a->dcs[0]))
+	bool swapped = is_dc_planner(&a->dcs[0]);
+	if (swapped)
 		std::swap(a, b);
 
-	auto d = dive::create_merged_dive(*a, *b, offset, prefer_downloaded);
+	// AI-generated (Claude)
+	// After the swap, b is the plan, not the download: merge the cylinders,
+	// instead of taking those entered for the plan.
+	auto d = dive::create_merged_dive(*a, *b, offset, prefer_downloaded, prefer_downloaded_cylinders && !swapped);
 
 	/* The CNS values will be recalculated from the sample in fixup_dive() */
 	d->cns = d->maxcns = 0;
@@ -1575,17 +1581,19 @@ merge_result dive_table::merge_dives(const std::vector<dive *> &dives) const
  * If new dives are merged into the dive table, dive a is supposed to
  * be the old dive and dive b is supposed to be the newly imported
  * dive. If the flag "prefer_downloaded" is set, data of the latter
- * will take priority over the former.
+ * will take priority over the former, and if "prefer_downloaded_cylinders"
+ * is also set, so will its cylinders, see dive::create_merged_dive().
  *
  * Attn: The dive_site parameter of the dive will be set, but the caller
  * still has to register the dive in the dive site!
  */
-struct std::unique_ptr<dive> dive_table::try_to_merge(const struct dive &a, const struct dive &b, bool prefer_downloaded) const
+struct std::unique_ptr<dive> dive_table::try_to_merge(const struct dive &a, const struct dive &b, bool prefer_downloaded,
+						      bool prefer_downloaded_cylinders) const
 {
 	if (!a.likely_same(b))
 		return {};
 
-	return merge_two_dives(a, b, 0, prefer_downloaded);
+	return merge_two_dives(a, b, 0, prefer_downloaded, prefer_downloaded_cylinders);
 }
 
 /* Clone a dive and delete given dive computer */

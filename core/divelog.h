@@ -18,6 +18,7 @@ struct import_flags {
 	static constexpr int is_downloaded = 1 << 1;
 	static constexpr int merge_all_trips = 1 << 2;
 	static constexpr int add_to_new_trip = 1 << 3;
+	static constexpr int prefer_imported_cylinders = 1 << 4; // with prefer_imported: take the cylinders of the new dives, see dive::create_merged_dive()
 };
 
 struct divelog {

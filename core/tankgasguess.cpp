@@ -24,16 +24,20 @@
  * of them make up a pair isn't known, so each counts on its own.
  * A tank is linked to the gas mix it lost most on, if that is at least
  * tank_gas_guess_minimum_use, and at least twice what it lost on any other gas mix.
- * Otherwise, the tank is not linked to a gas mix. The minimum is above the ≈13 bar
- * a 200 bar tank loses as it cools by 20 °C from the air to the water, so that an
- * open stage that is carried but not breathed isn't usually linked to the gas mix
- * in use meanwhile.
+ * Otherwise, the tank is not linked to a gas mix. The minimum is low enough for a
+ * small deco stage, which may lose only 10 to 20 bar. A 200 bar tank loses ≈13 bar
+ * as it cools by 20 °C from the air to the water, mostly in the first minutes, so
+ * what a tank loses on a gas mix before tank_gas_guess_early_seconds only counts if
+ * it is at least tank_gas_guess_early_minimum_use, e.g. a travel gas breathed at the
+ * start of the dive. An open stage that is carried but not breathed can still be
+ * linked to the gas mix in use, if it goes on cooling after that.
  * The guess is wrong for a tank breathed by someone else, e.g. a student whose gas
  * an instructor monitors, as the dive computer only knows the instructor's gas mix.
  * It is also wrong for a stage whose regulator is charged and its valve closed for
  * the whole dive, as the regulator bleeding down looks like breathing, and can be
  * for a 300 bar stage that is carried open but not breathed and cools by 20 °C.
- * @param samples The gas mix in use and the tank pressures at each sample.
+ * @param samples The gas mix in use, the tank pressures and the time of each
+ * sample. A sample without a time counts as after the start of the dive.
  * @param sidemount For each tank, whether it is one of a sidemount pair.
  * @param ngases The number of gas mixes.
  * @return For each tank, the index of its gas mix, or -1 for none.
@@ -43,6 +47,8 @@ std::vector<int> guess_tank_gasmixes(const std::vector<tank_gas_sample> &samples
 {
 	size_t ntanks = sidemount.size();
 	std::vector<std::vector<int>> use(ntanks, std::vector<int>(ngases, 0));
+	// What each tank lost on each gas mix early in the dive
+	std::vector<std::vector<int>> early_use(ntanks, std::vector<int>(ngases, 0));
 	/**
 	 * Whether gasmix is the index of one of the gas mixes.
 	 */
@@ -51,8 +57,14 @@ std::vector<int> guess_tank_gasmixes(const std::vector<tank_gas_sample> &samples
 	};
 
 	for (size_t tank = 0; tank < ntanks; tank++) {
-		// The drops so far, and the gas mix each counted for (-1 for none)
-		std::vector<std::pair<int, int>> drops;
+		// The drops so far: the gas mix each counted for (-1 for none), the
+		// drop, and whether it was early in the dive
+		struct drop_t {
+			int gasmix;
+			int drop;
+			bool early;
+		};
+		std::vector<drop_t> drops;
 		int previous = 0;
 		int previous_gasmix = -1;
 		bool changed = false;
@@ -64,16 +76,17 @@ std::vector<int> guess_tank_gasmixes(const std::vector<tank_gas_sample> &samples
 				continue;
 			if (previous && pressure < previous) {
 				int gasmix = !changed && valid(sample.gasmix) ? sample.gasmix : -1;
-				drops.push_back({ gasmix, previous - pressure });
+				bool early = sample.time >= 0 && sample.time < tank_gas_guess_early_seconds;
+				drops.push_back({ gasmix, previous - pressure, early });
 				if (gasmix >= 0)
-					use[tank][gasmix] += previous - pressure;
+					(early ? early_use : use)[tank][gasmix] += previous - pressure;
 			} else if (previous && pressure > previous) {
 				int rise = pressure - previous;
 				while (rise > 0 && !drops.empty()) {
-					auto &[gasmix, drop] = drops.back();
+					auto &[gasmix, drop, early] = drops.back();
 					int taken = std::min(rise, drop);
 					if (gasmix >= 0)
-						use[tank][gasmix] -= taken;
+						(early ? early_use : use)[tank][gasmix] -= taken;
 					drop -= taken;
 					rise -= taken;
 					if (!drop)
@@ -83,6 +96,15 @@ std::vector<int> guess_tank_gasmixes(const std::vector<tank_gas_sample> &samples
 			previous = pressure;
 			previous_gasmix = sample.gasmix;
 			changed = false;
+		}
+	}
+
+	// What a tank lost early on a gas mix only counts if it is enough not to be
+	// cooling
+	for (size_t tank = 0; tank < ntanks; tank++) {
+		for (unsigned int gasmix = 0; gasmix < ngases; gasmix++) {
+			if (early_use[tank][gasmix] >= tank_gas_guess_early_minimum_use)
+				use[tank][gasmix] += early_use[tank][gasmix];
 		}
 	}
 

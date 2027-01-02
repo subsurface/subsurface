@@ -14,9 +14,14 @@ const int nsamples = 60;
 struct trace {
 	std::vector<tank_gas_sample> samples;
 	/**
-	 * A trace of nsamples samples of ntanks tanks, without gas mixes or readings.
+	 * A trace of nsamples samples of ntanks tanks, one a minute, without gas mixes
+	 * or readings.
 	 */
-	trace() : samples(nsamples, tank_gas_sample { -1, std::vector<int>(ntanks, 0) }) {}
+	trace() : samples(nsamples, tank_gas_sample { -1, std::vector<int>(ntanks, 0) })
+	{
+		for (int n = 0; n < nsamples; n++)
+			samples[n].time = n * 60;
+	}
 
 	/**
 	 * Breathe gas mix 'gasmix' from sample 'from' up to (not including) sample 'to'.
@@ -142,8 +147,9 @@ void TestTankGasGuess::valveDrill()
 
 /**
  * A rise takes back the most recent drops first: here the 14 bar lost on gas
- * mix 0, not the 29 bar lost on gas mix 1 before them. Taking back the oldest
- * first would leave 15 bar on each, and no link.
+ * mix 0, not the 29 bar lost on gas mix 1 before them, of which the 4 bar in the
+ * first 5 minutes don't count. Taking back the oldest first would leave 11 bar on
+ * gas mix 1 and 14 bar on gas mix 0, and no link.
  */
 void TestTankGasGuess::mostRecentDropsTakenBack()
 {
@@ -154,13 +160,14 @@ void TestTankGasGuess::mostRecentDropsTakenBack()
 	t.reading(0, 45, 60, 170000, 0);
 	QCOMPARE(t.guess(), std::vector<int>({ 1, -1, -1, -1 }));
 
-	// A rise of 25 bar takes back the 14 bar on gas mix 0, the drop at the gas
-	// change, and 10 of the 29 bar on gas mix 1, which leaves too little for a link
+	// A rise of 32 bar takes back the 14 bar on gas mix 0, the drop at the gas
+	// change, and 17 of the 25 bar on gas mix 1 after the first 5 minutes, which
+	// leaves too little for a link
 	trace cross;
 	cross.breathe(0, 30, 1);
 	cross.breathe(30, 60, 0);
 	cross.reading(0, 0, 45, 200000, 1000);
-	cross.reading(0, 45, 60, 181000, 0);
+	cross.reading(0, 45, 60, 188000, 0);
 	QCOMPARE(cross.guess(), std::vector<int>({ -1, -1, -1, -1 }));
 }
 
@@ -247,7 +254,7 @@ void TestTankGasGuess::sidemountOnDifferentGases()
 	t.reading(1, 45, 60, 200000, 1500);
 	QCOMPARE(t.guess(sidemount_pair), std::vector<int>({ 0, 1, -1, -1 }));
 
-	// With ≈19 bar on gas mix 1, the second tank isn't linked on its own, but it
+	// With ≈9 bar on gas mix 1, the second tank isn't linked on its own, but it
 	// lost more on gas mix 1 than on gas mix 0, so it doesn't go to gas mix 0
 	trace below;
 	below.breathe(0, 45, 0);
@@ -255,7 +262,7 @@ void TestTankGasGuess::sidemountOnDifferentGases()
 	below.reading(0, 0, 45, 200000, 1000);
 	below.reading(0, 45, 60, 156000, 0);
 	below.reading(1, 0, 46, 200000, 0);
-	below.reading(1, 46, 60, 200000, 1450);
+	below.reading(1, 46, 60, 200000, 700);
 	QCOMPARE(below.guess(sidemount_pair), std::vector<int>({ 0, -1, -1, -1 }));
 }
 
@@ -268,21 +275,54 @@ void TestTankGasGuess::inclusiveLimits()
 	trace t;
 	t.breathe(0, 30, 1);
 	t.breathe(30, 60, 0);
-	// 20 bar on gas mix 0
+	// 10 bar on gas mix 0
 	t.reading(0, 0, 31, 200000, 0);
-	t.reading(0, 31, 60, 180000, 0);
-	// 10 bar on gas mix 1, and 20 bar on gas mix 0
-	t.reading(1, 0, 1, 200000, 0);
-	t.reading(1, 1, 31, 190000, 0);
-	t.reading(1, 31, 60, 170000, 0);
-	// 1 mbar less than 20 bar on gas mix 0
+	t.reading(0, 31, 60, 190000, 0);
+	// 5 bar on gas mix 1 after the first 5 minutes, and 10 bar on gas mix 0
+	t.reading(1, 0, 10, 200000, 0);
+	t.reading(1, 10, 31, 195000, 0);
+	t.reading(1, 31, 60, 185000, 0);
+	// 1 mbar less than 10 bar on gas mix 0
 	t.reading(2, 0, 31, 200000, 0);
-	t.reading(2, 31, 60, 180001, 0);
-	// 1 mbar more than 10 bar on gas mix 1, and 20 bar on gas mix 0
-	t.reading(3, 0, 1, 200000, 0);
-	t.reading(3, 1, 31, 189999, 0);
-	t.reading(3, 31, 60, 169999, 0);
+	t.reading(2, 31, 60, 190001, 0);
+	// 1 mbar more than 5 bar on gas mix 1, and 10 bar on gas mix 0
+	t.reading(3, 0, 10, 200000, 0);
+	t.reading(3, 10, 31, 194999, 0);
+	t.reading(3, 31, 60, 184999, 0);
 	QCOMPARE(t.guess(), std::vector<int>({ 0, 0, -1, -1 }));
+}
+
+/**
+ * What a tank loses on a gas mix in the first 5 minutes only counts if it is at
+ * least 20 bar: an open stage that is carried but not breathed cools from the air
+ * to the water, but a travel gas breathed at the start of the dive is still linked.
+ */
+void TestTankGasGuess::earlyDropsOnlyCountIfLarge()
+{
+	// Bottom gas (2) from the start. The stage cools by 13 bar in the first 6
+	// minutes, of which 2.6 bar after the first 5 minutes.
+	trace cooling;
+	cooling.breathe(0, 60, 2);
+	cooling.reading(0, 0, 60, 200000, 2000);
+	cooling.reading(1, 0, 6, 200000, 2600);
+	cooling.reading(1, 6, 60, 187000, 0);
+	QCOMPARE(cooling.guess(), std::vector<int>({ 2, -1, -1, -1 }));
+
+	// A travel gas (1) for the first 5 minutes, then bottom gas (2). The travel
+	// tank loses 22 bar in the first 5 minutes; the bottom gas tank only counts
+	// what it loses after the gas switch. Exactly 20 bar still counts, 1 mbar less
+	// doesn't.
+	trace travel;
+	travel.breathe(0, 5, 1);
+	travel.breathe(5, 60, 2);
+	travel.reading(0, 0, 5, 200000, 5500);
+	travel.reading(0, 5, 60, 178000, 0);
+	travel.reading(1, 0, 60, 200000, 1500);
+	travel.reading(2, 0, 5, 200000, 5000);
+	travel.reading(2, 5, 60, 180000, 0);
+	travel.reading(3, 0, 1, 200000, 0);
+	travel.reading(3, 1, 60, 180001, 0);
+	QCOMPARE(travel.guess(), std::vector<int>({ 1, 2, 1, -1 }));
 }
 
 /**
