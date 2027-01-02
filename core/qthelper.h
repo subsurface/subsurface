@@ -32,6 +32,7 @@ QString get_dive_gas(const struct dive *d, int dcNr, int cylinderId);
 std::vector<std::pair<int, QString>> get_dive_gas_list(const struct dive *d, int dcNr, bool showOnlyAppropriate);
 std::vector<std::pair<int, QString>> get_tank_sensor_list(const divecomputer &dc);
 QStringList stringToList(const QString &s);
+std::vector<std::pair<int, int>> find_urls(const QString &text); // AI-generated (Claude)
 void read_hashes();
 void write_hashes();
 QString thumbnailFileName(const QString &filename);

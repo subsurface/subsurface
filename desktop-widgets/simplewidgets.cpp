@@ -442,6 +442,61 @@ QString TextHyperlinkEventFilter::tryToFormulateUrl(QTextCursor *cursor)
 	return stringMeetsOurUrlRequirements(maybeUrlStr) ? std::move(maybeUrlStr) : QString();
 }
 
+// AI-generated (Claude)
+/**
+ * @brief LinkHighlighter::LinkHighlighter shows the web addresses in a text
+ * edit as links, in the link colour of the text edit's palette
+ * @param txtEdit The text edit. The highlighter belongs to its document and
+ * keeps working when the text edit is given new text.
+ */
+LinkHighlighter::LinkHighlighter(QTextEdit *txtEdit) : QSyntaxHighlighter(txtEdit->document()),
+	textEdit(txtEdit)
+{
+	updateLinkFormat();
+	txtEdit->installEventFilter(this);
+}
+
+// AI-generated (Claude)
+/**
+ * @brief LinkHighlighter::updateLinkFormat takes the link colour from the
+ * text edit's current palette
+ */
+void LinkHighlighter::updateLinkFormat()
+{
+	linkFormat.setForeground(textEdit->palette().color(QPalette::Link));
+	linkFormat.setFontUnderline(true);
+}
+
+// AI-generated (Claude)
+/**
+ * @brief LinkHighlighter::eventFilter redraws the links in the new link
+ * colour when the text edit's palette changes, for example when the system
+ * switches between light and dark mode
+ * @param target The object the event is for.
+ * @param evt The event. It is never consumed.
+ * @return false, so that the text edit still gets the event.
+ */
+bool LinkHighlighter::eventFilter(QObject *target, QEvent *evt)
+{
+	if (target == textEdit && evt->type() == QEvent::PaletteChange) {
+		updateLinkFormat();
+		rehighlight();
+	}
+	return false;
+}
+
+// AI-generated (Claude)
+/**
+ * @brief LinkHighlighter::highlightBlock formats the web addresses in one
+ * block (paragraph) of the text as links
+ * @param text The text of the block.
+ */
+void LinkHighlighter::highlightBlock(const QString &text)
+{
+	for (auto [start, length]: find_urls(text))
+		setFormat(start, length, linkFormat);
+}
+
 QString TextHyperlinkEventFilter::fromCursorTilWhitespace(QTextCursor *cursor, bool searchBackwards)
 {
 	// fromCursorTilWhitespace calls cursor->movePosition repeatedly, while

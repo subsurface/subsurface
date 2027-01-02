@@ -946,6 +946,50 @@ QStringList stringToList(const QString &s)
 	return res;
 }
 
+// AI-generated (Claude)
+/**
+ * @brief find_urls finds the web addresses in a text, such as a dive's notes
+ * An address starts with a scheme and "://", for example "https://", and
+ * runs up to the next space. Punctuation at its end, such as a full stop or a
+ * closing bracket without an opening one in the address, is taken to belong
+ * to the sentence around it, not to the address.
+ * @param text The text to search.
+ * @return The start and the length of each address, in the order they appear.
+ */
+std::vector<std::pair<int, int>> find_urls(const QString &text)
+{
+	// Unicode properties, so that \s also stops at a non-breaking space,
+	// which text pasted from web pages often has. The scheme may follow any
+	// character that can't be part of it, so that an address straight after
+	// text in, for example, Chinese is found too.
+	static const QRegularExpression urlRe(R"((?<![A-Za-z0-9+.\-])[A-Za-z][A-Za-z0-9+.\-]*://[^\s<>"]+)",
+					      QRegularExpression::UseUnicodePropertiesOption);
+	static const QString trailing = QStringLiteral(".,;:!?'\"");
+	std::vector<std::pair<int, int>> res;
+	QRegularExpressionMatchIterator it = urlRe.globalMatch(text);
+	while (it.hasNext()) {
+		QRegularExpressionMatch match = it.next();
+		QString url = match.captured();
+		int schemeEnd = url.indexOf("://") + 3;
+		// Unmatched closing brackets: more closing than opening ones.
+		qsizetype parens = url.count(')') - url.count('(');
+		qsizetype squares = url.count(']') - url.count('[');
+		while (url.size() > schemeEnd) {
+			QChar last = url.back();
+			if (last == ')' && parens > 0)
+				--parens;
+			else if (last == ']' && squares > 0)
+				--squares;
+			else if (!trailing.contains(last))
+				break;
+			url.chop(1);
+		}
+		if (url.size() > schemeEnd)
+			res.emplace_back(match.capturedStart(), url.size());
+	}
+	return res;
+}
+
 weight_t string_to_weight(const char *str)
 {
 	const char *end;
