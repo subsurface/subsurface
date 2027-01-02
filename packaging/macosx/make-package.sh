@@ -70,6 +70,33 @@ if [[ ! -z ${OLD} && ! -f Subsurface.app/Contents/Frameworks/$(basename ${OLD}) 
 	install_name_tool -change ${CURLLIB} "@executable_path/../Frameworks/$(basename "${CURLLIB}")" Subsurface.app/Contents/Frameworks/${SONAME}
 fi
 
+# libmtp is needed for MTP devices (e.g. recent Garmin dive computers). Like libgit2 its install name is
+# the absolute path in the install root; make sure it is in the bundle and that the references are relative.
+# This does nothing if macdeployqt already bundled and relinked it
+OLD=$(otool -L ${EXECUTABLE} | grep libmtp | head -1 | cut -d\  -f1 | tr -d "\t")
+if [[ ! -z ${OLD} && ${OLD} != @* ]] ; then
+	SONAME=$(basename "${OLD}")
+	if [ ! -f Subsurface.app/Contents/Frameworks/${SONAME} ] ; then
+		if [ -f "${DIR}/install-root/lib/${SONAME}" ] ; then
+			cp "${DIR}/install-root/lib/${SONAME}" Subsurface.app/Contents/Frameworks
+		else
+			cp "${OLD}" Subsurface.app/Contents/Frameworks
+		fi
+	fi
+	install_name_tool -change ${OLD} @executable_path/../Frameworks/${SONAME} ${EXECUTABLE}
+	install_name_tool -id @executable_path/../Frameworks/${SONAME} Subsurface.app/Contents/Frameworks/${SONAME}
+	# libmtp's own dependencies (libusb-1.0, possibly libiconv) must resolve inside the bundle as well
+	for DEP in $(otool -L Subsurface.app/Contents/Frameworks/${SONAME} | tail -n +2 | cut -d\  -f1 | tr -d "\t"); do
+		[[ ${DEP} == /* && ${DEP} != /usr/lib/* && ${DEP} != /System/* ]] || continue
+		DEPNAME=$(basename "${DEP}")
+		if [ ! -f Subsurface.app/Contents/Frameworks/${DEPNAME} ] ; then
+			cp "${DEP}" Subsurface.app/Contents/Frameworks
+			install_name_tool -id @executable_path/../Frameworks/${DEPNAME} Subsurface.app/Contents/Frameworks/${DEPNAME}
+		fi
+		install_name_tool -change ${DEP} @executable_path/../Frameworks/${DEPNAME} Subsurface.app/Contents/Frameworks/${SONAME}
+	done
+fi
+
 # ensure libpng and libjpeg inside the bundle are referenced in QtWebKit libraries
 QTWEBKIT=Subsurface.app/Contents/Frameworks/QtWebKit.framework/QtWebKit
 if [ -f $QTWEBKIT ] ; then
@@ -302,6 +329,29 @@ if [ -d "$QML_CONTROLS" ]; then
     fi
 else
     echo "   ℹ️  QtQuick/Controls not found"
+fi
+
+# 9. Check MTP support: the executable must be linked against libmtp and the library must be bundled.
+# CMake silently skips libmtp when it is not found, which results in an app that cannot download from MTP devices
+echo ""
+echo "9. Checking MTP support (libmtp)..."
+MTP_REF=""
+if [ -n "$EXECUTABLE" ]; then
+    MTP_REF=$(otool -L "$EXECUTABLE" 2>/dev/null | grep libmtp | head -1 |
+              sed -E 's/^[[:space:]]+//; s/[[:space:]]+\(compatibility version [^)]*\)$//')
+fi
+MTP_DYLIB=$(find "$APP_BUNDLE/Contents/Frameworks" -maxdepth 1 -name "libmtp*.dylib" 2>/dev/null | head -1)
+if [ -n "$MTP_REF" ]; then
+    echo "✅ $EXECUTABLE references $(basename "$MTP_REF")"
+else
+    echo "❌ ${EXECUTABLE:-main executable} does not reference libmtp (built without MTP support)"
+    EXIT_CODE=1
+fi
+if [ -n "$MTP_DYLIB" ]; then
+    echo "✅ $(basename "$MTP_DYLIB") is bundled in $APP_BUNDLE/Contents/Frameworks"
+else
+    echo "❌ No libmtp*.dylib found in $APP_BUNDLE/Contents/Frameworks"
+    EXIT_CODE=1
 fi
 
 echo ""
