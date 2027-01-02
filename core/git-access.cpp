@@ -60,7 +60,7 @@ static bool includes_string_caseinsensitive(const char *haystack, const char *ne
 		return 0; /* nothing is included in the NULL string */
 	int len = strlen(needle);
 	while (*haystack) {
-		if (strncasecmp(haystack, needle, len))
+		if (!strncasecmp(haystack, needle, len))
 			return 1;
 		haystack++;
 	}

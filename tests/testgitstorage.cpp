@@ -658,7 +658,6 @@ void TestGitStorage::testGitStorageDeviceId()
 	}
 }
 
-#ifdef CAN_INJECT_GIT_FAILURES
 static std::vector<std::string> reportedErrors;
 
 static void collectErrors(std::string error)
@@ -666,6 +665,7 @@ static void collectErrors(std::string error)
 	reportedErrors.push_back(std::move(error));
 }
 
+#ifdef CAN_INJECT_GIT_FAILURES
 // AI-generated (Claude)
 // Open a branch that doesn't exist on the remote yet while one of the steps of setting up the
 // local cache repository fails. This has to be reported as an error and fail the open, leave no
@@ -723,6 +723,30 @@ void TestGitStorage::testGitStorageCacheConfigFailure()
 #else
 	QSKIP("injecting libgit2 failures is only implemented for Linux with glibc and a shared libgit2");
 #endif
+}
+
+// AI-generated (Claude)
+// Only a clone that fails because the branch is missing on the remote may create the branch. Any
+// other failure, here a repository that the remote doesn't serve, has to be reported as a failed
+// clone, and must neither create a local cache nor a branch.
+void TestGitStorage::testGitStorageCloneFailure()
+{
+	std::string missingUrl = gitUrl.substr(0, gitUrl.rfind('/')) + "/missing.git";
+	std::string missingRepo = missingUrl + "[" + testBranch + "]";
+	std::string missingCache = get_local_dir(missingUrl, testBranch);
+
+	reportedErrors.clear();
+	set_error_cb(collectErrors);
+	int ret = parse_file(missingRepo.c_str(), &divelog);
+	set_error_cb(nullptr);
+
+	QVERIFY(ret != 0);
+	QVERIFY(divelog.dives.empty());
+	bool reported = false;
+	for (const auto &error: reportedErrors)
+		reported |= error.find("git clone of " + missingUrl + " failed") != std::string::npos;
+	QVERIFY2(reported, "the failed clone was not reported as such");
+	QVERIFY(!QDir(QString::fromStdString(missingCache)).exists());
 }
 
 void TestGitStorage::testGitStorageCloud()
