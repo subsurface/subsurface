@@ -282,9 +282,16 @@ void TestGitStorage::initTestCase()
 	// initialize libgit2 only now, so that it doesn't pick up the user's git configuration
 	git_libgit2_init();
 
-	// the remote: an empty bare repository, served by git daemon on the loopback interface
+	// the remote: an empty bare repository, served by git daemon on the loopback interface.
+	// Its HEAD points at the branch of the tests, and not at the default branch, which
+	// would never exist: libgit2 1.5 (Debian bookworm) can't clone a branch from a remote
+	// whose HEAD doesn't exist, and fails without an error message.
 	git_repository *bare = nullptr;
-	QVERIFY(git_repository_init(&bare, qPrintable(remote + "/repo.git"), true) == 0);
+	std::string remoteHead = "refs/heads/" + testBranch;
+	git_repository_init_options bareOptions = GIT_REPOSITORY_INIT_OPTIONS_INIT;
+	bareOptions.flags = GIT_REPOSITORY_INIT_BARE | GIT_REPOSITORY_INIT_MKPATH;
+	bareOptions.initial_head = remoteHead.c_str();
+	QVERIFY(git_repository_init_ext(&bare, qPrintable(remote + "/repo.git"), &bareOptions) == 0);
 	git_repository_free(bare);
 	int port = 0;
 	QString problem = startGitDaemon(git, remote, root + "/git-daemon.log", port);
