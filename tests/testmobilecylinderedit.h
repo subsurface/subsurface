@@ -35,6 +35,10 @@ private slots:
 	// QML compressed list index must map to the correct physical cylinder,
 	// skipping the unused slot.
 	void test_multi_cylinder_gap_mapping();
+
+	// TC6: rows added in the editor map to new cylinders after all existing
+	// ones, including unused (hidden) cylinders.
+	void test_added_cylinder_mapping();
 };
 
 #endif // TESTMOBILECYLINDEREDIT_H

@@ -205,6 +205,7 @@ public slots:
 			   QString watertemp, QString suit, QString buddy,
 			   QString diveGuide, QString tags, QString weight, QString notes, QStringList startpressure,
 			   QStringList endpressure, QStringList gasmix, QStringList usedCylinder, int rating, int visibility, QString state);
+	int pressureToMbar(const QString &text); // AI-generated
 	void updateTripDetails(QString tripIdString, QString tripLocation, QString tripNotes);
 	void removeDiveFromTrip(int id);
 	void addTripForDive(int id);

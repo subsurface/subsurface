@@ -105,6 +105,7 @@ extern void add_default_cylinder(struct dive *dive);
 extern int first_hidden_cylinder(const struct dive *d);
 extern std::vector<int> get_cylinder_map_for_remove(int count, int n);
 extern std::vector<int> get_cylinder_map_for_add(int count, int n);
+extern std::vector<int> get_cylinder_map_for_edit(const struct dive *d, int rows);
 #ifdef DEBUG_CYL
 extern void dump_cylinders(struct dive *dive, bool verbose);
 #endif
