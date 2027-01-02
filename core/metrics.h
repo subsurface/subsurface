@@ -11,6 +11,7 @@
 
 #include <QFont>
 #include <QFontMetrics>
+#include <QPixmap>
 
 QFont defaultModelFont();
 QFontMetrics defaultModelFontMetrics();
@@ -30,5 +31,10 @@ struct IconMetrics {
 };
 
 const IconMetrics &defaultIconMetrics();
+
+// AI-generated (Claude): load an image resource scaled to fit into size x size
+// device-independent pixels, rendered at the device pixel ratio so that it
+// stays sharp on screens with a scale factor (e.g. 150%).
+QPixmap scaledIcon(const QString &name, int size);
 
 #endif // METRICS_H

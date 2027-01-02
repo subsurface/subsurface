@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 #include "desktop-widgets/importgps.h"
 #include "core/subsurface-time.h"
+#include "core/metrics.h"
 
 /* Import dive coordinates from a GPS device and synchronise them with the dive profile information
    of a dive computer. This file contains the infrastructure to:
@@ -78,16 +79,13 @@ void  ImportGPS::updateUI()
 	if (gps_day != dive_day)
 		problemString = "(different dates)";
 	// Create 3 icons to indicate the quality of the synchrinisation between dive and GPS
-	QPixmap goodResultIcon (":gps_good_result-icon");
-	ui.goodIconLabel->setPixmap(goodResultIcon.scaled(pixmapSize,pixmapSize,Qt::KeepAspectRatio));
+	ui.goodIconLabel->setPixmap(scaledIcon(":gps_good_result-icon", pixmapSize));
 	ui.goodIconLabel->setVisible(false);
 
-	QPixmap warningResultIcon (":gps_warning_result-icon");
-	ui.warningIconLabel->setPixmap(warningResultIcon.scaled(pixmapSize,pixmapSize,Qt::KeepAspectRatio));
+	ui.warningIconLabel->setPixmap(scaledIcon(":gps_warning_result-icon", pixmapSize));
 	ui.warningIconLabel->setVisible(false);
 
-	QPixmap badResultIcon (":gps_bad_result-icon");
-	ui.badIconLabel->setPixmap(badResultIcon.scaled(pixmapSize,pixmapSize,Qt::KeepAspectRatio));
+	ui.badIconLabel->setPixmap(scaledIcon(":gps_bad_result-icon", pixmapSize));
 	ui.badIconLabel->setVisible(false);
 	// Show information or warning message as well as synch quality icon
 	if (coords.start_dive < coords.start_track) {

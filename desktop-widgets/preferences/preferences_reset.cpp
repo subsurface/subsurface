@@ -2,14 +2,14 @@
 #include "preferences_reset.h"
 #include "ui_preferences_reset.h"
 #include "preferencesdialog.h"
+#include "core/metrics.h"
 
 PreferencesReset::PreferencesReset(): AbstractPreferencesWidget(tr("Reset"), QIcon(":preferences-reset-icon"), 11 ), ui(new Ui::PreferencesReset())
 {
 	ui->setupUi(this);
 
 	int h = 2 * ui->resetWarningIcon->height();
-	QPixmap warning (":preferences-reset-warning-icon");
-	ui->resetWarningIcon->setPixmap(warning.scaled(h,h,Qt::KeepAspectRatio));
+	ui->resetWarningIcon->setPixmap(scaledIcon(":preferences-reset-warning-icon", h));
 }
 
 PreferencesReset::~PreferencesReset()

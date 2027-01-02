@@ -13,6 +13,7 @@ class DivePixmapItem : public QObject, public QGraphicsPixmapItem {
 	Q_PROPERTY(qreal y WRITE setY READ y)
 public:
 	DivePixmapItem(QGraphicsItem *parent = 0);
+	QPainterPath shape() const override;
 };
 
 class CloseButtonItem : public DivePixmapItem {

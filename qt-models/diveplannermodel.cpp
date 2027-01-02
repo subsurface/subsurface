@@ -371,9 +371,9 @@ QVariant DivePlannerPointsModel::data(const QModelIndex &index, int role) const
 		switch (index.column()) {
 		case REMOVE:
 			if (rowCount() > 1)
-				return p.entered ? trashIcon().size() : QVariant();
+				return p.entered ? trashIcon().size() / trashIcon().devicePixelRatio() : QVariant();
 			else
-				return trashForbiddenIcon().size();
+				return trashForbiddenIcon().size() / trashForbiddenIcon().devicePixelRatio();
 		}
 	} else if (role == Qt::FontRole) {
 		QFont font = defaultModelFont();

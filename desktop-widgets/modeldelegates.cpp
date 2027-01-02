@@ -61,14 +61,14 @@ void StarWidgetsDelegate::paint(QPainter *painter, const QStyleOptionViewItem &o
 		return;
 
 	int rating = value.toInt();
-	int deltaY = option.rect.height() / 2 - StarWidget::starActive().height() / 2;
 	painter->save();
 	painter->setRenderHint(QPainter::Antialiasing, true);
 	const QPixmap active = QPixmap::fromImage(StarWidget::starActive());
 	const QPixmap inactive = QPixmap::fromImage(StarWidget::starInactive());
+	int deltaY = option.rect.height() / 2 - qRound(active.height() / active.devicePixelRatio()) / 2;
 	const IconMetrics &metrics = defaultIconMetrics();
-	int inactiveDeltaX = (metrics.sz_small - inactive.width()) / 2;
-	int inactiveDeltaY = option.rect.height() / 2 - inactive.height() / 2;
+	int inactiveDeltaX = (metrics.sz_small - qRound(inactive.width() / inactive.devicePixelRatio())) / 2;
+	int inactiveDeltaY = option.rect.height() / 2 - qRound(inactive.height() / inactive.devicePixelRatio()) / 2;
 
 	for (int i = 0; i < rating; i++)
 		painter->drawPixmap(option.rect.x() + i * metrics.sz_small + metrics.spacing, option.rect.y() + deltaY, active);
