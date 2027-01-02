@@ -49,19 +49,19 @@
         <file>xslt/shearwater.xslt</file>
         <file>xslt/DiveLog.xslt</file>
         <file>xslt/av1.xslt</file>
-        <file alias="rate-sac-icon">icons/gas.png</file>
-        <file alias="depth-mod-icon">icons/mod.png</file>
-        <file alias="pp-he-icon">icons/he.png</file>
-        <file alias="pp-n2-icon">icons/n2.png</file>
-        <file alias="pp-o2-icon">icons/o2.png</file>
-        <file alias="ceiling-calculated-icon">icons/ss.png</file>
+        <file alias="rate-sac-icon">icons/gas.svg</file>
+        <file alias="depth-mod-icon">icons/mod.svg</file>
+        <file alias="pp-he-icon">icons/he.svg</file>
+        <file alias="pp-n2-icon">icons/n2.svg</file>
+        <file alias="pp-o2-icon">icons/o2.svg</file>
+        <file alias="ceiling-calculated-icon">icons/ss.svg</file>
         <file alias="ceiling-tissues-icon">icons/icon-ceiling-alltissues.png</file>
-        <file alias="depth-ndl-icon">icons/limit.png</file>
-        <file alias="ceiling-increments-icon">icons/3x3.png</file>
-        <file alias="ceiling-dc-icon">icons/pc.png</file>
-        <file alias="depth-ead-icon">icons/ead.png</file>
-        <file alias="rate-heart-icon">icons/icon-HR.png</file>
-        <file alias="heatmap-icon">icons/heatmap.png</file>
+        <file alias="depth-ndl-icon">icons/limit.svg</file>
+        <file alias="ceiling-increments-icon">icons/3x3.svg</file>
+        <file alias="ceiling-dc-icon">icons/pc.svg</file>
+        <file alias="depth-ead-icon">icons/ead.svg</file>
+        <file alias="rate-heart-icon">icons/icon-HR.svg</file>
+        <file alias="heatmap-icon">icons/heatmap.svg</file>
         <file alias="photo-icon">icons/pictures.png</file>
         <file>icons/subsurface/index.theme</file>
         <file alias="go-down-icon">icons/subsurface/32x32/actions/go-down.png</file>
@@ -84,7 +84,7 @@
         <file alias="video-icon">icons/video.svg</file>
         <file alias="video-overlay">icons/video_overlay.svg</file>
         <file alias="unknown-icon">icons/unknown.svg</file>
-        <file alias="tissue-icon">icons/tissue.png</file>
+        <file alias="tissue-icon">icons/tissue.svg</file>
         <file alias="gps_good_result-icon">icons/resultgreen.png</file>
         <file alias="gps_warning_result-icon">icons/resultyellow.png</file>
         <file alias="gps_bad_result-icon">icons/resultred.png</file>

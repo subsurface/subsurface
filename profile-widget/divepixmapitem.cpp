@@ -8,11 +8,24 @@
 
 #include <QDesktopServices>
 #include <QPen>
+#include <QTransform>
 #include <QUrl>
 #include <QGraphicsSceneMouseEvent>
 
 DivePixmapItem::DivePixmapItem(QGraphicsItem *parent) : QGraphicsPixmapItem(parent)
 {
+}
+
+// AI-generated (Claude): QGraphicsPixmapItem builds its shape from the pixmap size in
+// device pixels, but boundingRect() and paint() use device-independent pixels.
+QPainterPath DivePixmapItem::shape() const
+{
+	qreal dpr = pixmap().devicePixelRatio();
+	QTransform toLogical;
+	toLogical.translate(offset().x(), offset().y());
+	toLogical.scale(1.0 / dpr, 1.0 / dpr);
+	toLogical.translate(-offset().x(), -offset().y());
+	return toLogical.map(QGraphicsPixmapItem::shape());
 }
 
 CloseButtonItem::CloseButtonItem(QGraphicsItem *parent): DivePixmapItem(parent)
