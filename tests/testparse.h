@@ -81,6 +81,8 @@ private slots:
 	void importGarminFit();
 	void importGarminFitSidemountPromotesSecondTank();
 	void importGarminFitExcludedOverridesGasmix();
+	void importFitSampleTimeline_data();
+	void importFitSampleTimeline();
 #endif
 private:
 	sqlite3 *_sqlite3_handle = NULL;

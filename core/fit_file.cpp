@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <algorithm>
 
 #include "errorhelper.h"
 #include "subsurface-string.h"
@@ -9,16 +10,21 @@
 #include "dive.h"
 #include "divelist.h"
 #include "divelog.h"
+#include "divesite.h"
 #include "extradata.h"
 #include "format.h"
 #include "libdivecomputer.h"
+#include "sample.h"
 
 int fit_file_import(const std::string &buffer, struct divelog *log)
 {
 	int model = 0;
 
+	// AI-generated (OpenAI)
+	// The parser may create sites before the sample timeline is validated.
+	struct divelog parsed;
 	device_data_t devdata;
-	devdata.log = log;
+	devdata.log = &parsed;
 	int ret = prepare_device_descriptor(model, DC_FAMILY_GARMIN, devdata);
 	if (ret == 0)
 		return report_error("%s", translate("gettextFromC", "Unknown DC"));
@@ -47,6 +53,16 @@ int fit_file_import(const std::string &buffer, struct divelog *log)
 	if (rc != DC_STATUS_SUCCESS)
 		return report_error(translate("gettextFromC", "Error - %s - parsing dive %d"), errmsg(rc), d->number);
 
+	// AI-generated (OpenAI)
+	// Reject a backwards timeline before dive fixup and profile interpolation
+	// can treat a stray timestamp as part of the dive.
+	const auto &samples = d->dcs[0].samples;
+	auto earlier = [](const sample &a, const sample &b) { return a.time.seconds < b.time.seconds; };
+	if (!std::is_sorted(samples.begin(), samples.end(), earlier))
+		return report_error("%s", translate("gettextFromC", "Cannot import FIT dive: sample timestamps are not in chronological order."));
+
+	for (auto &site: parsed.sites)
+		log->sites.register_site(std::move(site));
 	log->dives.record_dive(std::move(d));
 
 	return 1;
