@@ -662,8 +662,7 @@ void MainWindow::on_actionPreferences_triggered()
 	// is not hardcoded but coming from the logbook.
 	PreferencesDialog::instance()->refreshPages();
 
-	PreferencesDialog::instance()->show();
-	PreferencesDialog::instance()->raise();
+	PreferencesDialog::instance()->showFor(this);
 }
 
 void MainWindow::on_actionQuit_triggered()
